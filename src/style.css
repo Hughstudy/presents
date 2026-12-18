@@ -339,6 +339,20 @@ input::placeholder, textarea::placeholder { color: #9e897b; font-size: 14px; }
 .limit { float: right; font-size: 13px; color: var(--muted); }
 fieldset { margin: 14px 0; padding: 0; border: none; min-width: 0; }
 legend { padding: 0; }
+.choices { display: flex; gap: 11px; margin-top: 6px; }
+.choices button {
+  flex: 1;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 9px 12px;
+  text-align: left;
+  font-size: 15px;
+  background: #fffdf8;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.choices button[aria-pressed=true] { color: var(--red); border-color: #c1482e; background: #fce9cd; }
+.choices small { display: block; color: var(--muted); font-size: 12px; font-weight: 400; }
 .designs { display: flex; gap: 11px; margin-top: 6px; }
 .designs button {
   padding: 6px 6px 5px;
@@ -363,6 +377,9 @@ legend { padding: 0; }
 .help { text-align: left; }
 .help h3 { color: #9d3426; font-size: 16px; margin-top: 16px; }
 .help p { margin: 5px 0; font-size: 14px; }
+.keepsake img { display: block; width: 100%; margin-top: 14px; border: 1px solid var(--line); border-radius: 8px; }
+.save { display: none; align-items: center; justify-content: center; gap: .5em; text-decoration: none; }
+@media (hover:hover) { .save { display: flex; } }
 .notice-icon { width: 36px; height: 36px; margin-bottom: 12px; color: var(--red); }
 .single .ornament, .paper .ornament { letter-spacing: 1px; gap: 12px; margin: 8px 0 15px; font-size: 16px; }
 .single > .packet-art { width: 68%; margin: 15px auto 28px; aspect-ratio: 1.62; }

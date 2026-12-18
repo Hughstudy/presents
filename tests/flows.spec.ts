@@ -1,5 +1,5 @@
 import { test as base, expect, type Page } from '@playwright/test'
-import { fromHash, newId, toHash } from '../src/data'
+import { fromHash, makeGift, newId, toHash } from '../src/data'
 
 // Use a fresh browser context for someone receiving a link in another browser.
 const test = base.extend<{ visitor: Page }>({
@@ -26,7 +26,8 @@ test('the sample calendar has fifteen envelopes and opens a greeting', async ({ 
   const packets = page.locator('button.packet')
   await expect(packets).toHaveCount(15)
   await expect(packets.first()).toHaveAccessibleName(/初一/)
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  // On phones innerWidth grows along with overflowing content, so compare with clientWidth.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
   await packets.first().click()
   const dialog = page.getByRole('dialog')
   await expect(dialog).toBeVisible()
@@ -62,6 +63,116 @@ test('a friend can reply and the creator can collect the envelope in a new tab',
   await expect(owner.getByText(message)).toBeHidden()
   await owner.locator('button.packet').first().click()
   await expect(owner.getByText(message)).toBeVisible()
+  await owner.getByRole('button', { name: '收下祝福' }).click()
+
+  await owner.getByRole('button', { name: '生成新春纪念图' }).click()
+  const picture = owner.getByRole('img', { name: '小明的新春纪念图' })
+  await expect(picture).toHaveAttribute('src', /^data:image\/jpeg/)
+  await expect(picture).toHaveJSProperty('naturalWidth', 1080)
+})
+
+test('a gift filled by its maker and a helper reaches the recipient in one link', async ({ page, visitor }) => {
+  await page.getByRole('button', { name: '创建祝福历' }).click()
+  await page.getByRole('button', { name: /送给家人/ }).click()
+  await page.getByLabel('收件人').fill('外婆')
+  await page.getByLabel('你的署名').fill('小明')
+  await page.getByLabel('开始日期').fill('2026-01-01')
+  await page.getByRole('button', { name: '开始写祝福' }).click()
+  await expect(page.getByRole('button', { name: '送出祝福历' })).toHaveCount(0)
+  await page.locator('button.packet').first().click()
+  await expect(page.getByLabel('你的署名')).toHaveValue('小明')
+  await page.getByLabel('祝福内容').fill('外婆，我初二就到家！')
+  await page.getByRole('button', { name: '放进红包' }).click()
+
+  await page.getByRole('button', { name: '邀请亲友一起写' }).click()
+  await visitor.goto((await shareLink(page)).href)
+  await expect(visitor.getByText('小明 邀你一起给 外婆 写新春祝福')).toBeVisible()
+  await visitor.locator('button.packet').nth(1).click()
+  await visitor.getByLabel('你的署名').fill('表姐')
+  await visitor.getByLabel('祝福内容').fill('外婆，给您带了新茶。')
+  await visitor.getByRole('button', { name: '生成回信链接' }).click()
+  await expect(visitor.getByText('把回信链接私发给 小明')).toBeVisible()
+  const reply = await shareLink(visitor)
+  await page.goto(reply.href)
+  await page.getByRole('button', { name: '收进祝福历' }).click()
+  await page.getByRole('button', { name: '送出祝福历' }).click()
+  const gift = await shareLink(page)
+
+  // The maker can look at the gift, but accepting it here would replace their draft.
+  await page.getByRole('button', { name: '预览礼物' }).click()
+  await expect(page.getByRole('button', { name: '把它送出去' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /收下/ })).toHaveCount(0)
+
+  await visitor.goto(gift.href)
+  await expect(visitor.getByText('小明 为你准备了 2 封祝福')).toBeVisible()
+  await visitor.getByRole('button', { name: '收下祝福历' }).click()
+  await visitor.locator('button.packet').first().click()
+  await expect(visitor.getByText('外婆，我初二就到家！')).toBeVisible()
+  await visitor.reload()
+  await expect(visitor.getByText('外婆，你已收到 2 / 15 份祝福')).toBeVisible()
+  await expect(visitor.getByText('已拆 1 / 15')).toBeVisible()
+})
+
+test('gift links return to the local calendar and identical greetings on different days stay distinct', async ({ page }) => {
+  const cover = { id: newId(), recipient: '外婆', start: '2099-02-01', theme: 'plum' } as const
+  const first = { id: newId(), day: 1, sender: '小明', message: '新年快乐！', opened: false }
+  const second = { ...first, id: newId(), day: 2 }
+  const draft = { ...cover, maker: '小明', entries: [first] }
+  const original = './' + toHash(makeGift(draft))
+  const local = new URL('#book=' + cover.id, page.url()).href
+
+  await page.goto(original)
+  await page.getByRole('button', { name: '收下祝福历' }).click()
+  await expect(page).toHaveURL(local)
+  await page.goto(original)
+  await expect(page).toHaveURL(local)
+  await expect(page.getByText('外婆，你已收到 1 / 15 份祝福')).toBeVisible()
+
+  await page.goto('./' + toHash(makeGift({ ...draft, entries: [first, second] })))
+  await page.getByRole('button', { name: '收下祝福', exact: true }).click()
+  await expect(page).toHaveURL(local)
+  await expect(page.getByText('外婆，你已收到 2 / 15 份祝福')).toBeVisible()
+  await page.getByRole('button', { name: '邀请亲友', exact: true }).click()
+  expect(fromHash((await shareLink(page)).hash)).toEqual({ kind: 'invite', ...cover, taken: [1, 2] })
+  await expect(page).toHaveURL(local)
+})
+
+test('a failed gift save leaves the original link available for a retry', async ({ page }) => {
+  const id = newId()
+  const gift = makeGift({
+    id, recipient: '外婆', maker: '小明', start: '2099-02-01', theme: 'plum',
+    entries: [{ id: newId(), day: 1, sender: '小明', message: '新年快乐！', opened: false }],
+  })
+  const url = new URL(toHash(gift), page.url())
+  await page.goto(url.href)
+  await page.evaluate(() => {
+    Storage.prototype.setItem = () => { throw new DOMException('Full', 'QuotaExceededError') }
+  })
+  await page.getByRole('button', { name: '收下祝福历' }).click()
+  await expect(page.getByRole('dialog')).toContainText('浏览器无法保存')
+  await expect(page).toHaveURL(url.href)
+  await page.reload()
+  await page.getByRole('button', { name: '收下祝福历' }).click()
+  await expect(page).toHaveURL(new URL('#book=' + id, url).href)
+})
+
+test('a reply rebuilds a lost calendar, and a deleted letter can be collected again', async ({ page, visitor }) => {
+  const reply = toHash({
+    kind: 'reply', calendarId: newId(), recipient: '小明', cover: { start: '2099-02-01', theme: 'lantern' },
+    entry: { id: newId(), day: 5, sender: '阿玲', message: '春天见！', opened: false },
+  })
+  await visitor.goto(new URL(reply, page.url()).href)
+  await visitor.getByRole('button', { name: '我是小明，收进祝福历' }).click()
+  await expect(visitor.getByText('小明，你已收到 1 / 15 份祝福')).toBeVisible()
+
+  await visitor.getByRole('button', { name: /2099-02-05 待开启 阿玲/ }).click()
+  await visitor.getByRole('button', { name: '删除这封祝福' }).click()
+  await visitor.getByRole('button', { name: '确认删除' }).click()
+  await expect(visitor.getByText('小明，你已收到 0 / 15 份祝福')).toBeVisible()
+
+  await visitor.goto(new URL(reply, page.url()).href)
+  await visitor.getByRole('button', { name: '收进祝福历', exact: true }).click()
+  await expect(visitor.getByRole('button', { name: /2099-02-05 待开启 阿玲/ })).toBeVisible()
 })
 
 test('a card opens directly from its URL in a different browser', async ({ page, visitor }) => {
@@ -82,7 +193,7 @@ test('a card opens directly from its URL in a different browser', async ({ page,
   await expect(visitor.getByText(message)).toBeVisible()
 })
 
-test('pasting a future reply twice keeps one sealed envelope and shares only its occupied day', async ({ page, visitor }) => {
+test('pasting future replies twice keeps them sealed once and shares only their occupied days', async ({ page, visitor }) => {
   await page.getByRole('button', { name: '创建祝福历' }).click()
   await page.getByLabel('我的昵称').fill('阿南')
   await page.getByLabel('开始日期').fill('2099-02-01')
@@ -93,13 +204,19 @@ test('pasting a future reply twice keeps one sealed envelope and shares only its
   await page.getByRole('button', { name: '查看我的祝福历' }).click()
 
   const entry = { id: newId(), day: 3, sender: '小葵', message: '等春天一起看花！', opened: false }
-  url.hash = toHash({ kind: 'reply', calendarId: invite.id, recipient: invite.recipient, entry })
-  for (const action of ['收进祝福历', '查看祝福历']) {
+  const other = { ...entry, id: newId(), sender: '阿北' }
+  // Two chat messages copied together, each with words around its link.
+  const pasted = [entry, other].map(entry => {
+    url.hash = toHash({ kind: 'reply', calendarId: invite.id, recipient: invite.recipient, entry })
+    return entry.sender + '：红包写好啦，点开收下：\n' + url.href + '\n新年见！'
+  }).join('\n')
+  for (const result of ['收下 2 封新祝福', '之前已经收好了']) {
     await page.getByRole('button', { name: '导入回信' }).click()
-    await page.getByLabel('回信链接').fill(url.href)
-    await page.getByRole('button', { name: '查看回信' }).click()
-    await page.getByRole('button', { name: action, exact: true }).click()
-    await expect(page.getByText('你已收到 1 / 15 份祝福')).toBeVisible()
+    await page.getByLabel('回信链接').fill(pasted)
+    await page.getByRole('button', { name: '收进祝福历' }).click()
+    await expect(page.getByRole('dialog')).toContainText(result)
+    await page.getByRole('button', { name: '知道了' }).click()
+    await expect(page.getByText('你已收到 2 / 15 份祝福')).toBeVisible()
     await expect(page.getByText('已拆 0 / 15')).toBeVisible()
   }
   await page.reload()
@@ -111,11 +228,44 @@ test('pasting a future reply twice keeps one sealed envelope and shares only its
 
   await page.getByRole('button', { name: '邀请亲友', exact: true }).click()
   const refreshed = await shareLink(page)
-  expect(fromHash(refreshed.hash)).toEqual({ ...invite, taken: [3] })
+  expect(fromHash(refreshed.hash)).toEqual({ ...invite, taken: [3, 4] })
   await visitor.goto(refreshed.href)
   await expect(visitor.getByRole('button', { name: /2099-02-03 已有人选/ })).toBeDisabled()
   await expect(visitor.getByText(entry.sender)).toHaveCount(0)
   await expect(visitor.getByText(entry.message)).toHaveCount(0)
+})
+
+test('a batch that exceeds the last free slot saves nothing and a duplicate takes no space', async ({ page }) => {
+  const calendarId = newId()
+  const links = Array.from({ length: 16 }, (_, i) => new URL(toHash({
+    kind: 'reply', calendarId, recipient: '小明', cover: { start: '2099-02-01', theme: 'plum' },
+    entry: { id: newId(), day: Math.min(i + 1, 15), sender: '亲友' + (i + 1), message: '新年快乐！', opened: false },
+  }), page.url()).href)
+  async function paste(batch: string[]) {
+    await page.getByRole('button', { name: '导入回信' }).click()
+    await page.getByLabel('回信链接').fill(batch.join('\n'))
+    await page.getByRole('button', { name: '收进祝福历' }).click()
+  }
+  await page.goto(links[0])
+  await page.getByRole('button', { name: '我是小明，收进祝福历' }).click()
+  await paste(links.slice(1, 14))
+  await page.getByRole('button', { name: '知道了' }).click()
+  await expect(page.getByText('你已收到 14 / 15 份祝福')).toBeVisible()
+
+  await paste([links[14], '#v1='])
+  await expect(page.getByRole('alert')).toContainText('请粘贴完整的回信链接')
+  await page.reload()
+  await expect(page.getByText('你已收到 14 / 15 份祝福')).toBeVisible()
+  await paste(links.slice(14))
+  await expect(page.getByRole('alert')).toContainText('本次没有导入任何回信')
+  await expect(page.getByRole('alert')).toContainText('空位不足')
+  await page.reload()
+  await expect(page.getByText('你已收到 14 / 15 份祝福')).toBeVisible()
+  await paste([links[0], links[15]])
+  await expect(page.getByRole('dialog')).toContainText('收下 1 封新祝福')
+  await page.getByRole('button', { name: '知道了' }).click()
+  await expect(page.getByText('你已收到 15 / 15 份祝福')).toBeVisible()
+  await expect(page.getByRole('button', { name: /2099-02-15 待开启 亲友16/ })).toBeVisible()
 })
 
 test('a damaged link offers a way home and a future card stays sealed', async ({ page }) => {

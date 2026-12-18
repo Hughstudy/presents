@@ -1,12 +1,16 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
+  acceptGift,
   addReply,
+  blankFor,
   dayDate,
   fromHash,
   isAvailable,
+  makeGift,
   makeInvite,
   newId,
+  newLetters,
   today,
   toHash,
   type Calendar,
@@ -74,7 +78,112 @@ test('concurrent replies wrap to the next free day and re-import cannot overwrit
   first.entry.message = 'changed'
   assert.equal(addReply(result, first), result)
   assert.equal(result.entries[0]?.message, card.message)
-  assert.throws(() => addReply(result, reply(15)), /收满/)
+  assert.throws(() => addReply(result, reply(15)), /空位不足/)
+})
+
+test('a reply can rebuild the calendar it was written for, and links from before that still open', () => {
+  const gift = { ...calendar, maker: '小刚' }
+  for (const source of [calendar, gift]) {
+    const { kind, id, recipient, taken, ...cover } = makeInvite(source)
+    const sent = { ...reply(4), cover }
+    const received = fromHash(toHash(sent))
+    assert.deepEqual(received, sent)
+    assert.deepEqual(fromHash(toHash(makeInvite(source))), makeInvite(source))
+    const rebuilt = blankFor(sent)
+    assert.deepEqual(rebuilt, source)
+    assert.equal(addReply(rebuilt!, sent).entries[0]?.day, 4)
+  }
+  assert.equal(blankFor(reply(4)), undefined)
+})
+
+test('a gift link carries every letter, even fifteen of the longest', () => {
+  const letter = { sender: '红'.repeat(16), message: '福'.repeat(180) }
+  const entries = Array.from({ length: 15 }, (_, i) => ({ ...letter, id: newId(), day: 15 - i, opened: true }))
+  const gift = makeGift({ ...calendar, recipient: '明'.repeat(16), maker: '刚'.repeat(16), theme: 'lantern', entries })
+  const hash = toHash(gift)
+  assert.deepEqual(fromHash(hash), gift)
+  assert.ok(hash.length > 12000)
+  assert.deepEqual(gift.letters.map(({ day }) => day), Array.from({ length: 15 }, (_, i) => i + 1))
+  // Identity travels with a letter. Only the recipient decides when it is opened.
+  assert.deepEqual(gift.letters[0], { id: entries[14].id, day: 1, ...letter })
+  assert.ok(acceptGift(gift).entries.every(entry => !entry.opened))
+  assert.throws(() => toHash(makeGift({ ...calendar, maker: '小刚' })), /请检查/)
+  assert.throws(() => toHash(makeGift({ ...calendar, entries })), /请检查/)
+})
+
+test('accepting a gift again adds only new letters and keeps what was already opened', () => {
+  const draft = { ...calendar, maker: '小刚' }
+  const firstDraft = addReply(draft, reply(1))
+  const first = makeGift(firstDraft)
+  const accepted = acceptGift(first)
+  assert.equal(accepted.maker, undefined)
+  accepted.entries[0]!.opened = true
+  assert.equal(acceptGift(first, accepted), accepted)
+
+  // A friend of the recipient took day 2 before the maker sent one more letter for it.
+  const busy = addReply(accepted, { ...reply(2), entry: { ...reply(2).entry, message: '来自朋友' } })
+  const late = { ...reply(2), entry: { ...reply(2).entry, message: '补写一封' } }
+  const second = makeGift(addReply(firstDraft, late))
+  assert.deepEqual(newLetters(second, busy).map(({ message }) => message), ['补写一封'])
+  const merged = acceptGift(second, busy)
+  assert.deepEqual(merged.entries.map(({ day, message, opened }) => [day, message, opened]),
+    [[1, card.message, true], [2, '来自朋友', false], [3, '补写一封', false]])
+  assert.equal(acceptGift(second, merged), merged)
+  assert.equal(addReply(merged, late), merged)
+})
+
+test('identical letters survive updates, deletion, and imports from either link', () => {
+  const first = reply(1), second = reply(2)
+  const draft = addReply({ ...calendar, maker: '小刚' }, first)
+  const gift = makeGift(addReply(draft, second))
+  const received = acceptGift(makeGift(draft))
+  received.entries[0].opened = true
+  const both = acceptGift(gift, received)
+  assert.deepEqual(both.entries.map(e => [e.id, e.opened]), [[first.entry.id, true], [second.entry.id, false]])
+  assert.equal(addReply(both, second), both)
+  assert.equal(acceptGift(gift, both), both)
+
+  const deleted = { ...both, entries: [both.entries[1]] }
+  assert.deepEqual(newLetters(gift, deleted).map(letter => letter.id), [first.entry.id])
+  assert.deepEqual(acceptGift(gift, deleted).entries.map(e => e.day), [2, 1])
+  const direct = addReply(calendar, second)
+  assert.deepEqual(acceptGift(gift, direct).entries.map(e => e.id), [second.entry.id, first.entry.id])
+})
+
+test('distinct IDs with matching sender, text and requested day still take separate slots', () => {
+  const local = addReply(calendar, reply(1))
+  const gift = makeGift(addReply({ ...calendar, maker: '小刚' }, reply(1)))
+  const merged = acceptGift(gift, local)
+  assert.deepEqual(merged.entries.map(e => e.day), [1, 2])
+  assert.equal(acceptGift(gift, merged), merged)
+})
+
+test('legacy gifts match by original slot even when two messages are identical', () => {
+  const draft = addReply(addReply({ ...calendar, maker: '小刚' }, reply(1)), reply(2))
+  const gift = makeGift(draft)
+  const packed = gift.letters.map(({ day, sender, message }) => [day, sender, message])
+  const tuple = ['g', gift.recipient, gift.maker, gift.id, gift.start, gift.theme, packed]
+  const hash = '#v1=' + Buffer.from(JSON.stringify(tuple)).toString('base64url')
+  const legacy = fromHash(hash)
+  assert.ok(legacy?.kind === 'gift')
+  assert.equal(toHash(legacy), hash)
+  const cached = { ...calendar, entries: [{ ...reply(1).entry, opened: true }] }
+  assert.deepEqual(newLetters(legacy, cached).map(letter => letter.day), [2])
+  const recovered = acceptGift(legacy, cached)
+  assert.equal(acceptGift(gift, recovered), recovered)
+  assert.equal(recovered.entries[0].opened, true)
+
+  const local = reply(1)
+  local.entry.message = '朋友先写的祝福'
+  const moved = acceptGift(legacy, addReply(calendar, local))
+  assert.deepEqual(moved.entries.map(e => e.day), [1, 2, 3])
+  assert.equal(acceptGift(legacy, moved), moved)
+  assert.equal(acceptGift(gift, moved), moved)
+  // Calendars saved by the previous reader have no record of the original slot.
+  const oldCache = { ...moved, entries: moved.entries.map(({ source, ...entry }) => entry) }
+  assert.equal(acceptGift(legacy, oldCache), oldCache)
+  const modern = acceptGift(gift, addReply(calendar, local))
+  assert.equal(acceptGift(legacy, modern), modern)
 })
 
 test('day numbers start at one, include leap days, and can cross a year boundary', () => {
@@ -126,6 +235,15 @@ test('invalid base64, UTF-8, JSON, versions and malformed payloads fail closed',
     ['i', 'name', calendar.id, calendar.start, 'plum', [15.5]],
     ['r', 'name', '../', newId(), 1, 'sender', 'message'],
     ['r', 'name', calendar.id, newId(), 1, 'sender', 'x'.repeat(181)],
+    ['r', 'name', calendar.id, newId(), 1, 'sender', 'message', calendar.start],
+    ['r', 'name', calendar.id, newId(), 1, 'sender', 'message', calendar.start, 'plum', 'maker', 'extra'],
+    ['i', 'name', calendar.id, calendar.start, 'plum', [1], ' '],
+    ['g', 'name', 'maker', calendar.id, calendar.start, 'plum', []],
+    ['g', 'name', 'maker', calendar.id, calendar.start, 'plum', [[1, 'sender', 'message'], [1, 'sender', 'again']]],
+    ['g', 'name', 'maker', calendar.id, calendar.start, 'plum', [[16, 'sender', 'message']]],
+    ['g', 'name', 'maker', calendar.id, calendar.start, 'plum', [[1, 'sender', 'message', 'bad-id']]],
+    ['g', 'name', 'maker', calendar.id, calendar.start, 'plum', [[1, 'a', 'one', calendar.id], [2, 'b', 'two', calendar.id]]],
+    ['g', 'name', '', calendar.id, calendar.start, 'plum', [[1, 'sender', 'message']]],
   ]) {
     assert.equal(fromHash('#v1=' + Buffer.from(JSON.stringify(parts)).toString('base64url')), null)
   }

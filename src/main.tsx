@@ -1,12 +1,13 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BookHeart, CircleHelp, LockKeyhole, Music2, X } from 'lucide-react'
 import { CalendarView, Unseal } from './CalendarView'
 import { Compose, ImportReply, Share } from './Compose'
-import { Greeting, Help, Letter, Library, Receive } from './Letters'
+import { Keepsake } from './Keepsake'
+import { Confirm, GiftBox, Greeting, Help, Letter, Library, Receive } from './Letters'
 import {
-  addReply, dayDate, fromHash, isAvailable, makeInvite, today, toHash,
-  type Calendar, type Invite, type Payload, type Reply,
+  acceptGift, addReply, blankFor, dayDate, fromHash, isAvailable, makeGift, makeInvite, newLetters, today, toHash,
+  type Calendar, type Entry, type Invite, type Payload, type Reply,
 } from './data'
 import { dayLabel, festival, samples, themes } from './festival'
 import { library, readBook, removeBook, saveBook } from './storage'
@@ -14,13 +15,14 @@ import { playOpen, startMusic, stopMusic } from './sound'
 import './style.css'
 
 type Panel =
-  | { kind: 'library' | 'help' | 'import' }
+  | { kind: 'library' | 'help' | 'import' | 'keepsake' }
   | { kind: 'create' }
   | { kind: 'card' }
-  | { kind: 'reply', day: number, invite: Invite }
+  | { kind: 'reply', day: number, invite: Invite, own?: boolean }
   | { kind: 'share', payload: Payload }
-  | { kind: 'letter', title: string, sender: string, message: string, motif: number }
-  | { kind: 'notice', text: string, locked?: boolean }
+  | { kind: 'letter', title: string, sender: string, message: string, motif: number, entry?: Entry }
+  | { kind: 'delete', entry: Entry }
+  | { kind: 'notice', text: string, locked?: Entry }
 
 function Modal({ children, close, motif }: { children: ReactNode, close: () => void, motif?: number }) {
   const ref = useRef<HTMLDialogElement>(null)
@@ -70,11 +72,20 @@ function App() {
   const payload = fromHash(hash)
   const invite = payload?.kind === 'invite' ? payload : undefined
   const reply = payload?.kind === 'reply' ? payload : undefined
-  const book = hash.startsWith('#book=') ? books.find(b => b.id === hash.slice(6)) : undefined
+  const gift = payload?.kind === 'gift' ? payload : undefined
+  const find = (id?: string) => books.find(b => b.id === id)
+  const given = find(gift?.id)
+  const accepted = gift && given && !given.maker && !newLetters(gift, given).length ? given : undefined
+  const book = accepted ?? (hash.startsWith('#book=') ? find(hash.slice(6)) : undefined)
   const close = () => show(null)
   const create = () => show({ kind: 'create' })
   const compose = () => show({ kind: 'card' })
   const notice = (text: string) => show({ kind: 'notice', text })
+
+  // A return visit from chat should never leave the letters in the calendar's address bar.
+  useLayoutEffect(() => {
+    if (accepted && location.hash === hash) go('#book=' + accepted.id, true)
+  }, [accepted, hash])
 
   useEffect(() => {
     function change() {
@@ -118,22 +129,36 @@ function App() {
     if (created) {
       saveBook(created)
       visit(created.id)
+      if (created.maker) return
+    }
+    // A maker's own letter goes straight into the gift, with no link to send.
+    if (data.kind === 'reply' && book) {
+      collect([data])
+      return close()
     }
     show({ kind: 'share', payload: data })
   }
-  function update(id: string, modify: (current: Calendar) => Calendar) {
-    const current = readBook(id)
+  function update(id: string, modify: (current: Calendar) => Calendar, blank?: Calendar) {
+    const current = readBook(id) ?? blank
     if (!current) throw new Error('未找到这本祝福历，请使用创建时的浏览器。')
     const next = modify(current)
     if (next !== current) {
       saveBook(next)
       setBooks(library())
     }
+    return next.entries.length - current.entries.length
   }
-  function collect(data: Reply) {
+  function collect(replies: Reply[]) {
+    const first = replies[0]
+    if (!first) return 0
+    // Apply the whole batch in memory. A rejected reply must leave storage untouched.
+    return update(first.calendarId, current => replies.reduce(addReply, current), blankFor(first))
+  }
+  // Show the calendar once a change is stored, or say why the browser didn't keep it.
+  function keep(save: () => void, next: string) {
     try {
-      update(data.calendarId, current => addReply(current, data))
-      go('#book=' + data.calendarId, true)
+      save()
+      go(next, true)
     } catch (e) {
       notice((e as Error).message)
     }
@@ -143,14 +168,16 @@ function App() {
   }
   function openDay(day: number) {
     if (invite) return show({ kind: 'reply', day, invite })
+    const entry = book?.entries.find(e => e.day === day)
+    if (book && !entry) return book.maker ? show({ kind: 'reply', day, invite: makeInvite(book), own: true }) : shareInvite()
     const label = dayLabel(book?.start ?? festival, day)
     const pattern = themes[book?.theme ?? 'plum'].pattern
     const motif = pattern[(day - 1) % pattern.length]
-    if (book) {
-      const entry = book.entries.find(e => e.day === day)
-      if (!entry) return shareInvite()
+    if (book?.maker && entry) {
+      show({ kind: 'letter', title: label + ' · 写给 ' + book.recipient, sender: entry.sender, message: entry.message, motif, entry })
+    } else if (book && entry) {
       if (!entry.opened && !isAvailable(book.start, day)) {
-        return show({ kind: 'notice', locked: true, text: entry.sender + ' 的祝福将在 ' + dayDate(book.start, day) + ' 北京时间零点开启。' })
+        return show({ kind: 'notice', locked: entry, text: entry.sender + ' 的祝福将在 ' + dayDate(book.start, day) + ' 北京时间零点开启。' })
       }
       try {
         if (!entry.opened) update(book.id, current => ({ ...current, entries: current.entries.map(e =>
@@ -158,7 +185,7 @@ function App() {
       } catch (e) {
         return notice((e as Error).message)
       }
-      show({ kind: 'letter', title: label + ' · 新春来信', sender: entry.sender, message: entry.message, motif })
+      show({ kind: 'letter', title: label + ' · 新春来信', sender: entry.sender, message: entry.message, motif, entry })
     } else {
       const [sender, message] = samples[day - 1]
       show({ kind: 'letter', title: '正月' + label + ' · 示例', sender, message, motif })
@@ -177,14 +204,27 @@ function App() {
         } catch { notice('删除失败，请检查浏览器的存储权限。') }
       }} />
       case 'card': case 'create': case 'reply': return <Compose mode={panel} onReady={ready} />
-      case 'share': return <Share payload={panel.payload} close={close} />
-      case 'letter': return <Letter {...panel} close={close} />
-      case 'import': return book ? <ImportReply book={book} onReply={r => go(toHash(r))} /> : <p>找不到这本祝福历。</p>
+      case 'share': return <Share payload={panel.payload} close={close} create={create} />
+      case 'letter': {
+        const { entry, ...letter } = panel
+        return <Letter {...letter} close={close} done={book?.maker && '写好了'}
+          remove={entry && (() => show({ kind: 'delete', entry }))} />
+      }
+      case 'delete': return book && <Confirm title={'删除' + panel.entry.sender + '的祝福？'} cancel={close}
+        confirm={() => keep(() => update(book.id, current => ({
+          ...current, entries: current.entries.filter(e => e.id !== panel.entry.id),
+        })), '#book=' + book.id)}>这一天会重新空出来。{book.maker ? '你直接写下的内容无法恢复。' : '只有重新打开当初的链接，才能再收回来。'}</Confirm>
+      case 'import': return book ? <ImportReply book={book} onReplies={replies => {
+        const added = collect(replies)
+        notice(added ? '收下 ' + added + ' 封新祝福。' : '这封祝福之前已经收好了。')
+      }} /> : <p>找不到这本祝福历。</p>
+      case 'keepsake': return book ? <Keepsake book={book} /> : <p role="status">找不到这本祝福历。</p>
       case 'notice': return <>
         {panel.locked && <LockKeyhole className="notice-icon" />}
         <h2>{panel.locked ? '还没到拆信的日子' : '温馨提示'}</h2>
         <p>{panel.text}</p>
         <button className="primary wide" onClick={close}>知道了</button>
+        {panel.locked && <button className="text-link" onClick={() => show({ kind: 'delete', entry: panel.locked! })}>删除这封祝福</button>}
       </>
     }
   }
@@ -193,14 +233,19 @@ function App() {
     <Header home={home} help={() => show({ kind: 'help' })} books={() => show({ kind: 'library' })} />
     <div className="landscape" aria-hidden="true" />
     {payload?.kind === 'card' ? <Greeting key={hash} card={payload} now={now} onCompose={compose} share={() => ready(payload)} />
-      : reply ? <Receive book={books.find(b => b.id === reply.calendarId)} reply={reply} collect={() => collect(reply)} home={home} />
+      : reply ? <Receive book={find(reply.calendarId) ?? blankFor(reply)} lost={!find(reply.calendarId)} reply={reply}
+        collect={() => keep(() => collect([reply]), '#book=' + reply.calendarId)} home={home} />
+      : gift && !accepted ? <GiftBox gift={gift} book={given} visit={() => visit(gift.id)} share={() => ready(gift)}
+        accept={() => keep(() => saveBook(acceptGift(gift, readBook(gift.id))), '#book=' + gift.id)} />
       : hash && !book && !invite ? <main className="single">
         <h2>{hash.startsWith('#book=') ? '找不到这本祝福历' : '链接无法打开'}</h2>
         <p>{hash.startsWith('#book=') ? '请使用创建时的设备和浏览器。' : '请检查是否复制了完整的链接。'}</p>
         <button className="primary" onClick={home}>回到首页</button>
       </main>
       : <CalendarView key={hash} book={book} invite={invite} onCreate={create} onCompose={compose}
-        onInvite={shareInvite} onImport={() => show({ kind: 'import' })} onDay={openDay} currentDay={now} />}
+        onInvite={shareInvite} onImport={() => show({ kind: 'import' })} onGive={() => { if (book) ready(makeGift(book)) }}
+        onKeepsake={() => show({ kind: 'keepsake' })} onOwn={find(invite?.id) && (() => visit(invite!.id))}
+        onDay={openDay} currentDay={now} />}
     <footer><span>岁岁有你</span> · 愿年年皆胜意</footer>
     {panel && <Modal key={panel.kind} close={close} motif={panel.kind === 'letter' ? panel.motif : undefined}>{dialog()}</Modal>}
   </>

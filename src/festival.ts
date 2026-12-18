@@ -4,7 +4,7 @@ export const festival = '2027-02-06'
 const lunar = ['初一', '初二', '初三', '初四', '初五', '初六', '初七', '初八', '初九', '初十', '十一', '十二', '十三', '十四', '十五']
 
 export function dayLabel(start: string, day: number) {
-  return start === festival ? lunar[day - 1] : '第' + day + '天'
+  return start === festival ? lunar[day - 1] : '第' + lunar[day - 1].replace('初', '') + '天'
 }
 
 export function dateRange(start: string) {
