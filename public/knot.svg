@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <g stroke="#af251a" stroke-width="3.2" fill="none" stroke-linejoin="round" stroke-linecap="round">
+    <path id="loop" d="M15 24 6 15Q1 8 8 6Q12 4 15 7L31 23Q34 26 31 29L27 33"/>
+    <use href="#loop" transform="rotate(90 24 24)"/>
+    <use href="#loop" transform="rotate(180 24 24)"/>
+    <use href="#loop" transform="rotate(270 24 24)"/>
+    <rect x="9" y="9" width="30" height="30" rx="5" transform="rotate(45 24 24)"/>
+  </g>
+</svg>
