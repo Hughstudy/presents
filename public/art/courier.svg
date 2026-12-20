@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-12 -48 644 448" width="1288" height="896">
+  <defs>
+    <path id="star" d="M0-18Q2-3 13 0Q2 2 0 18Q-2 3-13 0Q-2-2 0-18" fill="#ffab15"/>
+    <g id="plum">
+      <path d="M0-10C-14-32-33-6-14 1C-35 9-12 32-3 14C3 36 29 21 15 6C38 2 23-22 9-11C14-29-10-31 0-10" fill="#fa787d"/>
+      <path d="M-9-6L8 10M-12 5L14-3M1-12L-2 13" stroke="#561c18" stroke-width="2.5" stroke-linecap="round"/>
+      <circle r="4" fill="#ffce38"/>
+    </g>
+    <g id="firework" fill="#fa4320">
+      <path id="ray" d="M-2-15Q-18-70-4-70Q6-69-2-15M9-18Q16-54 23-48Q30-45 9-18"/>
+      <use href="#ray" transform="rotate(60)" fill="#ffad19"/>
+      <use href="#ray" transform="rotate(120)"/>
+      <use href="#ray" transform="rotate(180)" fill="#ffad19"/>
+      <use href="#ray" transform="rotate(240)"/>
+      <use href="#ray" transform="rotate(300)" fill="#ffad19"/>
+    </g>
+    <g id="horn" stroke="#34171c" stroke-width="5">
+      <path d="M30 10C57-29 6-64-34-41C-76-18-46 43-12 36C6 32 6 19-1 11" fill="#773320"/>
+      <path d="M-12 28C-57 22-45-35-14-30C19-26 17 13-8 10Q-24 8-17-7" fill="none" stroke="#ffcd84" stroke-width="6" stroke-linecap="round"/>
+    </g>
+  </defs>
+  <use href="#firework" transform="translate(137 85) rotate(-12) scale(.94)"/>
+  <use href="#firework" transform="translate(553 161) scale(.82)"/>
+  <path fill="#31161b" d="M502 68Q558 30 575 45Q585 30 602 33L613 32L600 40Q590 65 564 65Q537 87 496 92L545 64L509 78L540 57Z"/>
+  <path fill="#fff4d9" d="M549 65L579 49Q571 64 549 65"/>
+  <use href="#star" x="495" y="40"/><use href="#star" x="215" y="305"/>
+  <use href="#star" x="108" y="281"/><use href="#star" x="580" y="241"/>
+  <use href="#star" x="236" y="98"/><use href="#star" x="420" y="343"/>
+  <g transform="rotate(-12 302 234)" stroke-linecap="round" stroke-linejoin="round" stroke="#35151a" stroke-width="5">
+    <!-- Folded vermilion letter -->
+    <path fill="#fc3c22" d="M149 222L513 221L450 346L72 341Z"/>
+    <path fill="#d71d21" d="M77 339L273 269L451 345Z"/>
+    <path fill="#ff5630" d="M149 222L303 299L513 221Z"/>
+    <path fill="none" stroke="#ffac55" stroke-width="3" d="M155 232L301 307L496 232"/>
+    <path fill="#ffca30" d="M301 265C317 248 338 273 317 284C329 304 300 312 297 294C281 313 262 290 280 279C262 259 294 248 301 265Z"/>
+    <circle cx="298" cy="279" r="6" fill="#f74427" stroke-width="3"/>
+    <!-- Hooves and wool -->
+    <path d="M203 193L157 235Q153 240 176 241L237 222M320 200L340 242L361 238L359 192M414 182L440 232L461 227L445 180" fill="#35151a"/>
+    <path fill="#fff6df" d="M179 154C144 161 152 120 178 131C176 98 226 86 239 109C256 69 315 77 325 107C376 67 427 118 420 160C452 163 453 196 425 206C431 230 376 235 364 216C349 245 303 238 303 218C285 246 235 232 236 217C202 238 175 208 191 185Q163 183 179 154Z"/>
+    <path fill="none" stroke-width="4" stroke="#f1aa71" d="M232 186Q245 162 260 185Q270 175 284 188M274 204Q284 193 294 202"/>
+    <!-- Windblown scarf -->
+    <path fill="#d72126" d="M316 150C201 112 92 282 24 146Q102 185 142 143L226 96Z"/>
+    <path fill="#ff3821" d="M331 117C250 155 239 89 166 92C97 92 115-10 30 26Q67 26 76 88C98 175 192 117 218 143C266 181 309 185 343 171Q385 157 383 120Z"/>
+    <path stroke="#ffab2b" stroke-width="7" fill="none" d="M210 114Q241 118 261 147M56 174Q84 193 112 183"/>
+    <use href="#horn" transform="translate(421 73) scale(-.83 .88)"/>
+    <path fill="#fff2d2" d="M322 79C348 46 422 40 443 81Q484 64 477 83Q475 100 452 101C451 176 319 179 314 111Q258 123 279 91Z"/>
+    <path fill="#ff9076" stroke="none" d="M281 101L306 96Q299 109 281 101M455 86L471 81Q467 91 455 86"/>
+    <use href="#horn" transform="translate(302 62) rotate(20) scale(.92)"/>
+    <path fill="#fff7dd" d="M315 84C281 80 297 51 316 53Q311 29 339 36C344 12 378 17 381 31Q409 17 419 43C445 35 459 73 427 73Q414 92 390 75Q359 96 347 79Q321 98 315 84Z"/>
+    <path d="M350 100Q361 84 372 101M406 98Q418 82 427 98" fill="none" stroke-width="6"/>
+    <path fill="#361419" d="M386 108Q394 104 399 109L393 113Z M377 119Q395 126 409 116Q397 151 377 119Z" stroke-width="3"/>
+    <g fill="#ff886c" stroke="none"><ellipse cx="345" cy="114" rx="13" ry="8"/><ellipse cx="432" cy="108" rx="10" ry="6"/></g>
+    <ellipse cx="363" cy="21" rx="29" ry="22" fill="#ff850b"/>
+    <path fill="#106251" stroke-width="3" d="M362 5Q330-24 304-12Q326 11 362 5Q371-21 402-17Q390 3 362 5"/>
+  </g>
+  <path d="M15 333Q67 310 79 260M464 360L565 294L606 286M489 342L510 284" fill="none" stroke="#421921" stroke-width="6" stroke-linecap="round"/>
+  <path fill="#115844" d="M30 326Q33 299 9 283Q1 310 30 326M60 298Q86 289 105 304Q86 317 60 298M543 308Q525 278 550 261Q563 285 543 308M562 311Q592 295 607 319Q577 337 562 311M229 76Q221 44 197 46Q198 69 229 76M128 337Q92 328 77 362Q112 365 128 337"/>
+  <use href="#plum" x="46" y="319"/><use href="#plum" x="72" y="263"/>
+  <use href="#plum" x="511" y="313"/><use href="#plum" x="574" y="278"/>
+</svg>

@@ -6,12 +6,12 @@ import { PacketArt, Ornament, Unseal } from './CalendarView'
 import { linkFor } from './Compose'
 import { playOpen } from './sound'
 
-export function Letter({ sender, message, title, close, done = '收下祝福', remove }: {
-  sender: string, message: string, title: string, close: () => void, done?: string, remove?: () => void
+export function Letter({ sender, message, title, motif, heading: Heading = 'h2', close, done = '收下祝福', remove }: {
+  sender: string, message: string, title: string, motif: number, heading?: 'h1' | 'h2', close: () => void, done?: string, remove?: () => void
 }) {
   return <div className="letter">
     <Ornament>{title}</Ornament>
-    <h2>新春快乐</h2>
+    <Heading><span className={'seal motif-' + motif} aria-hidden="true" />新春快乐</Heading>
     <div className="writing">{message}</div>
     <p className="signed">—— {sender}</p>
     <button className="primary wide" onClick={close}><Check />{done}</button>
@@ -40,10 +40,10 @@ export function Greeting({ card, now, onCompose, share }: {
   return <main className="single">
     {open ? <>
       <Unseal motif={themes[card.theme].pattern[0]} />
-      <Letter sender={card.sender} message={card.message} title={'致 ' + card.recipient} close={() => setOpen(false)} />
+      <Letter heading="h1" motif={themes[card.theme].pattern[0]} sender={card.sender} message={card.message} title={'致 ' + card.recipient} close={() => setOpen(false)} />
     </> : <>
       <Ornament>新春贺卡</Ornament>
-      <h2>给 {card.recipient}</h2>
+      <h1>给 {card.recipient}</h1>
       <PacketArt motif={themes[card.theme].pattern[0]}><span className="day-label">新年快乐</span></PacketArt>
       <p>来自 {card.sender} 的祝福</p>
       <button className="primary" disabled={!ready} onClick={() => { playOpen(); setOpen(true) }}>
@@ -74,7 +74,7 @@ export function Receive({ book, lost, reply, collect, home }: {
   const day = next?.entries.find(e => e.id === reply.entry.id)?.day
   return <main className="single">
     <Ornament>新春来信</Ornament>
-    <h2>给 {reply.recipient} 的红包</h2>
+    <h1>给 {reply.recipient} 的红包</h1>
     <PacketArt motif={book ? themes[book.theme].pattern[0] : 0}>
       <span className="day-label">岁岁平安</span>
     </PacketArt>
@@ -101,7 +101,7 @@ export function GiftBox({ gift, book, accept, visit, share }: {
 }) {
   return <main className="single">
     <Ornament>新春礼物</Ornament>
-    <h2>给 {gift.recipient} 的祝福历</h2>
+    <h1>给 {gift.recipient} 的祝福历</h1>
     <PacketArt motif={themes[gift.theme].pattern[0]}><span className="day-label">岁岁平安</span></PacketArt>
     {book?.maker ? <>
       <p>这是 {gift.recipient} 会看到的样子，里面有 {gift.letters.length} 封祝福。</p>
