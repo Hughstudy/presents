@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BookHeart, CircleHelp, LockKeyhole, Music2, X } from 'lucide-react'
 import { CalendarView, Unseal } from './CalendarView'
@@ -12,6 +12,7 @@ import {
 import { dayLabel, festival, samples, themes } from './festival'
 import { library, readBook, removeBook, saveBook } from './storage'
 import { playOpen, startMusic, stopMusic } from './sound'
+import fan from '../mini/art/fan.png'
 import './style.css'
 
 type Panel =
@@ -26,7 +27,7 @@ type Panel =
 
 function Modal({ children, close, motif }: { children: ReactNode, close: () => void, motif?: number }) {
   const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
+  useLayoutEffect(() => {
     const dialog = ref.current!
     dialog.showModal()
     return () => dialog.close()
@@ -55,7 +56,7 @@ function Header({ home, help, books }: { home: () => void, help: () => void, boo
     }
   }
   return <header><nav aria-label="主菜单">
-    <button className="brand" onClick={home} aria-label="岁岁有你 首页"><img src="./knot.svg" alt="" />岁岁有你</button>
+    <button className="brand" onClick={home} aria-label="岁岁有你 首页"><img src={fan} alt="" />岁岁有你</button>
     <button className={'music' + (music ? ' playing' : '')} onClick={toggleMusic}
       title={music ? '关闭音乐' : '开启音乐'} aria-label="背景音乐" aria-pressed={music}><Music2 /></button>
     {failed && <span className="audio-alert" role="alert">浏览器无法播放音乐</span>}
@@ -87,7 +88,7 @@ function App() {
     if (accepted && location.hash === hash) go('#book=' + accepted.id, true)
   }, [accepted, hash])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     function change() {
       setHash(location.hash)
       setBooks(library())
@@ -99,6 +100,8 @@ function App() {
     }
     const timer = window.setInterval(() => setNow(today()), 15000)
     window.addEventListener('hashchange', change)
+    // A chat link may replace the fragment while React is rendering the first screen.
+    setHash(location.hash)
     window.addEventListener('storage', reload)
     window.addEventListener('pageshow', reload)
     document.addEventListener('visibilitychange', reload)
@@ -231,14 +234,13 @@ function App() {
 
   return <>
     <Header home={home} help={() => show({ kind: 'help' })} books={() => show({ kind: 'library' })} />
-    <div className="landscape" aria-hidden="true" />
     {payload?.kind === 'card' ? <Greeting key={hash} card={payload} now={now} onCompose={compose} share={() => ready(payload)} />
       : reply ? <Receive book={find(reply.calendarId) ?? blankFor(reply)} lost={!find(reply.calendarId)} reply={reply}
         collect={() => keep(() => collect([reply]), '#book=' + reply.calendarId)} home={home} />
       : gift && !accepted ? <GiftBox gift={gift} book={given} visit={() => visit(gift.id)} share={() => ready(gift)}
         accept={() => keep(() => saveBook(acceptGift(gift, readBook(gift.id))), '#book=' + gift.id)} />
       : hash && !book && !invite ? <main className="single">
-        <h2>{hash.startsWith('#book=') ? '找不到这本祝福历' : '链接无法打开'}</h2>
+        <h1>{hash.startsWith('#book=') ? '找不到这本祝福历' : '链接无法打开'}</h1>
         <p>{hash.startsWith('#book=') ? '请使用创建时的设备和浏览器。' : '请检查是否复制了完整的链接。'}</p>
         <button className="primary" onClick={home}>回到首页</button>
       </main>

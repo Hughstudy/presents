@@ -1,0 +1,10 @@
+@import "../../private/paper.wxss";
+.fields { position: relative; padding: 42rpx; background: white; border-radius: 22rpx; border: 1px solid #dfdcd4; }
+.stamp { position: absolute; right: 28rpx; top: 28rpx; width: 116rpx; height: 116rpx; transform: rotate(10deg); }
+.label { display: block; font-size: 28rpx; color: #ac2516; font-weight: 600; }
+.field, .body-field { display: block; width: 100%; font-size: 34rpx; line-height: 1.65; }
+.field { height: 84rpx; }
+#to { width: 76%; margin-bottom: 40rpx; border-bottom: 1px solid #dfdcd4; }
+.body-field { margin-top: 14rpx; height: 222rpx; }
+.count { text-align: right; color: #686761; font-size: 24rpx; padding-bottom: 18rpx; border-bottom: 1px solid #dfdcd4; margin-bottom: 40rpx; }
+.path { margin-top: 12rpx; padding: 18rpx; word-break: break-all; background: #efede6; font: 24rpx/1.5 monospace; }

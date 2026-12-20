@@ -1,0 +1,10 @@
+.heading { font-size: 54rpx; line-height: 1.3; font-weight: 800; margin: 18rpx 0 32rpx; word-break: break-all; }
+.paper { border: 1px solid #dfdcd4; background: #fff; border-radius: 22rpx; overflow: hidden; }
+.fold { position: relative; background: #b71e12; color: white; font-size: 64rpx; line-height: 1.08; font-weight: 800; padding: 44rpx; overflow: hidden; }
+.plum { position: absolute; width: 490rpx; height: 490rpx; right: -78rpx; top: -85rpx; transform: rotate(-12deg); }
+.inside { padding: 44rpx; word-break: break-all; }
+.recipient { font-size: 38rpx; font-weight: 700; }
+.wish { font-size: 35rpx; line-height: 1.8; white-space: pre-wrap; margin: 26rpx 0 48rpx; }
+.sender { color: #aa2317; text-align: right; font-size: 30rpx; }
+.error { color: #a41b10; font-size: 30rpx; line-height: 1.6; margin-top: 26rpx; }
+.caption { margin-top: 28rpx; }

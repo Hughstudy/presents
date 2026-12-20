@@ -1,0 +1,13 @@
+<template name="paper">
+  <view class="paper">
+    <view class="fold">
+      <image class="plum" mode="aspectFit" src="/art/plum.png" />
+      <view>新春</view><view>快乐</view>
+    </view>
+    <view class="inside">
+      <view class="recipient">致 {{card.to}}</view>
+      <view class="wish">{{card.message}}</view>
+      <view class="sender">来自 {{card.from}}</view>
+    </view>
+  </view>
+</template>

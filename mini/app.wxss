@@ -1,0 +1,7 @@
+page { background: #faf9f6; color: #181817; font-family: "PingFang SC", sans-serif; }
+.shell { padding: 48rpx 42rpx 80rpx; overflow: hidden; }
+.kicker { font-size: 26rpx; color: #b52515; font-weight: 600; letter-spacing: 2rpx; }
+.action { margin: 28rpx 0 0; width: 100%; font-size: 32rpx; font-weight: 600; line-height: 94rpx; border-radius: 16rpx; color: #fff; background: #1c1c1a; }
+.action::after, .tile::after { border: 0; }
+.secondary { color: #181817; background: #fff; border: 1px solid #cccac4; }
+.note { color: #565551; font-size: 27rpx; line-height: 1.6; }

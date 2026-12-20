@@ -1,0 +1,19 @@
+<view class="shell">
+  <view class="sheet" wx:if="{{sample}}">
+    <view class="kicker">正月{{sample.label}} · 示例来信</view>
+    <view class="heading" wx:if="{{!open}}">来自{{sample.sender}}的祝福</view>
+    <view class="cover" wx:if="{{!open}}" style="background: {{sample.print.paper}}; color: {{sample.print.ink}};">
+      <image class="art" src="/art/{{sample.print.art}}.png" mode="aspectFit" />
+      <view>新年</view><view>快乐</view>
+    </view>
+    <view wx:else>
+      <view class="heading">新春快乐</view>
+      <view class="message">{{sample.message}}</view>
+      <view class="signature">—— {{sample.sender}}</view>
+    </view>
+    <button size="default" class="action" wx:if="{{!open}}" bindtap="openLetter">拆开这封信</button>
+    <button size="default" class="action secondary" open-type="share">分享这封示例信</button>
+  </view>
+  <view class="sheet" wx:else>这封示例信不存在，请从祝福历重新选择。</view>
+  <button size="default" class="action" bindtap="home">回到祝福历</button>
+</view>

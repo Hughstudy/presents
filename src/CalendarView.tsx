@@ -1,19 +1,21 @@
+import { prints } from '../mini/shared/prints.js'
+import fan from '../mini/art/fan.png'
 import { useState } from 'react'
 import {
-  CalendarDays, Check, ChevronRight, Gift, ImageIcon, Pointer, LockKeyhole, MailOpen, MailPlus, PenLine, Plus, Share2,
+  Check, ChevronRight, Gift, ImageIcon, Pointer, LockKeyhole, MailOpen, MailPlus, PenLine, Plus, Share2,
 } from 'lucide-react'
 import { dayDate, type Calendar, type Invite, type Theme } from './data'
 import { dateRange, dayLabel, festival, themes } from './festival'
 
 export function Ornament({ children }: { children: React.ReactNode }) {
-  const cloud = <svg width="58" height="20" viewBox="0 0 58 20" fill="none" stroke="currentColor" aria-hidden="true">
-    <path d="M0 13h33c5 0 6-6 2-7-2-1-5 1-4 3 0 2 2 2 3 1M12 16h29c5 0 8-4 6-8-1-3-5-5-8-3a7 7 0 0 0-13 2c-4-2-9-1-10 3h11M46 15h12m-5-3h-3" />
-  </svg>
-  return <div className="ornament">{cloud}{children}{cloud}</div>
+  return <div className="ornament">{children}</div>
 }
 
 export function PacketArt({ motif, children }: { motif: number, children?: React.ReactNode }) {
-  return <span className={'packet-art motif-' + motif}>{children}</span>
+  const { paper, ink, art } = prints[motif]
+  return <span className={'packet-art ' + art} style={{ backgroundColor: paper, color: ink }}>
+    <span className="seal" aria-hidden="true" />{children}
+  </span>
 }
 
 export function Unseal({ motif }: { motif: number }) {
@@ -56,13 +58,14 @@ export function CalendarView({ book, invite, onCreate, onCompose, onInvite, onIm
   const openedCount = book?.entries.filter(e => e.opened).length ?? 0
   return <main>
     <section className={'hero' + (calendar ? ' personal' : '')}>
-      <Ornament>{start === festival ? '2027  ·  丁未羊年' : '十五日  ·  祝福相伴'}</Ornament>
-      <h1>新春祝福历<span className="stamp" aria-hidden="true">纳福</span></h1>
+      <img className="fold" src={fan} width="800" height="800" alt="" />
+      <Ornament>{start === festival ? '2027   /   丁未羊年' : '十五日  ·  祝福相伴'}</Ornament>
+      <h1><span>新春</span>祝福历</h1>
       {demo && <>
-        <p className="subtitle">从初一到元宵，每天拆开一份亲友的祝福</p>
+        <p className="subtitle">从初一到元宵，每天拆开一封祝福。</p>
         <div className="actions">
-          <button className="primary" onClick={onCreate}><Plus />创建祝福历</button>
-          <button className="secondary" onClick={onCompose}><PenLine />写张贺卡</button>
+          <button className="primary" onClick={onCompose}><PenLine />写张贺卡</button>
+          <button className="secondary" onClick={onCreate}><Plus />创建祝福历</button>
         </div>
       </>}
       {book && draft && <>
@@ -91,9 +94,9 @@ export function CalendarView({ book, invite, onCreate, onCompose, onInvite, onIm
     </section>
     <section className="calendar" aria-label={demo ? '祝福历示例' : '祝福历'}>
       <div className="calendar-heading">
-        <h2><CalendarDays />{start === festival ? '新春十五日' : '祝福十五日'}</h2>
+        <h2>{demo ? '十五封新年信' : start === festival ? '新春十五日' : '祝福十五日'}</h2>
         <span className="date-range">{dateRange(start)}</span>
-        {demo && <span className="hint"><Pointer />点击红包试拆</span>}
+        {demo && <span className="hint"><Pointer />点一封试拆</span>}
         {draft && <span className="hint"><Pointer />点红包写祝福</span>}
         {book && !draft && <span className="hint"><MailOpen />已拆 {openedCount} / 15</span>}
         {invite && <span className="hint">可选 {15 - count} / 15</span>}
@@ -102,6 +105,7 @@ export function CalendarView({ book, invite, onCreate, onCompose, onInvite, onIm
         {Array.from({ length: 15 }, (_, index) => {
           const day = index + 1
           const d = dayDate(start, day)
+          const shortDate = d.slice(5).replace('-', '.')
           const label = dayLabel(start, day)
           const entry = book?.entries.find(e => e.day === day)
           const opened = entry?.opened || (demo && seen.includes(day))
@@ -112,8 +116,9 @@ export function CalendarView({ book, invite, onCreate, onCompose, onInvite, onIm
           const status = taken ? '已有人选' : written ? '已写好' : empty ? (draft ? '写祝福' : '待收福')
             : opened ? '已拆开' : locked ? '待开启' : invite ? '写祝福' : '拆红包'
           return <button type="button" key={day}
-            aria-label={[label, d, status, entry?.sender].filter(Boolean).join(' ')}
+            aria-label={[label, demo ? shortDate : d, status, entry?.sender].filter(Boolean).join(' ')}
             className={'packet' + (opened ? ' opened' : '') + (empty ? ' empty' : '')}
+            aria-description={demo ? d : undefined}
             disabled={taken}
             onClick={() => {
               if (demo && !opened) setSeen([...seen, day])
@@ -121,7 +126,7 @@ export function CalendarView({ book, invite, onCreate, onCompose, onInvite, onIm
             }}>
             <PacketArt motif={pattern[index % pattern.length]}>
               <span className="day-label">{label}</span>
-              <span className="day-date">{d.slice(5).replace('-', '.')}</span>
+              <span className="day-date">{shortDate}</span>
               {(opened || locked || taken || empty || written) && <span className="status">
                 {locked ? <LockKeyhole /> : opened ? <MailOpen /> : empty ? <Plus /> : written ? <Check /> : '已选'}
               </span>}

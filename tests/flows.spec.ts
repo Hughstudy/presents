@@ -284,3 +284,16 @@ test('a damaged link offers a way home and a future card stays sealed', async ({
   await expect(page.getByText('按北京时间零点开启')).toBeVisible()
   await expect(page.getByText(message)).toHaveCount(0)
 })
+
+test('keyboard users can return to the same packet without playing the opening animation', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const packet = page.locator('button.packet').first()
+  await packet.focus()
+  await page.keyboard.press('Enter')
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toBeVisible()
+  await expect(dialog.locator('.unseal')).toBeHidden()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  await expect(packet).toBeFocused()
+})

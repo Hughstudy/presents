@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 288" fill="#fff3bd">
+  <defs>
+    <path id="spark" d="M0-16Q1-2 12 0Q2 1 0 16Q-2 2-12 0Q-1-1 0-16"/>
+    <g id="burst">
+      <path id="r" d="M-2-9Q-10-48-2-46Q4-47-2-9M6-14Q12-38 16-32Q20-29 6-14"/>
+      <use href="#r" transform="rotate(60)"/><use href="#r" transform="rotate(120)"/>
+      <use href="#r" transform="rotate(180)"/><use href="#r" transform="rotate(240)"/><use href="#r" transform="rotate(300)"/>
+    </g>
+  </defs>
+  <use href="#burst" transform="translate(38 33) rotate(-30) scale(1.5)"/>
+  <use href="#spark" x="89" y="93"/>
+  <use href="#spark" transform="translate(111 47) scale(.55)"/>
+  <use href="#spark" x="298" y="48"/>
+  <use href="#burst" transform="translate(368 92) rotate(13) scale(1.4)"/>
+  <use href="#spark" x="366" y="25"/>
+  <use href="#spark" x="45" y="245"/>
+  <use href="#spark" x="351" y="206"/>
+  <use href="#spark" transform="translate(364 234) scale(.55)"/>
+  <use href="#spark" transform="translate(60 222) scale(.48)"/>
+</svg>
