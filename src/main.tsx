@@ -9,7 +9,7 @@ import {
   acceptGift, addReply, blankFor, dayDate, fromHash, isAvailable, makeGift, makeInvite, newLetters, today, toHash,
   type Calendar, type Entry, type Invite, type Payload, type Reply,
 } from './data'
-import { dayLabel, festival, samples, themes } from './festival'
+import { dayLabel, festival, themes } from './festival'
 import { library, readBook, removeBook, saveBook } from './storage'
 import { playOpen, startMusic, stopMusic } from './sound'
 import fan from '../mini/art/fan.png'
@@ -189,9 +189,6 @@ function App() {
         return notice((e as Error).message)
       }
       show({ kind: 'letter', title: label + ' · 新春来信', sender: entry.sender, message: entry.message, motif, entry })
-    } else {
-      const [sender, message] = samples[day - 1]
-      show({ kind: 'letter', title: '正月' + label + ' · 示例', sender, message, motif })
     }
     playOpen()
   }

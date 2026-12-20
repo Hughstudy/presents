@@ -86,35 +86,37 @@ async function suite(browser, engine, width, height, path) {
   }
   const a = await client(true)
   await a.goto(base)
-  const entry = a.locator('.little-entry')
+  const entry = a.locator('.year-letters')
   await entry.waitFor()
-  assert.equal(await a.locator('button.packet').count(), 15)
-  assert.ok(await entry.evaluate((el) => el.getBoundingClientRect().bottom <= innerHeight))
+  assert.equal(await a.locator('section.calendar').count(), 1)
+  assert.equal(await a.locator('.shelf, .little-entry, .packet').count(), 0)
+  assert.equal(await a.locator('[data-sample]').count(), 15)
+  assert.ok(await entry.evaluate((el) => el.getBoundingClientRect().top < innerHeight))
   await a.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished)))
   await capture(a, '00-home')
-  if (engine === 'chromium') await a.screenshot({ path: output + '/home-' + width + '.png' })
-  await entry.click()
-  await a.locator('.shelf').waitFor()
-  assert.equal(await a.locator('[data-sample]').count(), 15)
-  await a.waitForFunction(() => document.querySelector('.tile img').naturalWidth > 0)
-  if (width < 400) assert.ok((await a.locator('.tile img[data-src]').count()) > 0)
-  if (engine === 'chromium') {
-    for (const image of await a.locator('.tile img').all()) {
-      await image.scrollIntoViewIfNeeded()
-      await image.evaluate(
-        (el) =>
-          new Promise((resolve, reject) => {
-            if (el.complete && el.naturalWidth) resolve()
-            else {
-              el.onload = resolve
-              el.onerror = reject
-            }
-          }),
-      )
-    }
-    await a.evaluate(() => scrollTo(0, 0))
-    await capture(a, 'gallery')
-    await a.screenshot({ path: output + '/gallery-' + width + '.png', fullPage: true })
+  const tiles = await a.locator('[data-sample]').evaluateAll((cards) =>
+    cards.map((card) => ({
+      kind: card.dataset.sample,
+      day: card.querySelector('strong').textContent,
+      date: card.querySelector('time').dateTime,
+      width: card.offsetWidth,
+      end: card.scrollWidth,
+      src: card.querySelector('img').src,
+    })),
+  )
+  const labels = '初一 初二 初三 初四 初五 初六 初七 初八 初九 初十 十一 十二 十三 十四 元宵'.split(' ')
+  for (const [i, card] of tiles.entries()) {
+    assert.equal(card.day, labels[i])
+    assert.equal(card.date, '2027-02-' + String(i + 6).padStart(2, '0'))
+    assert.equal(card.kind, stories[i].kind)
+    assert.ok(card.src.startsWith(base + 'assets/' + card.kind + '-'))
+    assert.ok(card.end <= card.width + 1)
+  }
+  assert.equal(new Set(tiles.map((t) => t.src)).size, 15)
+  if (engine === 'chromium' || width === 320) {
+    const name = engine === 'chromium' ? 'home-' : 'webkit-'
+    await a.screenshot({ path: output + '/' + name + width + '.png' })
+    await a.screenshot({ path: output + '/list-' + name + width + '.png', fullPage: true })
   }
   await a.locator('[data-sample=noodle]').click()
   await a.locator('#strip').waitFor()
@@ -126,7 +128,6 @@ async function suite(browser, engine, width, height, path) {
   await a.keyboard.press('Enter')
   await a.locator('.lift').waitFor({ state: 'detached' })
   assert.match(await a.locator('h1').textContent(), /耳机/)
-  await go(a, 'finish')
   await go(a, 'write')
   for (const k of ['memory', 'body', 'to', 'from']) await a.locator('#' + k).fill(draft[k])
   await capture(a, '02-write')
@@ -216,12 +217,11 @@ async function suite(browser, engine, width, height, path) {
     await p.goto(base + '#gift1=broken')
     await p.getByText('这份礼物没能打开').waitFor()
     await capture(p, '10-broken')
-    await go(p, 'reset')
-    await go(p, 'start')
-    await p.locator('[data-kind=noodle]').click()
+    await go(p, 'browse')
+    await p.locator('[data-sample=noodle]').click()
+    await go(p, 'write')
     await p.locator('#memory').fill('换图不换字')
-    await go(p, 'picker')
-    await p.locator('[data-kind=scarf]').click()
+    await p.locator('#art-choice').selectOption('scarf')
     assert.equal(await p.locator('#memory').inputValue(), '换图不换字')
     await p.locator('#memory').fill('')
     await p.locator('#memory').evaluate((el) => {
@@ -254,10 +254,17 @@ async function suite(browser, engine, width, height, path) {
     await unknown.getByText('这份礼物没能打开').waitFor()
     await unknown.goto(base + '#little=unknown')
     await unknown.getByText('这份礼物没能打开').waitFor()
-    await go(unknown, 'reset')
-    await unknown.locator('.home-link').click()
-    await unknown.locator('.little-entry').waitFor()
-    assert.equal(await unknown.locator('.packet').count(), 15)
+    await go(unknown, 'browse')
+    await unknown.locator('.year-letters').waitFor()
+    await unknown.goto(base + '#little')
+    await unknown.waitForURL(base)
+    await unknown.locator('.year-letters').waitFor()
+    assert.equal(await unknown.locator('[data-sample]').count(), 15)
+    await unknown.goto(base + '#little=umbrella')
+    await unknown.locator('#strip').waitFor()
+    assert.equal(await unknown.locator('.stage img').getAttribute('alt'), '偏过来的伞')
+    await go(unknown, 'browse')
+    await unknown.waitForFunction(() => document.activeElement?.dataset?.sample === 'umbrella')
     await unknown.context().close()
     const previous = await client()
     const oldLink =
@@ -302,7 +309,7 @@ async function allStories(browser, engine) {
   writer.setDefaultTimeout(6000)
   writer.on('pageerror', () => problems.push('writer'))
   await writer.goto(base)
-  await writer.locator('.little-entry').click()
+  await writer.locator('.year-letters').waitFor()
   const urls = new Set()
   for (const story of stories) {
     const id = story.kind
@@ -391,9 +398,9 @@ async function allStories(browser, engine) {
     if (engine === 'chromium') await download.saveAs(output + '/print-' + id + '.png')
     assert.equal(images.size, 1)
     await reader.context().close()
-    await go(writer, 'reset')
     await go(writer, 'browse')
-    await writer.locator('.shelf').waitFor()
+    await writer.waitForFunction((kind) => document.activeElement?.dataset?.sample === kind, id)
+    assert.equal(await writer.locator('.year-letters [data-sample]').count(), 15)
     console.log(
       'PASS',
       engine,

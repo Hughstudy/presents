@@ -22,17 +22,24 @@ test.beforeEach(async ({ page }) => {
   await page.goto('./')
 })
 
-test('the sample calendar has fifteen envelopes and opens a greeting', async ({ page }) => {
-  const packets = page.locator('button.packet')
+test('one calendar of illustrated examples opens directly without saving to a book', async ({page})=>{
+  const packets=page.locator('[data-sample]')
+  await expect(page.getByRole('heading',{name:'十五封新年信'})).toHaveCount(1)
+  await expect(page.locator('.calendar')).toHaveCount(1)
+  await expect(page.locator('.little-entry,.shelf,.packet')).toHaveCount(0)
   await expect(packets).toHaveCount(15)
   await expect(packets.first()).toHaveAccessibleName(/初一/)
-  // On phones innerWidth grows along with overflowing content, so compare with clientWidth.
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
+  await expect(packets.last()).toHaveAccessibleName(/元宵/)
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth)).toBe(true)
+  const before=await page.context().storageState()
   await packets.first().click()
-  const dialog = page.getByRole('dialog')
-  await expect(dialog).toBeVisible()
-  await dialog.getByRole('button', { name: '收下祝福' }).click()
-  await expect(dialog).toBeHidden()
+  await expect(page.locator('#strip')).toBeVisible()
+  await expect(page.locator('.note,.shelf,.calendar')).toHaveCount(0)
+  await page.locator('#strip').click()
+  await expect(page.getByRole('heading',{name:/两半溏心蛋/})).toBeVisible()
+  await page.getByRole('button',{name:'就读到这里'}).click()
+  await expect(packets.first()).toBeFocused()
+  expect(await page.context().storageState()).toEqual(before)
 })
 
 test('a friend can reply and the creator can collect the envelope in a new tab', async ({ page, visitor }) => {
@@ -272,7 +279,7 @@ test('a damaged link offers a way home and a future card stays sealed', async ({
   await page.goto('./#v1=broken')
   await expect(page.getByRole('heading', { name: '链接无法打开' })).toBeVisible()
   await page.getByRole('button', { name: '回到首页' }).click()
-  await expect(page.getByRole('region', { name: '祝福历示例' })).toBeVisible()
+  await expect(page.getByRole('region', { name: '十五封新年信' })).toBeVisible()
   await expect(page).not.toHaveURL(/#/)
 
   const message = '愿你每一天都能找到小确幸。'
@@ -285,15 +292,46 @@ test('a damaged link offers a way home and a future card stays sealed', async ({
   await expect(page.getByText(message)).toHaveCount(0)
 })
 
-test('keyboard users can return to the same packet without playing the opening animation', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' })
-  const packet = page.locator('button.packet').first()
+test('a public letter never opens or modifies the corresponding future personal day', async ({ page }) => {
+  const id = newId()
+  const message = '只在未来开启的第十五封信'
+  const gift = makeGift({
+    id, recipient: '阿枝', maker: '小雨', start: '2099-02-01', theme: 'plum',
+    entries: [{ id: newId(), day: 15, sender: '小雨', message, opened: false }],
+  })
+  await page.goto('./' + toHash(gift))
+  await page.getByRole('button', { name: '收下祝福历' }).click()
+  await expect(page.locator('button.packet')).toHaveCount(15)
+  const saved = await page.context().storageState()
+  await page.goto('./#little')
+  await page.locator('[data-sample=firework]').click()
+  await page.locator('#strip').click()
+  await expect(page.getByRole('heading', { name: /一小簇金色的光/ })).toBeVisible()
+  await page.getByRole('button', { name: '回到年信' }).click()
+  await expect(page.locator('[data-sample=firework]')).toBeFocused()
+  await page.goto('./#book=' + id)
+  await expect(page.locator('[data-sample]')).toHaveCount(0)
+  await page.locator('button.packet').last().click()
+  await expect(page.getByText('还没到拆信的日子')).toBeVisible()
+  await expect(page.getByText(/2099-02-15 北京时间零点开启/)).toBeVisible()
+  await expect(page.getByText(message)).toHaveCount(0)
+  expect(await page.context().storageState()).toEqual(saved)
+})
+
+test('keyboard users return to the same date and scroll position with motion reduced', async ({page})=>{
+  await page.emulateMedia({reducedMotion:'reduce'})
+  const packet=page.locator('[data-sample=firework]')
+  await packet.scrollIntoViewIfNeeded()
   await packet.focus()
+  const top=await packet.evaluate(el=>el.getBoundingClientRect().top)
   await page.keyboard.press('Enter')
-  const dialog = page.getByRole('dialog')
-  await expect(dialog).toBeVisible()
-  await expect(dialog.locator('.unseal')).toBeHidden()
+  await expect(page.locator('.pack h1')).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(page.locator('#strip')).toBeFocused()
+  await page.keyboard.press('Space')
+  await expect(page.locator('.note h1')).toBeVisible()
+  await expect(page.locator('.lift')).toHaveCount(0)
   await page.keyboard.press('Escape')
-  await expect(dialog).toBeHidden()
   await expect(packet).toBeFocused()
+  await expect.poll(async()=>Math.abs(await packet.evaluate(el=>el.getBoundingClientRect().top)-top)).toBeLessThan(3)
 })

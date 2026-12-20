@@ -1,0 +1,46 @@
+/* One paper palette for calendar tiles, wrappers and printed notes. */
+.sun {
+  --sun: #ffdc52;
+  --border: #df4921;
+}
+.lamp {
+  --sun: #425498;
+  --front: #fff7cc;
+  --border: #263864;
+}
+.peach {
+  --sun: #ffc193;
+  --border: #b23e24;
+  --wild: #b52b14;
+}
+.mint {
+  --sun: #bfe6cf;
+  --border: #1a6552;
+  --wild: #137061;
+}
+.sky {
+  --sun: #bfdff5;
+  --border: #294c84;
+  --wild: #2b548d;
+}
+.butter {
+  --sun: #ffdf97;
+  --border: #b43a1b;
+  --wild: #c3461d;
+}
+.lilac {
+  --sun: #d8cafa;
+  --border: #51437e;
+  --wild: #5d4489;
+}
+.rose {
+  --sun: #ffc9c6;
+  --border: #a32c42;
+  --wild: #b72245;
+}
+.dusk {
+  --sun: #393866;
+  --front: #fff2b7;
+  --border: #312243;
+  --wild: #ffdc69;
+}

@@ -1,13 +1,8 @@
 import './style.css'
-import noodle from './noodle.svg'
-import lamp from './lamp.svg'
+import { art } from './art.js'
 import { encodeGift, decodeGift, linkFor, limits } from './link.js'
 import { byKind, stories } from './stories.js'
 
-// Eagerly resolve small URL strings, never preload the image bytes on a gift link.
-const files = import.meta.glob('./art/*.webp', { eager: true, query: '?url', import: 'default' })
-const art = Object.fromEntries(stories.map(({ kind }) => [kind, files['./art/' + kind + '.webp']]))
-Object.assign(art, { noodle, lamp })
 const wrapGift = (data) => ({ ...data, hook: ['有件小事，', '我一直记得。'], sign: '' })
 let received = null,
   sample = stories[0],
@@ -63,7 +58,7 @@ const button = (action, label, ic, css = '') =>
   label +
   '</button>'
 const current = () => custom || received || sample
-const browse = () => button('browse', '全部故事', 'back')
+const browse = () => button('browse', '回到年信', 'back')
 const home = '<a href="' + esc(location.pathname) + '" class="home-link">' + icon('back') + '祝福历首页</a>'
 const bar = (btn) =>
   '<nav><a aria-label="岁岁有你 首页" href="' +
@@ -74,71 +69,16 @@ const bar = (btn) =>
   btn +
   '</nav>'
 
-// Observe gallery thumbnails only while the grid is visible. A letter or
-// a writer's selected cover never mounts a hidden copy of the full gallery.
-let observer
-function lazyArt() {
-  const images = app.querySelectorAll('[data-src]')
-  const load = (element) => {
-    element.src = element.dataset.src
-    element.removeAttribute('data-src')
-  }
-  if (!images.length) return
-  if (!window.IntersectionObserver) {
-    images.forEach(load)
+// A direct link has no originating list entry. Return to the matching day
+// without exposing the previous page or saving any of the gift's text.
+function backToLetters() {
+  if (history.state?.fromLetters) {
+    history.back()
     return
   }
-  observer = new IntersectionObserver(
-    (entries) => {
-      for (const entry of entries)
-        if (entry.isIntersecting) {
-          load(entry.target)
-          observer?.unobserve(entry.target)
-        }
-    },
-    { rootMargin: '180px' },
-  )
-  images.forEach((el) => observer.observe(el))
-}
-
-function gallery(picker = false) {
-  const heading = picker ? '挑一张封面' : '有件小事'
-  const sub = picker ? '点一张继续写，刚才写的字会保留。' : '15 个小故事，拆开看看。喜欢哪张，就用它写一份。'
-  const nav = picker ? button('cancelPicker', pickerFromGallery ? '返回故事' : '返回写卡', 'back') : home
-  return (
-    bar(nav) +
-    '<main class="gallery"><header><div><h1 tabindex="-1">' +
-    heading +
-    '</h1><p>' +
-    sub +
-    '</p></div>' +
-    (picker ? '' : button('start', '选图写卡', 'write', 'action')) +
-    '</header><div class="shelf">' +
-    stories
-      .map(({ kind, title, tone }, i) => {
-        const selected = picker && writing === kind
-        const start = picker
-          ? '<button type="button" aria-pressed="' + selected + '" data-kind="' + kind + '"'
-          : '<a href="#little=' + kind + '" data-sample="' + kind + '"'
-        return (
-          start +
-          ' class="tile ' +
-          tone +
-          '"><span class="scene"><span class="number">' +
-          (selected ? '已选' : String(i + 1).padStart(2, '0')) +
-          '</span>' +
-          '<img draggable="false" alt="" data-src="' +
-          art[kind] +
-          '"></span><span class="caption">' +
-          title +
-          icon('right', 16) +
-          '</span>' +
-          (picker ? '</button>' : '</a>')
-        )
-      })
-      .join('') +
-    '</div></main>'
-  )
+  const story = location.hash.startsWith('#little=') && byKind.get(location.hash.slice(8))
+  history.replaceState({ letterKind: story?.kind, showLetters: true }, '', location.pathname)
+  location.reload()
 }
 const back = button('read', '回到信里', 'back')
 const sign = (s) => (s.from ? '—— ' + s.from : '新年好')
@@ -242,13 +182,16 @@ function write() {
     '<div><label for="from">你是谁 <em>选填</em></label><input id="from" name="from" autocomplete="off" maxlength="8" placeholder="署名" value="' +
     esc(draft.from) +
     '"></div></div>' +
-    '<button type="button" data-go="picker" class="chosen">' +
+    '<label class="chosen">' +
     pic(writing) +
-    '<span>' +
-    byKind.get(writing).title +
-    '</span><b>换封面</b>' +
-    icon('swap', 16) +
-    '</button>' +
+    '<span>封面</span><select id="art-choice" aria-label="换封面">' +
+    stories
+      .map(
+        ({ kind, title }) =>
+          '<option value="' + kind + '"' + (kind === writing ? ' selected' : '') + '>' + title + '</option>',
+      )
+      .join('') +
+    '</select></label>' +
     '<div id="warning" role="alert"></div><button type="submit" class="action full">预览这份礼物' +
     icon('right') +
     '</button><p class="small center">请用虚构内容试写。预览不会发送或保存。</p></form></main>'
@@ -297,7 +240,7 @@ function share(s) {
     button('write', '修改内容') +
     '</div></main>' +
     '<div class="foot">' +
-    button('reset', received ? '回到来信' : location.hash === '#little' ? '回到故事集' : '回到示例', 'back') +
+    (received ? button('reset', '回到来信', 'back') : browse()) +
     '</div>'
   )
 }
@@ -307,29 +250,22 @@ function invalid() {
     bar('') +
     '<main class="panel"><h1 tabindex="-1">这份礼物没能打开</h1>' +
     '<p class="small">链接可能不完整，或这款封面还不受支持。请对方重新复制整条链接，再试一次。</p>' +
-    button('reset', '先看看示例', 'right', 'action full') +
+    button('browse', '看看新年信', 'right', 'action full') +
     '</main>'
   )
 }
 
-let prior = 'cover',
-  pickerFromGallery = false
+let prior = 'cover'
 function show(key, initial = false) {
   if (pending) {
     clearTimeout(pending)
     pending = null
   }
   const s = current()
-  if (key === 'write' && !custom && page !== 'picker') prior = page
+  if (key === 'write' && !custom) prior = page
   page = key
-  const grid = key === 'gallery' || key === 'picker'
-  observer?.disconnect()
-  document.body.className = grid ? '' : byKind.get(s.kind).tone
-  app.classList.toggle('wide', grid)
-  app.innerHTML = grid
-    ? gallery(key === 'picker')
-    : { cover, read, finish: end, write, reply: response, save, share, invalid }[key](s)
-  if (grid) lazyArt()
+  document.body.className = byKind.get(s.kind).tone
+  app.innerHTML = { cover, read, finish: end, write, reply: response, save, share, invalid }[key](s)
   window.scrollTo(0, 0)
   if (!initial) app.querySelector('h1').focus({ preventScroll: true })
   if (key === 'save') {
@@ -403,38 +339,21 @@ app.addEventListener('click', async (e) => {
     ignoreClick = false
     return
   }
-  const el = e.target.closest('[data-go],[data-kind]')
+  const el = e.target.closest('[data-go]')
   if (!el) return
-  if (el.dataset.kind) {
-    writing = el.dataset.kind
-    show('write')
-    return
-  }
   const k = el.dataset.go
   if (k === 'tear') {
     tear()
     return
   }
-  if (k === 'start') {
-    prior = 'gallery'
-    pickerFromGallery = true
-    show('picker')
-    return
-  }
-  if (k === 'cancelPicker') {
-    show(pickerFromGallery ? 'gallery' : 'write')
-    return
-  }
-  if (k === 'picker') pickerFromGallery = false
-  if (k === 'browse' || (k === 'reset' && page === 'invalid')) {
-    if (history.state?.littleGallery && page !== 'invalid') history.back()
-    else location.replace('#little')
+  if (k === 'browse' || (k === 'finish' && !received)) {
+    backToLetters()
     return
   }
   if (k === 'reset') {
     custom = null
     reply = ''
-    show(location.hash === '#little' ? 'gallery' : 'cover')
+    show('cover')
     return
   }
   if (k === 'write') {
@@ -478,6 +397,12 @@ app.addEventListener('paste', (e) => {
   const warning = document.querySelector(field.id === 'reply' ? '[role=status]' : '#warning')
   warning.textContent = '这段话太长了，没有粘贴。这一栏最多 ' + field.maxLength + ' 字，请缩短后再试。'
   warning.scrollIntoView({ block: 'nearest' })
+})
+app.addEventListener('change', (e) => {
+  if (e.target.id !== 'art-choice' || !byKind.has(e.target.value)) return
+  writing = e.target.value
+  app.querySelector('.chosen img').src = art[writing]
+  app.querySelector('.panel .small').textContent = byKind.get(writing).prompt
 })
 app.addEventListener('input', (e) => {
   if (e.target.id === 'reply')
@@ -524,9 +449,10 @@ document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return
   if (pending) show('read')
   else if (page === 'save' || page === 'reply' || page === 'share') show('read')
-  else if (page === 'picker') show(pickerFromGallery ? 'gallery' : 'write')
   else if (page === 'write') show(custom ? 'cover' : prior)
+  else if (!received && !custom) backToLetters()
   else if (page === 'read') show(custom ? 'cover' : 'finish')
+  else if (custom && page === 'cover') show('write')
 })
 
 async function makePrint(s, status) {
@@ -609,7 +535,6 @@ async function makePrint(s, status) {
     status.hidden = true
   }
 }
-let lastSample = ''
 function route(initial = false) {
   const hash = location.hash
   if (!/^#(?:little(?:=|$)|gift)/.test(hash)) return
@@ -617,18 +542,9 @@ function route(initial = false) {
   received = gift && wrapGift(gift)
   custom = null
   reply = ''
-  if (hash === '#little') {
-    show('gallery', initial)
-    if (lastSample) app.querySelector('[data-sample="' + lastSample + '"]')?.focus()
-    return
-  }
   const story = hash.startsWith('#little=') && byKind.get(hash.slice(8))
-  if (story) {
-    if (page === 'gallery') history.replaceState({ littleGallery: true }, '', location.href)
-    sample = story
-    lastSample = story.kind
-  }
+  if (story) sample = story
   show(received || story ? 'cover' : 'invalid', initial)
 }
 window.addEventListener('hashchange', () => route())
-route(true)
+route(!history.state?.fromLetters)

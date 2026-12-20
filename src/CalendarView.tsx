@@ -1,7 +1,8 @@
 import { prints } from '../mini/shared/prints.js'
-import noodles from '../gift/noodle.svg'
+import { stories } from '../gift/stories.js'
+import { art } from '../gift/art.js'
 import fan from '../mini/art/fan.png'
-import { useState } from 'react'
+import { useLayoutEffect, useRef } from 'react'
 import {
   Check, ChevronRight, Gift, ImageIcon, Pointer, LockKeyhole, MailOpen, MailPlus, PenLine, Plus, Share2,
 } from 'lucide-react'
@@ -52,7 +53,6 @@ export function CalendarView({ book, invite, onCreate, onCompose, onInvite, onIm
   const start = calendar?.start || festival
   const theme: Theme = calendar?.theme || 'plum'
   const pattern = themes[theme].pattern
-  const [seen, setSeen] = useState<number[]>([])
   const count = book?.entries.length ?? invite?.taken.length ?? 0
   const isFull = count === 15
   const draft = !!book?.maker
@@ -63,7 +63,7 @@ export function CalendarView({ book, invite, onCreate, onCompose, onInvite, onIm
       <Ornament>{start === festival ? '2027   /   丁未羊年' : '十五日  ·  祝福相伴'}</Ornament>
       <h1><span>新春</span>祝福历</h1>
       {demo && <>
-        <p className="subtitle">从初一到元宵，每天拆开一封祝福。</p>
+        <p className="subtitle">从初一到元宵，每天拆一封祝福。</p>
         <div className="actions">
           <button className="primary" onClick={onCompose}><PenLine />写张贺卡</button>
           <button className="secondary" onClick={onCreate}><Plus />创建祝福历</button>
@@ -93,16 +93,10 @@ export function CalendarView({ book, invite, onCreate, onCompose, onInvite, onIm
         {onOwn && <button className="text-link" onClick={onOwn}>这是你创建的祝福历，点这里打开</button>}
       </>}
     </section>
-    {demo && <a className="little-entry" href="#little">
-      <img src={noodles} alt="" width="92" height="82" />
-      <span><strong>有件小事</strong><small>挑张图，写你们的故事</small></span>
-      <span className="little-count">15 款<ChevronRight aria-hidden="true" /></span>
-    </a>}
-    <section className="calendar" aria-label={demo ? '祝福历示例' : '祝福历'}>
+    {demo ? <YearLetters /> : <section className="calendar" aria-label="祝福历">
       <div className="calendar-heading">
-        <h2>{demo ? '十五封新年信' : start === festival ? '新春十五日' : '祝福十五日'}</h2>
+        <h2>{start === festival ? '新春十五日' : '祝福十五日'}</h2>
         <span className="date-range">{dateRange(start)}</span>
-        {demo && <span className="hint"><Pointer />点一封试拆</span>}
         {draft && <span className="hint"><Pointer />点红包写祝福</span>}
         {book && !draft && <span className="hint"><MailOpen />已拆 {openedCount} / 15</span>}
         {invite && <span className="hint">可选 {15 - count} / 15</span>}
@@ -114,7 +108,7 @@ export function CalendarView({ book, invite, onCreate, onCompose, onInvite, onIm
           const shortDate = d.slice(5).replace('-', '.')
           const label = dayLabel(start, day)
           const entry = book?.entries.find(e => e.day === day)
-          const opened = entry?.opened || (demo && seen.includes(day))
+          const opened = entry?.opened
           const taken = invite?.taken.includes(day)
           const empty = book && !entry
           const written = draft && entry
@@ -122,14 +116,10 @@ export function CalendarView({ book, invite, onCreate, onCompose, onInvite, onIm
           const status = taken ? '已有人选' : written ? '已写好' : empty ? (draft ? '写祝福' : '待收福')
             : opened ? '已拆开' : locked ? '待开启' : invite ? '写祝福' : '拆红包'
           return <button type="button" key={day}
-            aria-label={[label, demo ? shortDate : d, status, entry?.sender].filter(Boolean).join(' ')}
+            aria-label={[label, d, status, entry?.sender].filter(Boolean).join(' ')}
             className={'packet' + (opened ? ' opened' : '') + (empty ? ' empty' : '')}
-            aria-description={demo ? d : undefined}
             disabled={taken}
-            onClick={() => {
-              if (demo && !opened) setSeen([...seen, day])
-              onDay(day)
-            }}>
+            onClick={() => onDay(day)}>
             <PacketArt motif={pattern[index % pattern.length]}>
               <span className="day-label">{label}</span>
               <span className="day-date">{shortDate}</span>
@@ -147,6 +137,52 @@ export function CalendarView({ book, invite, onCreate, onCompose, onInvite, onIm
         {openedCount > 0 && <div className="actions"><button className="secondary" onClick={onKeepsake}><ImageIcon />生成新春纪念图</button></div>}
         <p className="note">按北京时间开启 · 祝福历保存在当前浏览器中</p>
       </>}
-    </section>
+    </section>}
   </main>
+}
+
+// Public letters are examples only. They never call the book-opening logic.
+function YearLetters() {
+  const section = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    const { letterKind, letterTop, showLetters } = history.state ?? {}
+    if (!letterKind && !showLetters) return
+    const target = Array.from(section.current!.querySelectorAll('button')).find(b => b.dataset.sample === letterKind)
+    if (target) {
+      if (Number.isFinite(letterTop)) window.scrollBy(0, target.getBoundingClientRect().top - letterTop)
+      else target.scrollIntoView({ block: 'center' })
+      target.focus({ preventScroll: true })
+    } else {
+      section.current!.scrollIntoView()
+      section.current!.focus({ preventScroll: true })
+    }
+    history.replaceState(null, '', location.href)
+  }, [])
+
+  function open(kind: string, button: HTMLButtonElement) {
+    history.replaceState({ letterKind: kind, letterTop: button.getBoundingClientRect().top }, '', location.href)
+    history.pushState({ fromLetters: true }, '', location.pathname + '#little=' + kind)
+    location.reload()
+  }
+
+  return <section className="calendar year-letters" aria-labelledby="year-title" tabIndex={-1} ref={section}>
+    <div className="calendar-heading">
+      <h2 id="year-title">十五封新年信</h2>
+      <span className="hint"><Pointer />示例 · 随时拆</span>
+    </div>
+    <p>这些小事，写信的人一直记得。</p>
+    <div className="grid">
+      {stories.map(({ kind, title, tone }, index) => {
+        const day = index + 1
+        const date = dayDate(festival, day)
+        const label = day === 15 ? '元宵' : dayLabel(festival, day)
+        return <button type="button" key={kind} className={'year-letter ' + tone}
+          data-sample={kind} aria-label={label + ' ' + date + ' ' + title + '，打开示例'}
+          onClick={event => open(kind, event.currentTarget)}>
+          <span><strong>{label}</strong><time dateTime={date}>{date.slice(5).replace('-', '.')}</time></span>
+          <img src={art[kind]} alt="" loading={day > 6 ? 'lazy' : 'eager'} width="150" height="140" />
+        </button>
+      })}
+    </div>
+  </section>
 }
