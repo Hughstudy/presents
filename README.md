@@ -4,6 +4,10 @@
 
 从正月初一到元宵，每天拆开一份祝福。默认日期为 [2027 年 2 月 6 日到 20 日](https://www.hko.gov.hk/en/gts/time/calendar/pdf/files/2027e.pdf)。首页的十五个红包都可以试拆。
 
+## 微信小程序原型
+
+导入 [mini](mini) 目录可试拆十五封公开示例信。写贺卡、邀请、收集与保存纪念图仍在 Web 版使用。详见[两种设计的取舍、跨端边界与验证说明](docs/SPRING-POST.md)。
+
 ## 两个人怎么试
 
 1. 点「创建祝福历」，选「给自己」，填昵称，把开始日期改为今天。把邀请链接或二维码发给朋友。
@@ -47,7 +51,7 @@ npm run test:browser
 
 设置 `PLAYWRIGHT_EXECUTABLE_PATH` 可使用本机 Chromium 或 Edge。设置 `PLAYWRIGHT_BASE_URL` 可对已部署的版本运行同一组测试。
 
-项目使用 React、TypeScript、Vite 和本地静态资源。修改书法标题后，可在 `scripts/font.mjs` 补充字形并运行 `node scripts/font.mjs` 重新生成字体子集。[马善政楷书字体许可](public/ma-shan-zheng-LICENSE.txt) 随站点发布。
+Web 使用 React、TypeScript、Vite 和系统中文字体。两端复用 [纸艺图案](mini/art) 与 [日期、主题及配色](mini/shared)。
 
 ## 发布
 

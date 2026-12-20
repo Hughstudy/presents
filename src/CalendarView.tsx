@@ -1,6 +1,8 @@
+import { prints } from '../mini/shared/prints.js'
+import fan from '../mini/art/fan.png'
 import { useState } from 'react'
 import {
-  CalendarDays, Check, ChevronRight, Gift, ImageIcon, Pointer, LockKeyhole, MailOpen, MailPlus, PenLine, Plus, Share2,
+  Check, ChevronRight, Gift, ImageIcon, Pointer, LockKeyhole, MailOpen, MailPlus, PenLine, Plus, Share2,
 } from 'lucide-react'
 import { dayDate, type Calendar, type Invite, type Theme } from './data'
 import { dateRange, dayLabel, festival, themes } from './festival'
@@ -10,7 +12,10 @@ export function Ornament({ children }: { children: React.ReactNode }) {
 }
 
 export function PacketArt({ motif, children }: { motif: number, children?: React.ReactNode }) {
-  return <span className={'packet-art motif-' + motif}><span className="seal" aria-hidden="true" />{children}</span>
+  const { paper, ink, art } = prints[motif]
+  return <span className={'packet-art ' + art} style={{ backgroundColor: paper, color: ink }}>
+    <span className="seal" aria-hidden="true" />{children}
+  </span>
 }
 
 export function Unseal({ motif }: { motif: number }) {
@@ -53,14 +58,14 @@ export function CalendarView({ book, invite, onCreate, onCompose, onInvite, onIm
   const openedCount = book?.entries.filter(e => e.opened).length ?? 0
   return <main>
     <section className={'hero' + (calendar ? ' personal' : '')}>
-      <img className="courier" src="./art/courier.svg" width="644" height="448" alt="" />
-      <Ornament>{start === festival ? '2027  ·  丁未羊年' : '十五日  ·  祝福相伴'}</Ornament>
+      <img className="fold" src={fan} width="800" height="800" alt="" />
+      <Ornament>{start === festival ? '2027   /   丁未羊年' : '十五日  ·  祝福相伴'}</Ornament>
       <h1><span>新春</span>祝福历</h1>
       {demo && <>
-        <p className="subtitle">从初一到元宵，每天拆开一份亲友的祝福</p>
+        <p className="subtitle">从初一到元宵，每天拆开一封祝福。</p>
         <div className="actions">
-          <button className="primary" onClick={onCreate}><Plus />创建祝福历</button>
-          <button className="secondary" onClick={onCompose}><PenLine />写张贺卡</button>
+          <button className="primary" onClick={onCompose}><PenLine />写张贺卡</button>
+          <button className="secondary" onClick={onCreate}><Plus />创建祝福历</button>
         </div>
       </>}
       {book && draft && <>
@@ -89,9 +94,9 @@ export function CalendarView({ book, invite, onCreate, onCompose, onInvite, onIm
     </section>
     <section className="calendar" aria-label={demo ? '祝福历示例' : '祝福历'}>
       <div className="calendar-heading">
-        <h2><CalendarDays />{start === festival ? '新春十五日' : '祝福十五日'}</h2>
+        <h2>{demo ? '十五封新年信' : start === festival ? '新春十五日' : '祝福十五日'}</h2>
         <span className="date-range">{dateRange(start)}</span>
-        {demo && <span className="hint"><Pointer />点击红包试拆</span>}
+        {demo && <span className="hint"><Pointer />点一封试拆</span>}
         {draft && <span className="hint"><Pointer />点红包写祝福</span>}
         {book && !draft && <span className="hint"><MailOpen />已拆 {openedCount} / 15</span>}
         {invite && <span className="hint">可选 {15 - count} / 15</span>}

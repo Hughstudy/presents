@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import fan from '../mini/art/fan.png'
 import { Download } from 'lucide-react'
 import { QRCodeCanvas } from 'qrcode.react'
 import { dayDate, type Calendar } from './data'
@@ -10,7 +11,6 @@ const pad = 46
 const lineHeight = 62
 const head = 450
 const foot = 240
-const brush = 'Brush, STKaiti, KaiTi, serif'
 const sans = "'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif"
 
 // Canvas has no line breaking. Chinese may break between any two characters,
@@ -43,8 +43,8 @@ type Contents = Pick<Calendar, 'recipient' | 'start' | 'entries'>
 
 async function draw(book: Contents, code: HTMLCanvasElement) {
   const art = new Image()
-  art.src = './art/courier.svg'
-  await Promise.all([art.decode(), document.fonts.load('100px Brush', '岁岁有你')])
+  art.src = fan
+  await art.decode()
 
   const canvas = document.createElement('canvas')
   const ctx = canvas.getContext('2d')!
@@ -67,35 +67,35 @@ async function draw(book: Contents, code: HTMLCanvasElement) {
     ctx.fillText(value, x, y, width - 2 * (inset + pad))
   }
 
-  ctx.fillStyle = '#fff9ed'
+  ctx.fillStyle = '#faf9f6'
   ctx.fillRect(0, 0, width, height)
-  ctx.drawImage(art, 612, 2, 396, 276)
-  text('岁岁有你', inset, 158, '104px ' + brush, '#c72b1a')
-  text(book.recipient + ' 收到的新春祝福', inset, 324, 'bold 44px ' + sans, '#351820')
-  text(dateRange(book.start), inset, 382, '32px Arial, sans-serif', '#73584e')
+  ctx.drawImage(art, 735, -65, 385, 385)
+  text('岁岁有你', inset, 168, 'bold 102px ' + sans, '#181817')
+  text(book.recipient + ' 收到的新春祝福', inset, 361, 'bold 44px ' + sans, '#1d1d1b')
+  text(dateRange(book.start), inset, 236, '32px Arial, sans-serif', '#565551')
 
   let top = head
   for (const card of cards) {
     ctx.beginPath()
-    if (ctx.roundRect) ctx.roundRect(inset, top, width - 2 * inset, card.height, 26)
+    if (ctx.roundRect) ctx.roundRect(inset, top, width - 2 * inset, card.height, 12)
     else ctx.rect(inset, top, width - 2 * inset, card.height)
-    ctx.fillStyle = '#fffef9'
+    ctx.fillStyle = '#ffffff'
     ctx.fill()
-    ctx.strokeStyle = '#dbcabc'
+    ctx.strokeStyle = '#cccac6'
     ctx.lineWidth = 2
     ctx.stroke()
     const left = inset + pad, right = width - left
-    text(dayLabel(book.start, card.day), left, top + 78, '48px ' + brush, '#be271a')
-    text(dayDate(book.start, card.day).slice(5).replace('-', '.'), right, top + 74, '27px Arial, sans-serif', '#73584e', 'right')
-    card.lines.forEach((line, i) => text(line, left, top + 146 + i * lineHeight, '42px ' + sans, '#31191b'))
+    text(dayLabel(book.start, card.day), left, top + 78, 'bold 44px ' + sans, '#be271a')
+    text(dayDate(book.start, card.day).slice(5).replace('-', '.'), right, top + 74, '27px Arial, sans-serif', '#565551', 'right')
+    card.lines.forEach((line, i) => text(line, left, top + 146 + i * lineHeight, '42px ' + sans, '#181817'))
     text('—— ' + card.sender, right, top + card.height - 42, 'bold 40px ' + sans, '#be271a', 'right')
     top += card.height + 28
   }
 
   const size = 136, start = inset
   ctx.drawImage(code, start, top + 52, size, size)
-  text('岁岁有你', start + size + 40, top + 107, '42px ' + brush, '#452726')
-  text('新春祝福历', start + size + 42, top + 163, '28px ' + sans, '#73584e')
+  text('岁岁有你', start + size + 40, top + 107, 'bold 38px ' + sans, '#181817')
+  text('新春祝福历', start + size + 42, top + 163, '28px ' + sans, '#565551')
   return canvas.toDataURL('image/jpeg', .9)
 }
 

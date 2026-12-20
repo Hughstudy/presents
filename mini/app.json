@@ -1,0 +1,9 @@
+{
+  "pages": ["pages/home/index", "pages/letter/index"],
+  "window": {
+    "navigationBarTitleText": "岁岁有你",
+    "navigationBarBackgroundColor": "#faf9f6",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#faf9f6"
+  }
+}

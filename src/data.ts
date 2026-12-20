@@ -1,3 +1,6 @@
+import { DAYS, dayDate, validDate, validDay } from '../mini/shared/calendar.js'
+export { dayDate }
+
 export type Theme = 'plum' | 'mountain' | 'lantern'
 
 export interface Entry {
@@ -51,7 +54,6 @@ export interface Gift extends Omit<Calendar, 'entries'> {
 
 export type Payload = Invite | Reply | Card | Gift
 
-const DAYS = 15
 const PREFIX = '#v1='
 // Fifteen full messages and their IDs take about 12,600 characters.
 const MAX_HASH = 16384
@@ -68,26 +70,8 @@ export function today(now = new Date()): string {
   return `${year}-${month}-${day}`
 }
 
-function validDate(value: unknown): value is string {
-  if (typeof value !== 'string' || !/^(?!0000)\d{4}-\d\d-\d\d$/.test(value)) return false
-  const time = Date.parse(value + 'T00:00:00Z')
-  return Number.isFinite(time) && new Date(time).toISOString().startsWith(value)
-}
-
 function validStart(value: unknown): value is string {
   return validDate(value) && value <= '9999-12-17'
-}
-
-function validDay(day: unknown): day is number {
-  return typeof day === 'number' && Number.isInteger(day) && day >= 1 && day <= DAYS
-}
-
-export function dayDate(start: string, day: number): string {
-  if (!validDate(start) || !validDay(day)) throw new Error('日期或天数无效')
-  const date = new Date(start + 'T00:00:00Z')
-  date.setUTCDate(date.getUTCDate() + day - 1)
-  if (date.getUTCFullYear() > 9999) throw new Error('日期超出范围')
-  return date.toISOString().slice(0, 10)
 }
 
 export function isAvailable(start: string, day: number, now = new Date()): boolean {

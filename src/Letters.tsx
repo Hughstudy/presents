@@ -4,6 +4,7 @@ import { type Calendar, type Card, type Gift, type Reply, addReply, newLetters }
 import { dateRange, dayLabel, themes } from './festival'
 import { PacketArt, Ornament, Unseal } from './CalendarView'
 import { linkFor } from './Compose'
+import { prints } from '../mini/shared/prints.js'
 import { playOpen } from './sound'
 
 export function Letter({ sender, message, title, motif, heading: Heading = 'h2', close, done = '收下祝福', remove }: {
@@ -11,7 +12,7 @@ export function Letter({ sender, message, title, motif, heading: Heading = 'h2',
 }) {
   return <div className="letter">
     <Ornament>{title}</Ornament>
-    <Heading><span className={'seal motif-' + motif} aria-hidden="true" />新春快乐</Heading>
+    <Heading><span className={'seal ' + prints[motif].art} aria-hidden="true" />新春快乐</Heading>
     <div className="writing">{message}</div>
     <p className="signed">—— {sender}</p>
     <button className="primary wide" onClick={close}><Check />{done}</button>

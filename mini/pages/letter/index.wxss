@@ -1,0 +1,6 @@
+.sheet { background: #fff; border: 1px solid #cccac4; border-radius: 24rpx; padding: 56rpx 38rpx; text-align: center; }
+.heading { font-size: 44rpx; font-weight: 700; margin: 32rpx 0; }
+.cover { position: relative; box-sizing: border-box; height: 415rpx; text-align: left; padding: 60rpx 48rpx; font-size: 70rpx; font-weight: 800; line-height: 1.1; overflow: hidden; border-radius: 14rpx; }
+.art { position: absolute; width: 460rpx; height: 460rpx; bottom: -90rpx; right: -90rpx; }
+.message { font-size: 36rpx; line-height: 1.9; text-align: left; }
+.signature { font-size: 30rpx; text-align: right; color: #b52515; margin: 32rpx 0 48rpx; }

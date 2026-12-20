@@ -1,0 +1,13 @@
+.mast { position: relative; padding: 0 0 68rpx; }
+.mast-fan { position: absolute; right: -112rpx; top: -51rpx; width: 428rpx; height: 428rpx; transform: rotate(8deg); }
+.mast .kicker { margin-bottom: 20rpx; }
+.title { font-size: 100rpx; line-height: 1.08; font-weight: 900; letter-spacing: -2rpx; }
+.intro { color: #454440; font-size: 29rpx; }
+.heading { margin: 56rpx 0 30rpx; padding-top: 40rpx; border-top: 1px solid #cccac4; display: flex; align-items: center; justify-content: space-between; font-weight: 700; font-size: 36rpx; }
+.tiles { display: flex; flex-wrap: wrap; justify-content: space-between; }
+.tile { position: relative; box-sizing: border-box; width: 208rpx; height: 244rpx; padding: 22rpx; margin: 0 0 24rpx; font-size: 32rpx; font-weight: 700; text-align: left; line-height: 1.35; border-radius: 10rpx; overflow: hidden; }
+.date { font-size: 24rpx; font-weight: normal; }
+.cut { position: absolute; width: 177rpx; height: 177rpx; bottom: -34rpx; right: -29rpx; transform: rotate(-8deg); }
+.mountain { right: -14rpx; bottom: -24rpx; transform: none; }
+.lantern { right: -10rpx; transform: rotate(8deg); }
+.read { position: absolute; top: 24rpx; right: 16rpx; font-size: 22rpx; }

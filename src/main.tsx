@@ -12,6 +12,7 @@ import {
 import { dayLabel, festival, samples, themes } from './festival'
 import { library, readBook, removeBook, saveBook } from './storage'
 import { playOpen, startMusic, stopMusic } from './sound'
+import fan from '../mini/art/fan.png'
 import './style.css'
 
 type Panel =
@@ -55,7 +56,7 @@ function Header({ home, help, books }: { home: () => void, help: () => void, boo
     }
   }
   return <header><nav aria-label="主菜单">
-    <button className="brand" onClick={home} aria-label="岁岁有你 首页"><img src="./art/plum.svg" alt="" />岁岁有你</button>
+    <button className="brand" onClick={home} aria-label="岁岁有你 首页"><img src={fan} alt="" />岁岁有你</button>
     <button className={'music' + (music ? ' playing' : '')} onClick={toggleMusic}
       title={music ? '关闭音乐' : '开启音乐'} aria-label="背景音乐" aria-pressed={music}><Music2 /></button>
     {failed && <span className="audio-alert" role="alert">浏览器无法播放音乐</span>}
