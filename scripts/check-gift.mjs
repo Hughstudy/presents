@@ -1,9 +1,10 @@
-// Run against the gift build only. No deployed site, test account or network service required.
+// Run against the normal production build. No deployed site, test account or network service required.
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
 import { readFileSync, mkdirSync } from 'node:fs'
 import { chromium, webkit } from 'playwright'
+import { stories } from '../gift/stories.js'
 import { decodeGift } from '../gift/link.js'
 
 const output = process.argv[2] || '.local/gift-results'
@@ -12,11 +13,12 @@ const mime = {
   html: 'text/html; charset=utf-8',
   js: 'text/javascript',
   css: 'text/css',
+  webp: 'image/webp',
   png: 'image/png',
   svg: 'image/svg+xml',
 }
 const server = createServer((req, res) => {
-  const file = req.url.replace(/^\/(?:preview\/)?/, '') || 'index.html'
+  const file = req.url.replace(/^\/(?:presents\/)?/, '') || 'index.html'
   if (file === 'index.html' || /^assets\/[\w.-]+$/.test(file)) {
     try {
       const body = readFileSync('dist/' + file)
@@ -84,9 +86,42 @@ async function suite(browser, engine, width, height, path) {
   }
   const a = await client(true)
   await a.goto(base)
+  const entry = a.locator('.little-entry')
+  await entry.waitFor()
+  assert.equal(await a.locator('button.packet').count(), 15)
+  assert.ok(await entry.evaluate((el) => el.getBoundingClientRect().bottom <= innerHeight))
+  await a.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished)))
+  await capture(a, '00-home')
+  if (engine === 'chromium') await a.screenshot({ path: output + '/home-' + width + '.png' })
+  await entry.click()
+  await a.locator('.shelf').waitFor()
+  assert.equal(await a.locator('[data-sample]').count(), 15)
+  await a.waitForFunction(() => document.querySelector('.tile img').naturalWidth > 0)
+  if (width < 400) assert.ok((await a.locator('.tile img[data-src]').count()) > 0)
+  if (engine === 'chromium') {
+    for (const image of await a.locator('.tile img').all()) {
+      await image.scrollIntoViewIfNeeded()
+      await image.evaluate(
+        (el) =>
+          new Promise((resolve, reject) => {
+            if (el.complete && el.naturalWidth) resolve()
+            else {
+              el.onload = resolve
+              el.onerror = reject
+            }
+          }),
+      )
+    }
+    await a.evaluate(() => scrollTo(0, 0))
+    await capture(a, 'gallery')
+    await a.screenshot({ path: output + '/gallery-' + width + '.png', fullPage: true })
+  }
+  await a.locator('[data-sample=noodle]').click()
   await a.locator('#strip').waitFor()
   await capture(a, '01-demo')
-  await go(a, 'swap')
+  await go(a, 'browse')
+  await a.locator('[data-sample=lamp]').click()
+  await a.locator('.lamp #strip').waitFor()
   await a.locator('#strip').focus()
   await a.keyboard.press('Enter')
   await a.locator('.lift').waitFor({ state: 'detached' })
@@ -182,7 +217,13 @@ async function suite(browser, engine, width, height, path) {
     await p.getByText('这份礼物没能打开').waitFor()
     await capture(p, '10-broken')
     await go(p, 'reset')
-    await go(p, 'write')
+    await go(p, 'start')
+    await p.locator('[data-kind=noodle]').click()
+    await p.locator('#memory').fill('换图不换字')
+    await go(p, 'picker')
+    await p.locator('[data-kind=scarf]').click()
+    assert.equal(await p.locator('#memory').inputValue(), '换图不换字')
+    await p.locator('#memory').fill('')
     await p.locator('#memory').evaluate((el) => {
       const event = new Event('paste', { bubbles: true, cancelable: true })
       Object.defineProperty(event, 'clipboardData', { value: { getData: () => '春'.repeat(61) } })
@@ -207,6 +248,25 @@ async function suite(browser, engine, width, height, path) {
     assert.equal(await recipient.locator('.note .to').textContent(), '过年好！')
     await recipient.context().close()
     await p.context().close()
+    const unknown = await client()
+    const invalidTuple = Buffer.from(JSON.stringify(['mystery', '', '', '一件事', ''])).toString('base64url')
+    await unknown.goto(base + '#gift1=' + invalidTuple)
+    await unknown.getByText('这份礼物没能打开').waitFor()
+    await unknown.goto(base + '#little=unknown')
+    await unknown.getByText('这份礼物没能打开').waitFor()
+    await go(unknown, 'reset')
+    await unknown.locator('.home-link').click()
+    await unknown.locator('.little-entry').waitFor()
+    assert.equal(await unknown.locator('.packet').count(), 15)
+    await unknown.context().close()
+    const previous = await client()
+    const oldLink =
+      '#gift1=' +
+      Buffer.from(JSON.stringify(['lamp', '小屿', '阿宁', '那盏灯。', '谢谢你。'])).toString('base64url')
+    await previous.goto(base + oldLink)
+    await previous.locator('#strip').press('Enter')
+    await previous.getByRole('heading', { name: '那盏灯。' }).waitFor()
+    await previous.context().close()
     const legacy = await client()
     await legacy.goto(base + old)
     await legacy.getByRole('button', { name: '拆开贺卡' }).click()
@@ -230,6 +290,121 @@ async function suite(browser, engine, width, height, path) {
   )
 }
 
+async function allStories(browser, engine) {
+  const base = origin + '/presents/'
+  const writer = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    locale: 'zh-CN',
+    reducedMotion: 'reduce',
+    hasTouch: true,
+    isMobile: true,
+  })
+  writer.setDefaultTimeout(6000)
+  writer.on('pageerror', () => problems.push('writer'))
+  await writer.goto(base)
+  await writer.locator('.little-entry').click()
+  const urls = new Set()
+  for (const story of stories) {
+    const id = story.kind
+    const sample = writer.locator('[data-sample="' + id + '"]')
+    await sample.click()
+    await writer.locator('.stage img').evaluate((el) => el.decode())
+    assert.equal(await writer.locator('.stage img').getAttribute('alt'), story.title)
+    const image = await writer.locator('.stage img').evaluate((el) => el.src)
+    assert.ok(image.startsWith(base + 'assets/' + id + '-'))
+    urls.add(image)
+    assert.equal(await writer.locator('.note').count(), 0)
+    assert.ok(
+      await writer.locator('#strip').evaluate((el) => el.getBoundingClientRect().bottom <= innerHeight),
+    )
+    if (engine === 'chromium') await writer.screenshot({ path: output + '/cover-' + id + '.png' })
+    await writer.locator('#strip').tap()
+    assert.equal(await writer.locator('.note h1').textContent(), story.memory)
+    assert.equal(await writer.locator('.note p').first().textContent(), story.body)
+    assert.equal(await writer.locator('.note p').last().textContent(), story.sign)
+    if (engine === 'chromium') {
+      await writer.locator('.print img').evaluate((el) => el.decode())
+      await writer.screenshot({ path: output + '/open-' + id + '.png', fullPage: true })
+      await go(writer, 'save')
+      await writer.locator('#png[src]').evaluate((el) => el.decode())
+      const file = writer.waitForEvent('download')
+      await writer.locator('#dl').click()
+      await (await file).saveAs(output + '/example-' + id + '.png')
+      await go(writer, 'read')
+    }
+    await go(writer, 'write')
+    assert.match(await writer.locator('.chosen').textContent(), new RegExp(story.title))
+    const memory = '那天，' + story.memory
+    await writer.locator('#memory').fill(memory)
+    await writer.locator('#from').fill(story.from)
+    await writer.locator('#to').fill(story.to)
+    await writer.locator('button[type=submit]').click()
+    await go(writer, 'read')
+    await go(writer, 'share')
+    const link = await writer.locator('#link').inputValue()
+    assert.equal(decodeGift(new URL(link).hash)?.kind, id)
+    assert.ok(link.startsWith(base + '#gift1='))
+    const reader = await browser.newPage({
+      viewport: { width: 320, height: 568 },
+      hasTouch: true,
+      isMobile: true,
+      locale: 'zh-CN',
+      reducedMotion: 'reduce',
+    })
+    reader.setDefaultTimeout(6000)
+    const images = new Set()
+    reader.on('pageerror', () => problems.push('reader'))
+    reader.on('request', (req) => {
+      if (!req.url().startsWith(base) || req.url().includes('?')) problems.push('unexpected URL')
+      if (/\.(svg|webp)$/.test(req.url())) images.add(req.url())
+    })
+    await reader.goto(link)
+    await reader.locator('.stage img').evaluate((el) => el.decode())
+    assert.deepEqual([...images], [image])
+    assert.equal(await reader.locator('.note,.shelf').count(), 0)
+    await reader.locator('#strip').press('Enter')
+    assert.equal(await reader.locator('.note h1').textContent(), memory)
+    assert.equal(await reader.locator('.lift').count(), 0)
+    assert.equal(await reader.locator('.by b').textContent(), '—— ' + story.from)
+    await go(reader, 'save')
+    const png = reader.locator('#png[src]')
+    await png.evaluate((el) => el.decode())
+    assert.ok(
+      await png.evaluate((el) => {
+        const c = document.createElement('canvas')
+        c.width = 1080
+        c.height = 520
+        const ctx = c.getContext('2d')
+        ctx.drawImage(el, 0, 0)
+        const section = ctx.getImageData(320, 70, 440, 390).data
+        return (
+          el.naturalWidth === 1080 &&
+          el.naturalHeight > 950 &&
+          new Set(new Uint32Array(section.buffer)).size > 300
+        )
+      }),
+    )
+    const pending = reader.waitForEvent('download')
+    await reader.locator('#dl').click()
+    const download = await pending
+    assert.equal(await download.failure(), null)
+    if (engine === 'chromium') await download.saveAs(output + '/print-' + id + '.png')
+    assert.equal(images.size, 1)
+    await reader.context().close()
+    await go(writer, 'reset')
+    await go(writer, 'browse')
+    await writer.locator('.shelf').waitFor()
+    console.log(
+      'PASS',
+      engine,
+      id,
+      'demo, write, isolated reader fetched exactly one illustration, PNG download',
+    )
+  }
+  assert.equal(urls.size, 15)
+  await writer.context().close()
+}
+
 try {
   for (const [engine, type, executablePath] of [
     ['chromium', chromium, process.env.PLAYWRIGHT_EXECUTABLE_PATH],
@@ -239,12 +414,13 @@ try {
     try {
       for (const args of [
         [390, 844, '/'],
-        [320, 568, '/preview/'],
+        [320, 568, '/presents/'],
         [360, 640, '/'],
-        [430, 932, '/preview/'],
+        [430, 932, '/presents/'],
         [1280, 900, '/'],
       ])
         await suite(browser, engine, ...args)
+      await allStories(browser, engine)
     } finally {
       await browser.close()
     }

@@ -1,33 +1,16 @@
 import './style.css'
-import noodle from './noodle.svg?inline'
-import lamp from './lamp.svg?inline'
+import noodle from './noodle.svg'
+import lamp from './lamp.svg'
 import { encodeGift, decodeGift, linkFor, limits } from './link.js'
+import { byKind, stories } from './stories.js'
 
-const art = { noodle, lamp }
-const incoming = decodeGift(location.hash)
+// Eagerly resolve small URL strings, never preload the image bytes on a gift link.
+const files = import.meta.glob('./art/*.webp', { eager: true, query: '?url', import: 'default' })
+const art = Object.fromEntries(stories.map(({ kind }) => [kind, files['./art/' + kind + '.webp']]))
+Object.assign(art, { noodle, lamp })
 const wrapGift = (data) => ({ ...data, hook: ['有件小事，', '我一直记得。'], sign: '' })
-const received = incoming && wrapGift(incoming)
-const stories = [
-  {
-    kind: 'noodle',
-    from: '阿禾',
-    to: '小满',
-    hook: ['你管这叫', '一人一半？'],
-    memory: '面分了两碗，\n两半溏心蛋都在我这碗。',
-    body: '你还说你不爱吃蛋。上回吃关东煮，一口气点了三个的是谁啊？\n\n那天面试又没过。谢谢你没问我考得怎么样，光顾着往我碗里夹。',
-    sign: '过年再去吃，这回我分！',
-  },
-  {
-    kind: 'lamp',
-    from: '阿宁',
-    to: '小屿',
-    hook: ['那盏灯，', '我后来才懂。'],
-    memory: '有天我忘了拿耳机，\n折回去，正好看见你关灯。',
-    body: '我刚入职那阵子，每次加班，你都说「巧了，我也还没忙完」。\n\n其实我挺怕一个人留到最后的。谢谢你陪我，又没让我觉得是在等我。',
-    sign: '新年好。开工那天，一起吃早饭吧。',
-  },
-]
-let index = 0,
+let received = null,
+  sample = stories[0],
   custom = null,
   writing = 'noodle',
   page = 'cover',
@@ -79,16 +62,91 @@ const button = (action, label, ic, css = '') =>
   (ic ? icon(ic) : '') +
   label +
   '</button>'
-const current = () => custom || received || stories[index]
-const swap = () => button('swap', index ? '换成那碗面' : '换成那盏灯', 'swap')
-const bar = (btn) => '<nav>' + brand + btn + '</nav>'
+const current = () => custom || received || sample
+const browse = () => button('browse', '全部故事', 'back')
+const home = '<a href="' + esc(location.pathname) + '" class="home-link">' + icon('back') + '祝福历首页</a>'
+const bar = (btn) =>
+  '<nav><a aria-label="岁岁有你 首页" href="' +
+  esc(location.pathname) +
+  '">' +
+  brand +
+  '</a>' +
+  btn +
+  '</nav>'
+
+// Observe gallery thumbnails only while the grid is visible. A letter or
+// a writer's selected cover never mounts a hidden copy of the full gallery.
+let observer
+function lazyArt() {
+  const images = app.querySelectorAll('[data-src]')
+  const load = (element) => {
+    element.src = element.dataset.src
+    element.removeAttribute('data-src')
+  }
+  if (!images.length) return
+  if (!window.IntersectionObserver) {
+    images.forEach(load)
+    return
+  }
+  observer = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries)
+        if (entry.isIntersecting) {
+          load(entry.target)
+          observer?.unobserve(entry.target)
+        }
+    },
+    { rootMargin: '180px' },
+  )
+  images.forEach((el) => observer.observe(el))
+}
+
+function gallery(picker = false) {
+  const heading = picker ? '挑一张封面' : '有件小事'
+  const sub = picker ? '点一张继续写，刚才写的字会保留。' : '15 个小故事，拆开看看。喜欢哪张，就用它写一份。'
+  const nav = picker ? button('cancelPicker', pickerFromGallery ? '返回故事' : '返回写卡', 'back') : home
+  return (
+    bar(nav) +
+    '<main class="gallery"><header><div><h1 tabindex="-1">' +
+    heading +
+    '</h1><p>' +
+    sub +
+    '</p></div>' +
+    (picker ? '' : button('start', '选图写卡', 'write', 'action')) +
+    '</header><div class="shelf">' +
+    stories
+      .map(({ kind, title, tone }, i) => {
+        const selected = picker && writing === kind
+        const start = picker
+          ? '<button type="button" aria-pressed="' + selected + '" data-kind="' + kind + '"'
+          : '<a href="#little=' + kind + '" data-sample="' + kind + '"'
+        return (
+          start +
+          ' class="tile ' +
+          tone +
+          '"><span class="scene"><span class="number">' +
+          (selected ? '已选' : String(i + 1).padStart(2, '0')) +
+          '</span>' +
+          '<img draggable="false" alt="" data-src="' +
+          art[kind] +
+          '"></span><span class="caption">' +
+          title +
+          icon('right', 16) +
+          '</span>' +
+          (picker ? '</button>' : '</a>')
+        )
+      })
+      .join('') +
+    '</div></main>'
+  )
+}
 const back = button('read', '回到信里', 'back')
 const sign = (s) => (s.from ? '—— ' + s.from : '新年好')
 const greeting = (s) => (s.to ? s.to + '，' : '') + '过年好！'
 function cover(s) {
   const dedication = (s.from ? s.from + ' 给 ' : '送给 ') + (s.to || '你') + ' 的新春小礼'
   return (
-    bar(custom ? button('write', '修改内容', 'write') : received ? '' : swap()) +
+    bar(custom ? button('write', '修改内容', 'write') : received ? home : browse()) +
     '<main class="pack"><div class="body" data-go="tear"><div class="from">' +
     esc(dedication) +
     '</div>' +
@@ -99,19 +157,27 @@ function cover(s) {
     '<svg viewBox="0 0 200 20" preserveAspectRatio="none" aria-hidden="true"><path d="M4 13 Q40 5 117 8 T198 5 Q157 15 104 13 T4 18Z" fill="currentColor"/></svg></span></h1>' +
     '<div class="stage">' +
     spark +
-    pic(s.kind, s.kind === 'lamp' ? '挂着中国结的橘色台灯' : '鲤鱼碗里的热汤面') +
+    pic(s.kind, byKind.get(s.kind).title) +
     '</div></div>' +
     '<button id="strip" class="strip" data-go="tear" aria-label="拆开新春小礼，点一下或向右撕开">拆开看看' +
     arrow +
     '</button></main>' +
     '<div class="foot">' +
-    (custom ? button('read', '预览正文', 'right') : button('write', '我也写一份', 'write')) +
+    (custom
+      ? button('read', '预览正文', 'right')
+      : button('write', received ? '我也写一份' : '用这张图写一份', 'write')) +
     '</div>'
   )
 }
 function read(s) {
   return (
-    bar(custom ? button('cover', '预览封面', 'back') : button('finish', '收好啦', 'close')) +
+    bar(
+      custom
+        ? button('cover', '预览封面', 'back')
+        : received
+          ? button('finish', '收好啦', 'close')
+          : browse(),
+    ) +
     '<main class="letter"><article class="sheet"><div class="print">' +
     spark +
     pic(s.kind) +
@@ -129,7 +195,10 @@ function read(s) {
     '<div class="choices">' +
     (custom
       ? button('share', '分享这份礼物', 'right', 'action') + button('write', '修改内容', 'write', 'alt')
-      : button('save', '留张小签', 'keep', 'action') + button('reply', '回一句', 'reply', 'alt')) +
+      : button('save', '留张小签', 'keep', 'action') +
+        (received
+          ? button('reply', '回一句', 'reply', 'alt')
+          : button('write', '用这张图写', 'write', 'alt'))) +
     '</div></main>' +
     '<div class="foot quiet">' +
     (custom ? button('save', '留张小签', 'keep') : button('finish', '就读到这里')) +
@@ -138,7 +207,7 @@ function read(s) {
 }
 function end(s) {
   return (
-    bar(received ? '' : swap()) +
+    bar(received ? home : browse()) +
     '<main class="final">' +
     pic(s.kind) +
     '<h1 tabindex="-1">' +
@@ -152,8 +221,10 @@ function end(s) {
 function write() {
   return (
     bar(button(custom ? 'cover' : 'return', '返回', 'back')) +
-    '<main class="panel"><h1 tabindex="-1">有件小事，我还记得。</h1><p class="small">写一个动作，或一句原话就够了。</p>' +
-    '<form id="compose" autocomplete="off"><label for="memory">那天，对方做了什么？<span class="counter" id="memory-count">' +
+    '<main class="panel"><h1 tabindex="-1">有件小事，我还记得。</h1><p class="small">' +
+    esc(byKind.get(writing).prompt) +
+    '</p>' +
+    '<form id="compose" autocomplete="off"><label for="memory">你记得的小事<span class="counter" id="memory-count">' +
     draft.memory.length +
     ' / 60</span></label>' +
     '<textarea id="memory" name="memory" rows="2" required maxlength="60" placeholder="那天，你……">' +
@@ -171,21 +242,13 @@ function write() {
     '<div><label for="from">你是谁 <em>选填</em></label><input id="from" name="from" autocomplete="off" maxlength="8" placeholder="署名" value="' +
     esc(draft.from) +
     '"></div></div>' +
-    '<fieldset><legend>挑一件年礼</legend><div class="row">' +
-    ['noodle', 'lamp']
-      .map(
-        (kind) =>
-          '<button type="button" data-kind="' +
-          kind +
-          '" class="select" aria-pressed="' +
-          (writing === kind) +
-          '">' +
-          pic(kind) +
-          (kind === 'lamp' ? '一盏灯' : '一碗面') +
-          '</button>',
-      )
-      .join('') +
-    '</div></fieldset>' +
+    '<button type="button" data-go="picker" class="chosen">' +
+    pic(writing) +
+    '<span>' +
+    byKind.get(writing).title +
+    '</span><b>换封面</b>' +
+    icon('swap', 16) +
+    '</button>' +
     '<div id="warning" role="alert"></div><button type="submit" class="action full">预览这份礼物' +
     icon('right') +
     '</button><p class="small center">请用虚构内容试写。预览不会发送或保存。</p></form></main>'
@@ -223,7 +286,7 @@ function share(s) {
     art[s.kind] +
     '">' +
     '<h1 class="center" tabindex="-1">把这件小事送给 TA</h1>' +
-    '<div class="share-note"><strong>只有具备此预览访问权限的人才能打开网页。</strong>链接本身包含可读的称呼和祝福，没有加密。任何拿到链接的人都能提取内容或转发，发出后无法撤回。</div>' +
+    '<div class="share-note"><strong>在私密预览中，只有获准访问的人能打开网页。</strong>链接本身包含可读的称呼和祝福，没有加密。任何拿到链接的人都能提取内容或转发，发出后无法撤回。</div>' +
     '<label for="link">分享链接</label><textarea id="link" class="share-link" readonly rows="2" spellcheck="false">' +
     esc(url) +
     '</textarea>' +
@@ -234,7 +297,7 @@ function share(s) {
     button('write', '修改内容') +
     '</div></main>' +
     '<div class="foot">' +
-    button('reset', received ? '回到来信' : '回到示例', 'back') +
+    button('reset', received ? '回到来信' : location.hash === '#little' ? '回到故事集' : '回到示例', 'back') +
     '</div>'
   )
 }
@@ -243,23 +306,30 @@ function invalid() {
   return (
     bar('') +
     '<main class="panel"><h1 tabindex="-1">这份礼物没能打开</h1>' +
-    '<p class="small">链接可能不完整，或来自其他版本。请对方重新复制整条链接，再试一次。</p>' +
+    '<p class="small">链接可能不完整，或这款封面还不受支持。请对方重新复制整条链接，再试一次。</p>' +
     button('reset', '先看看示例', 'right', 'action full') +
     '</main>'
   )
 }
 
-let prior = 'cover'
+let prior = 'cover',
+  pickerFromGallery = false
 function show(key, initial = false) {
   if (pending) {
     clearTimeout(pending)
     pending = null
   }
   const s = current()
-  if (key === 'write' && !custom) prior = page
+  if (key === 'write' && !custom && page !== 'picker') prior = page
   page = key
-  document.body.className = s.kind
-  app.innerHTML = { cover, read, finish: end, write, reply: response, save, share, invalid }[key](s)
+  const grid = key === 'gallery' || key === 'picker'
+  observer?.disconnect()
+  document.body.className = grid ? '' : byKind.get(s.kind).tone
+  app.classList.toggle('wide', grid)
+  app.innerHTML = grid
+    ? gallery(key === 'picker')
+    : { cover, read, finish: end, write, reply: response, save, share, invalid }[key](s)
+  if (grid) lazyArt()
   window.scrollTo(0, 0)
   if (!initial) app.querySelector('h1').focus({ preventScroll: true })
   if (key === 'save') {
@@ -337,7 +407,7 @@ app.addEventListener('click', async (e) => {
   if (!el) return
   if (el.dataset.kind) {
     writing = el.dataset.kind
-    for (const b of app.querySelectorAll('[data-kind]')) b.setAttribute('aria-pressed', b === el)
+    show('write')
     return
   }
   const k = el.dataset.go
@@ -345,19 +415,30 @@ app.addEventListener('click', async (e) => {
     tear()
     return
   }
-  if (k === 'reset' && page === 'invalid') {
-    location.replace(location.pathname)
+  if (k === 'start') {
+    prior = 'gallery'
+    pickerFromGallery = true
+    show('picker')
     return
   }
-  if (k === 'swap' || k === 'reset') {
-    if (k === 'swap') index = 1 - index
+  if (k === 'cancelPicker') {
+    show(pickerFromGallery ? 'gallery' : 'write')
+    return
+  }
+  if (k === 'picker') pickerFromGallery = false
+  if (k === 'browse' || (k === 'reset' && page === 'invalid')) {
+    if (history.state?.littleGallery && page !== 'invalid') history.back()
+    else location.replace('#little')
+    return
+  }
+  if (k === 'reset') {
     custom = null
     reply = ''
-    show('cover')
+    show(location.hash === '#little' ? 'gallery' : 'cover')
     return
   }
   if (k === 'write') {
-    if (!custom && !draft.memory) writing = current().kind
+    if (!custom) writing = current().kind
     show('write')
     return
   }
@@ -443,6 +524,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return
   if (pending) show('read')
   else if (page === 'save' || page === 'reply' || page === 'share') show('read')
+  else if (page === 'picker') show(pickerFromGallery ? 'gallery' : 'write')
   else if (page === 'write') show(custom ? 'cover' : prior)
   else if (page === 'read') show(custom ? 'cover' : 'finish')
 })
@@ -478,13 +560,15 @@ async function makePrint(s, status) {
   ]
     .filter((p) => p[0])
     .map(([t, n, w, h]) => [lines(t, n, w), n, w, h])
-  const night = s.kind === 'lamp'
+  const palette = getComputedStyle(document.body)
+  const paper = palette.getPropertyValue('--sun').trim()
+  const border = palette.getPropertyValue('--border').trim()
   c.height = 941 + parts.reduce((a, p) => a + p[0].length * p[3] + 35, 0)
-  ctx.fillStyle = night ? '#263864' : '#e04b23'
+  ctx.fillStyle = border
   ctx.fillRect(0, 0, 1080, c.height)
   ctx.fillStyle = '#fffaf0'
   ctx.fillRect(32, 32, 1016, c.height - 64)
-  ctx.fillStyle = night ? '#425498' : '#ffdb68'
+  ctx.fillStyle = paper
   ctx.fillRect(32, 32, 1016, 490)
   for (let i = 0; i < 25; i++) {
     ctx.fillStyle = '#fffaf0'
@@ -492,12 +576,8 @@ async function makePrint(s, status) {
     ctx.arc(52 + i * 40.6, 524, 17, 0, Math.PI * 2)
     ctx.fill()
   }
-  ctx.save()
-  ctx.shadowColor = 'transparent'
-  ctx.shadowBlur = 20
-  ctx.shadowOffsetY = 12
-  ctx.drawImage(img, 275, 37, 530, 477)
-  ctx.restore()
+  const width = (477 * img.naturalWidth) / img.naturalHeight
+  ctx.drawImage(img, (1080 - width) / 2, 37, width, 477)
   ctx.fillStyle = '#ae341b'
   ctx.font = font(43, 650)
   ctx.fillText(greeting(s), 106, 634, 858)
@@ -529,4 +609,26 @@ async function makePrint(s, status) {
     status.hidden = true
   }
 }
-show(location.hash && !received ? 'invalid' : 'cover', true)
+let lastSample = ''
+function route(initial = false) {
+  const hash = location.hash
+  if (!/^#(?:little(?:=|$)|gift)/.test(hash)) return
+  const gift = decodeGift(hash)
+  received = gift && wrapGift(gift)
+  custom = null
+  reply = ''
+  if (hash === '#little') {
+    show('gallery', initial)
+    if (lastSample) app.querySelector('[data-sample="' + lastSample + '"]')?.focus()
+    return
+  }
+  const story = hash.startsWith('#little=') && byKind.get(hash.slice(8))
+  if (story) {
+    if (page === 'gallery') history.replaceState({ littleGallery: true }, '', location.href)
+    sample = story
+    lastSample = story.kind
+  }
+  show(received || story ? 'cover' : 'invalid', initial)
+}
+window.addEventListener('hashchange', () => route())
+route(true)

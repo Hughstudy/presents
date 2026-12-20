@@ -1,3 +1,4 @@
+import { byKind } from './stories.js'
 // This format is readable by anyone who gets the URL. Never place the tuple
 // in page metadata, request parameters, a title, a log or persisted storage.
 const prefix = '#gift1='
@@ -5,7 +6,7 @@ export const limits = { to: 8, from: 8, memory: 60, body: 96 }
 const fields = Object.keys(limits)
 
 function checked(tuple) {
-  if (!Array.isArray(tuple) || tuple.length !== 5 || !['noodle', 'lamp'].includes(tuple[0])) {
+  if (!Array.isArray(tuple) || tuple.length !== 5 || !byKind.has(tuple[0])) {
     throw Error('format')
   }
   const gift = { kind: tuple[0] }

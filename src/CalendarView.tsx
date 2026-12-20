@@ -1,4 +1,5 @@
 import { prints } from '../mini/shared/prints.js'
+import noodles from '../gift/noodle.svg'
 import fan from '../mini/art/fan.png'
 import { useState } from 'react'
 import {
@@ -92,6 +93,11 @@ export function CalendarView({ book, invite, onCreate, onCompose, onInvite, onIm
         {onOwn && <button className="text-link" onClick={onOwn}>这是你创建的祝福历，点这里打开</button>}
       </>}
     </section>
+    {demo && <a className="little-entry" href="#little">
+      <img src={noodles} alt="" width="92" height="82" />
+      <span><strong>有件小事</strong><small>挑张图，写你们的故事</small></span>
+      <span className="little-count">15 款<ChevronRight aria-hidden="true" /></span>
+    </a>}
     <section className="calendar" aria-label={demo ? '祝福历示例' : '祝福历'}>
       <div className="calendar-heading">
         <h2>{demo ? '十五封新年信' : start === festival ? '新春十五日' : '祝福十五日'}</h2>

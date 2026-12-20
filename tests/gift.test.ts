@@ -59,3 +59,28 @@ test('malformed, truncated, wrong-format, oversized and unsupported cards are re
     assert.equal(decodeGift(h), null)
   }
 })
+
+import { stories } from '../gift/stories.js'
+import { readFileSync } from 'node:fs'
+
+test('15 distinct stories have real, unique art, prompts and stable round-trip IDs', () => {
+  assert.equal(stories.length, 15)
+  const images = new Set<string>()
+  for (const story of stories) {
+    const { kind, to, from, memory, body } = story
+    const path = ['noodle', 'lamp'].includes(kind) ? kind + '.svg' : 'art/' + kind + '.webp'
+    const bytes = readFileSync(new URL('../gift/' + path, import.meta.url))
+    assert.ok(bytes.length > 4000)
+    images.add(bytes.toString('base64'))
+    assert.deepEqual(decodeGift(encodeGift(story)), { kind, to, from, memory, body })
+    assert.ok(story.hook.every((line) => line.length <= 6))
+    assert.ok(story.sign && story.prompt && story.body)
+  }
+  assert.equal(images.size, 15)
+  for (const field of ['title', 'kind', 'memory', 'body', 'prompt'] as const) {
+    assert.equal(new Set(stories.map((s) => s[field])).size, 15)
+  }
+  for (const id of ['constructor', 'toString', '__proto__', 'unknown', '../ticket', null, ['ticket']]) {
+    assert.equal(decodeGift(tuple([id, '', '', '那天', ''])), null)
+  }
+})
