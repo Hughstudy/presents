@@ -5,6 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:gift": "vite --config gift.config.ts",
+    "test:gift": "node scripts/check-gift.mjs",
+    "build:gift": "vite build --config gift.config.ts",
     "build": "tsc --noEmit && vite build",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
     "test:browser": "playwright test",
