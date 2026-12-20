@@ -1,0 +1,40 @@
+<import src="../../private/paper.wxml" />
+<view class="shell">
+  <view class="kicker">离线试写　/　仅用虚构内容</view>
+  <block wx:if="{{!enabled}}">
+    <view class="heading">试写暂不可用</view>
+    <view class="note">请在支持随机数的开发模拟器中打开。</view>
+    <button size="default" class="action" bindtap="home">回到祝福历</button>
+  </block>
+  <block wx:elif="{{!card}}">
+    <view class="heading">写张新春贺卡</view>
+    <view class="fields">
+      <image class="stamp" mode="aspectFit" src="/art/plum.png" />
+      <label class="label" for="to">写给谁</label>
+      <input class="field" id="to" data-key="to" value="{{to}}" maxlength="{{limits.to}}" placeholder="对方的称呼" bindinput="input" />
+      <label class="label" for="message">新年祝福</label>
+      <textarea class="body-field" id="message" data-key="message" value="{{message}}" maxlength="{{limits.message}}" placeholder="想对 TA 说的话…" bindinput="input" />
+      <view class="count">{{count}} / {{limits.message}}</view>
+      <label class="label" for="from">署名</label>
+      <input class="field" id="from" data-key="from" value="{{from}}" maxlength="{{limits.from}}" placeholder="你的称呼" bindinput="input" />
+    </view>
+    <view class="error" wx:if="{{error}}">{{error}}</view>
+    <button size="default" class="action" bindtap="preview">预览贺卡</button>
+    <view class="note caption">仅保留在本次测试中，无法发到微信。</view>
+  </block>
+  <block wx:else>
+    <view class="heading">{{path ? '测试路径已生成' : '预览贺卡'}}</view>
+    <template is="paper" data="{{card: card}}" />
+    <view class="error" wx:if="{{error}}">{{error}}</view>
+    <block wx:if="{{path}}">
+      <view class="note caption">仅本次离线测试可用，30 分钟后失效。拿到路径即可查看，请勿转发。</view>
+      <view class="path">{{path}}</view>
+      <button size="default" class="action" bindtap="receive">模拟收件人打开</button>
+    </block>
+    <block wx:else>
+      <view class="note caption">生成后可以模拟收信，不会发送到微信。</view>
+      <button size="default" class="action" disabled="{{busy}}" bindtap="generate">{{busy ? '生成中…' : '生成测试路径'}}</button>
+    </block>
+    <button size="default" class="action secondary" disabled="{{busy}}" bindtap="edit">返回修改</button>
+  </block>
+</view>

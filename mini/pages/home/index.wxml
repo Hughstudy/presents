@@ -7,6 +7,7 @@
   </view>
   <view class="intro">从初一到元宵，每天拆开一封祝福。</view>
   <button size="default" class="action" data-day="1" bindtap="receive">试拆第一封信</button>
+  <button wx:if="{{canWrite}}" size="default" class="action secondary" bindtap="write">写张贺卡 · 离线试写</button>
   <view class="heading"><text>十五封新年信</text><text class="note">点任意一封试拆</text></view>
   <view class="tiles">
     <button size="default" wx:for="{{tiles}}" wx:key="day" class="tile" data-day="{{item.day}}" bindtap="receive"

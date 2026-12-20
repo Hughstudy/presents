@@ -6,7 +6,7 @@
 
 ## 微信小程序原型
 
-导入 [mini](mini) 目录可试拆十五封公开示例信。写贺卡、邀请、收集与保存纪念图仍在 Web 版使用。详见[两种设计的取舍、跨端边界与验证说明](docs/SPRING-POST.md)。
+导入 [mini](mini) 目录可试拆十五封公开示例信。在支持的开发模拟器中，还可以用虚构内容写一张贺卡、预览、生成测试路径并模拟收信。私人贺卡暂时无法在微信聊天中跨设备送达。正式分享贺卡、邀请、收集和保存纪念图请使用 Web 版。详见[两端复验与上线边界](docs/TARGETS.md)和[纸艺设计说明](docs/SPRING-POST.md)。
 
 ## 两个人怎么试
 
@@ -55,4 +55,4 @@ Web 使用 React、TypeScript、Vite 和系统中文字体。两端复用 [纸�
 
 ## 发布
 
-在仓库 Settings → Pages 选择 GitHub Actions，推送到 main 后由 [工作流](.github/workflows/pages.yml) 运行单元测试、构建并发布 dist。相对资源路径和 URL 片段允许直接打开仓库子路径下的分享链接。
+沿用 GitHub Actions 作为 Pages 来源。[工作流](.github/workflows/pages.yml) 在 main 推送或手动选择 main 后执行测试、构建并仅发布 dist。PR 不触发发布，手动选择其他分支运行此版本的工作流也会跳过部署。发布前可在本机用 [Pages 子路径检查](docs/TARGETS.md) 验证旧链接、下载和二维码。

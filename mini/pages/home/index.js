@@ -1,3 +1,4 @@
+import { currentStore } from '../../private/cards.js'
 import { DAYS } from '../../shared/calendar.js'
 import { lookupSample, openedDays, samplePath, shareSample } from '../../sample.js'
 
@@ -10,7 +11,10 @@ Page({
       const { label, date, print } = lookupSample(String(day))
       tiles.push({ day, label, date, print, opened: opened.includes(day) })
     }
-    this.setData({ tiles })
+    this.setData({ tiles, canWrite: !!currentStore() })
+  },
+  write() {
+    if (currentStore()) wx.navigateTo({ url: '/pages/write/index' })
   },
   receive(event) {
     const sample = lookupSample(String(event.currentTarget.dataset.day))

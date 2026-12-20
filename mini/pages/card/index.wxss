@@ -1,0 +1,3 @@
+@import "../../private/paper.wxss";
+.cover { border-radius: 22rpx; height: 546rpx; font-size: 94rpx; padding: 56rpx 48rpx; }
+.cover .plum { width: 748rpx; height: 748rpx; right: -212rpx; top: 68rpx; }

@@ -1,5 +1,5 @@
 {
-  "pages": ["pages/home/index", "pages/letter/index"],
+  "pages": ["pages/home/index", "pages/letter/index", "pages/write/index", "pages/card/index"],
   "window": {
     "navigationBarTitleText": "岁岁有你",
     "navigationBarBackgroundColor": "#faf9f6",

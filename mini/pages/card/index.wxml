@@ -1,0 +1,23 @@
+<import src="../../private/paper.wxml" />
+<view class="shell">
+  <view class="kicker">新春来信　/　离线模拟收信</view>
+  <view class="heading" wx:if="{{status === 'loading'}}">正在取信…</view>
+  <block wx:elif="{{status === 'sealed'}}">
+    <view class="heading">{{card.from}} 给你寄来一张贺卡</view>
+    <view class="fold cover">
+      <image class="plum" mode="aspectFit" src="/art/plum.png" />
+      <view>新年</view><view>快乐</view>
+    </view>
+    <button size="default" class="action" bindtap="openLetter">拆开贺卡</button>
+  </block>
+  <block wx:elif="{{status === 'open'}}">
+    <view class="heading">见字如面</view>
+    <template is="paper" data="{{card: card}}" />
+  </block>
+  <block wx:else>
+    <view class="heading">这次没能打开</view>
+    <view class="note">{{error}}</view>
+    <button size="default" class="action" wx:if="{{status === 'retry'}}" bindtap="loadCard">重新取信</button>
+  </block>
+  <button size="default" class="action secondary" bindtap="home">回到祝福历</button>
+</view>
