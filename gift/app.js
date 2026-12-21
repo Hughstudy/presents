@@ -29,8 +29,12 @@ let received = null,
   reply = '',
   // The sentence or quick answer the reader tapped on the reply page.
   chosen = null,
-  // The second half of the letter has been unfolded.
-  revealed = false,
+  // How far the letter is unfolded: 0 the picture, greeting and a guess;
+  // 1 the memory too; 2 everything.
+  stage = 0,
+  // The reader's answer to "did you guess which moment?": null, 'yes' or 'no'.
+  // Kept on this page only, never stored or put in a link.
+  guess = null,
   // Only the destination of the pending Back action; no letter data.
   leavingShare = null,
   poster = null,
@@ -210,9 +214,25 @@ function readFoot(folded) {
     '</div>'
   )
 }
+const said = { yes: '看看是不是这一件：', no: '是这一件：' }
+// The memory fold, then either "还有一句" or the rest of the letter.
+function memoryFold(s, folding = false) {
+  return (
+    '<div class="fold memory' +
+    (folding ? ' folding' : '') +
+    '">' +
+    (guess ? '<div class="said">' + said[guess] + '</div>' : '') +
+    '<h1 tabindex="-1">' +
+    esc(s.memory) +
+    '</h1>' +
+    (stage < 2 ? '<button type="button" class="more" data-go="more">还有一句' + icon('more', 18) + '</button>' : restFold(s)) +
+    '</div>'
+  )
+}
+const restFold = (s, folding = false) =>
+  '<div class="fold rest' + (folding ? ' folding' : '') + '" tabindex="-1">' + rest(s) + '</div>'
 function read(s) {
-  // The memory comes first; the rest waits behind a fold until the reader asks.
-  const folded = !!s.body && !revealed
+  // The picture and a guess come first; the memory and the rest wait behind folds.
   return (
     bar(
       custom
@@ -228,46 +248,49 @@ function read(s) {
     esc(greeting(s)) +
     '</div>' +
     (hookText(s) ? '<div class="hook">' + esc(hookText(s)) + '</div>' : '') +
-    '<h1 tabindex="-1">' +
-    esc(s.memory) +
-    '</h1>' +
-    (folded
-      ? '<button type="button" class="more" data-go="more">还有一句' + icon('more', 18) + '</button>'
-      : '<div class="rest" tabindex="-1">' + rest(s) + '</div>') +
+    (stage
+      ? memoryFold(s)
+      : '<div class="guess"><h1 tabindex="-1">看到这幅画，你猜到是哪件事了吗？</h1><div class="choices">' +
+        '<button type="button" class="action" data-guess="yes">猜到了</button>' +
+        '<button type="button" class="alt" data-guess="no">没想起来</button></div></div>') +
     '</div></article>' +
-    (folded ? '' : choices(s)) +
+    (stage < 2 ? '' : choices(s)) +
     '</main>' +
-    readFoot(folded)
+    readFoot(stage < 2)
   )
+}
+// Swap in the next fold without redrawing the page, so it can open from its top edge.
+function openFold(old, html, focus) {
+  const animate = !reduced()
+  old.outerHTML = html
+  const fold = app.querySelector('.fold.folding')
+  if (!animate) fold.classList.remove('folding')
+  else fold.addEventListener('animationend', settle, { once: true })
+  if (stage === 2) {
+    app.querySelector('.letter').insertAdjacentHTML('beforeend', choices(current(), animate))
+    app.querySelector('.foot.quiet').outerHTML = readFoot(false)
+  }
+  const target = app.querySelector(focus)
+  target.focus({ preventScroll: true })
+  target.scrollIntoView({ block: 'nearest', behavior: animate ? 'smooth' : 'auto' })
+}
+// A tap while a fold is opening finishes it at once.
+function settle() {
+  for (const el of app.querySelectorAll('.folding')) el.classList.remove('folding')
+}
+function guessed(answer) {
+  const box = app.querySelector('.guess')
+  if (!box || stage) return
+  guess = answer
+  const s = current()
+  stage = s.body ? 1 : 2
+  openFold(box, memoryFold(s, true), '.memory h1')
 }
 function unfold() {
   const fold = app.querySelector('.more')
-  if (!fold || revealed) return
-  revealed = true
-  const s = current()
-  const part = document.createElement('div')
-  part.className = 'rest'
-  part.tabIndex = -1
-  part.innerHTML = rest(s)
-  app.querySelector('.letter').insertAdjacentHTML('beforeend', choices(s, true))
-  app.querySelector('.foot.quiet').outerHTML = readFoot(false)
-  if (reduced()) {
-    fold.replaceWith(part)
-    part.focus({ preventScroll: true })
-    return
-  }
-  const wrap = document.createElement('div')
-  wrap.className = 'rest-wrap closed'
-  wrap.append(part)
-  fold.replaceWith(wrap)
-  part.focus({ preventScroll: true })
-  // Let the folded state paint once, so the sheet grows instead of jumping.
-  void wrap.offsetHeight
-  wrap.classList.remove('closed')
-  setTimeout(() => {
-    wrap.classList.add('open')
-    if (part.isConnected) part.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
-  }, 600)
+  if (!fold || stage !== 1) return
+  stage = 2
+  openFold(fold, restFold(current(), true), '.rest')
 }
 function end(s) {
   return (
@@ -543,7 +566,7 @@ function tear() {
     e.stopPropagation()
     stop()
   })
-  pending = setTimeout(stop, 545)
+  pending = setTimeout(stop, 905)
 }
 // Try the Clipboard API, then a selected field (some in-app browsers only allow
 // that), and finally leave the text selected for a long press.
@@ -611,6 +634,15 @@ app.addEventListener('click', async (e) => {
     const details = app.querySelector('#covers')
     details.open = false
     details.querySelector('summary').focus()
+    return
+  }
+  if (app.querySelector('.folding')) {
+    settle()
+    return
+  }
+  const guessing = e.target.closest('[data-guess]')
+  if (guessing) {
+    guessed(guessing.dataset.guess)
     return
   }
   const line = e.target.closest('[data-line],[data-quick]')
@@ -771,7 +803,8 @@ app.addEventListener('submit', (e) => {
     return
   }
   custom = gift
-  revealed = false
+  stage = 0
+  guess = null
   show('cover')
 })
 document.addEventListener('keydown', (e) => {
@@ -1095,7 +1128,8 @@ function route(initial = false) {
     custom = letter
     writing = letter.kind
     for (const field of fields) draft[field] = letter[field]
-    picked = revealed = true
+    picked = true
+    stage = 2
     writeOnly = history.state.giftShare === 'write'
     show('share', initial)
     return
@@ -1112,7 +1146,8 @@ function route(initial = false) {
   custom = null
   reply = ''
   chosen = null
-  revealed = false
+  stage = 0
+  guess = null
   if (resumeDraft) return show('write')
   for (const field of fields) draft[field] = ''
   if (writeOnly) {

@@ -710,14 +710,14 @@ figure {
 }
 .lift .pack {
   transform-origin: 50% 0;
-  animation: lift 0.54s cubic-bezier(0.36, 0.12, 0.32, 1) forwards;
+  animation: lift 0.9s cubic-bezier(0.36, 0.12, 0.32, 1) forwards;
 }
 .lift .pack:after {
   content: '';
   position: absolute;
   inset: 0;
   pointer-events: none;
-  animation: turn 0.54s ease-out forwards;
+  animation: turn 0.9s ease-out forwards;
   background: linear-gradient(#321b0945, #46290910);
 }
 .lift .strip {
@@ -729,7 +729,7 @@ figure {
   content: '';
   inset: 0;
   background: linear-gradient(180deg, #3d230754, #3d230700);
-  animation: shade 0.54s ease-out forwards;
+  animation: shade 0.9s ease-out forwards;
   transform-origin: top;
   filter: blur(9px);
 }
@@ -930,30 +930,53 @@ nav a {
 .rest:focus {
   outline: none;
 }
-.rest-wrap {
-  display: grid;
-  grid-template-rows: 1fr;
-  transition: grid-template-rows 0.56s cubic-bezier(0.22, 0.8, 0.3, 1);
+.guess h1 {
+  font-size: 18px;
+  line-height: 1.5;
+  margin-top: 8px;
+  white-space: normal;
 }
-.rest-wrap.closed {
-  grid-template-rows: 0fr;
+.guess .choices {
+  margin-top: 14px;
 }
-.rest-wrap > .rest {
-  min-height: 0;
-  overflow: hidden;
-  transform-origin: 50% 0;
-  animation: open-fold 0.62s cubic-bezier(0.2, 0.7, 0.25, 1) both;
+.said {
+  color: #85571c;
+  font-size: 14px;
+  font-weight: 650;
+  margin-bottom: 6px;
 }
-.rest-wrap.open > .rest {
-  overflow: visible;
+/* Each fold opens down from its top edge; its crease shadow fades out.
+   Only transform and opacity move. A tap mid-way finishes it (see settle). */
+.fold {
+  position: relative;
+  transform-origin: top;
 }
-@keyframes open-fold {
+.fold.folding {
+  animation: fold-open 0.7s cubic-bezier(0.2, 0.7, 0.25, 1) both;
+}
+.fold.folding:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(#5b3a1440, #5b3a1400 55%);
+  animation: crease 0.7s ease-out both;
+}
+@keyframes fold-open {
   from {
-    opacity: 0;
-    transform: perspective(700px) rotateX(-58deg);
+    opacity: 0.3;
+    transform: perspective(900px) rotateX(-90deg);
   }
   55% {
     opacity: 1;
+  }
+  to {
+    transform: perspective(900px) rotateX(0);
+  }
+}
+@keyframes crease {
+  to {
+    opacity: 0;
   }
 }
 .choices.later {

@@ -68,9 +68,17 @@ const go = (p, target) =>
     .locator('[data-go="' + target + '"]')
     .first()
     .click()
-// The letter opens on its memory; the rest waits behind "还有一句".
+// The letter opens on its picture and a guess, then the memory; the rest
+// waits behind "还有一句". A tap during a fold only finishes it, so wait it out.
+async function guess(p, answer = 'yes') {
+  await p.locator('[data-guess=' + answer + ']').click()
+  await p.locator('.folding').waitFor({ state: 'detached' })
+  await p.locator('.memory h1').waitFor()
+}
 async function unfold(p) {
+  if (await p.locator('[data-guess]').count()) await guess(p)
   if (await p.locator('.more').count()) await go(p, 'more')
+  await p.locator('.folding').waitFor({ state: 'detached' })
   await p.locator('.rest').waitFor()
 }
 const link = async (p) => (await p.locator('#share-text').inputValue()).match(/https?:\/\/\S+$/)[0]
@@ -171,6 +179,8 @@ async function suite(browser, engine, width, height, path) {
   await a.locator('#strip').focus()
   await a.keyboard.press('Enter')
   await a.locator('.lift').waitFor({ state: 'detached' })
+  assert.equal(await a.locator('h1').textContent(), '看到这幅画，你猜到是哪件事了吗？')
+  await guess(a)
   assert.match(await a.locator('h1').textContent(), /耳机/)
   assert.equal(await a.locator('[data-go=write]').count(), 0)
   await unfold(a)
@@ -192,6 +202,7 @@ async function suite(browser, engine, width, height, path) {
   assert.ok(!(await a.locator('.sheet').count()))
   assert.equal(await a.locator('.pack h1').textContent(), coverTitle(draft.from))
   await go(a, 'read')
+  await guess(a)
   assert.equal(await a.locator('h1').textContent(), draft.memory)
   await go(a, 'write')
   assert.equal(await a.locator('#body').inputValue(), draft.body)
@@ -282,6 +293,7 @@ async function suite(browser, engine, width, height, path) {
     await go(a, 'cover')
     assert.notEqual(a.url(), url)
     await go(a, 'read')
+    await unfold(a)
     await go(a, 'share')
     assert.equal(await a.locator('#poster-png').getAttribute('src'), await poster.getAttribute('src'))
   }
@@ -304,6 +316,20 @@ async function suite(browser, engine, width, height, path) {
   else await b.locator('#strip').press('Space')
   if (width !== 390) assert.equal(await b.locator('.lift').count(), 0)
   await b.locator('.lift').waitFor({ state: 'detached' })
+  // First the picture, greeting, teasing line and a guess; no memory yet.
+  assert.equal(await b.locator('.note h1').textContent(), '看到这幅画，你猜到是哪件事了吗？')
+  assert.ok(!(await b.locator('body').innerText()).includes(draft.memory.split('\n')[0]))
+  await capture(b, '07-guess')
+  await b.locator('[data-guess=yes]').click()
+  // Focus moves to the memory as it appears.
+  assert.ok(await b.locator('.memory h1').evaluate((el) => el === document.activeElement))
+  if (width === 390) {
+    // With motion on, the memory folds down; a tap mid-way finishes it at once.
+    assert.equal(await b.locator('.memory.folding').count(), 1)
+    await b.locator('.print').click()
+  }
+  await b.locator('.folding').waitFor({ state: 'detached' })
+  assert.equal(await b.locator('.said').textContent(), '看看是不是这一件：')
   assert.equal(await b.locator('.note h1').textContent(), draft.memory)
   assert.equal(await b.locator('.note .hook').textContent(), draft.hook)
   // First the memory alone, then the rest after "还有一句".
@@ -315,7 +341,8 @@ async function suite(browser, engine, width, height, path) {
   assert.ok((await b.locator('.by').textContent()).includes(draft.from))
   assert.ok(await b.locator('.rest').evaluate((el) => el === document.activeElement))
   await b.locator('[data-go=reply]').waitFor()
-  await b.waitForTimeout(700)
+  await b.locator('.folding').waitFor({ state: 'detached' })
+  await b.waitForTimeout(400)
   await capture(b, '07-open')
   await go(b, 'save')
   await b.locator('#png[src]').waitFor()
@@ -399,6 +426,7 @@ async function suite(browser, engine, width, height, path) {
     await p.locator('#memory').fill(special)
     await p.locator('button[type=submit]').click()
     await go(p, 'read')
+    await unfold(p)
     // A browser that cannot export a canvas still sends by link.
     await p.evaluate(() => (HTMLCanvasElement.prototype.toDataURL = () => 'data:,'))
     await go(p, 'share')
@@ -413,6 +441,8 @@ async function suite(browser, engine, width, height, path) {
     await recipient.locator('#strip').click()
     await recipient.keyboard.press('Escape')
     await recipient.locator('.lift').waitFor({ state: 'detached' })
+    await guess(recipient, 'no')
+    assert.equal(await recipient.locator('.said').textContent(), '是这一件：')
     assert.equal(await recipient.locator('.note h1').textContent(), special)
     assert.equal(await recipient.locator('.note h1 img,.note p').count(), 0)
     assert.equal(await recipient.locator('.note .to').textContent(), '过年好！')
@@ -476,6 +506,7 @@ async function suite(browser, engine, width, height, path) {
       Buffer.from(JSON.stringify(['lamp', '小屿', '阿宁', '那盏灯。', '谢谢你。'])).toString('base64url')
     await previous.goto(base + oldLink)
     await previous.locator('#strip').press('Enter')
+    await guess(previous)
     await previous.getByRole('heading', { name: '那盏灯。' }).waitFor()
     // Links made before the name was required open with a neutral sender.
     await previous.goto(
@@ -485,6 +516,8 @@ async function suite(browser, engine, width, height, path) {
     assert.equal(await previous.title(), coverTitle(''))
     assert.equal(await previous.locator('.pack .from').textContent(), '一封新年信')
     await previous.locator('#strip').press('Enter')
+    await guess(previous, 'no')
+    // No body: the rest opens with the memory.
     assert.equal(await previous.locator('.more').count(), 0)
     // No teasing line in an old letter, and none is made up.
     assert.equal(await previous.locator('.note .hook').count(), 0)
@@ -523,6 +556,7 @@ async function suite(browser, engine, width, height, path) {
     await go(writer, 'write')
     await go(writer, 'cover')
     await go(writer, 'read')
+    await unfold(writer)
     await go(writer, 'share')
     assert.equal(decodeGift(new URL(await link(writer)).hash)?.kind, 'umbrella')
     await go(writer, 'home')
@@ -584,6 +618,7 @@ async function allStories(browser, engine) {
     )
     if (engine === 'chromium') await writer.screenshot({ path: output + '/cover-' + id + '.png' })
     await writer.locator('#strip').tap()
+    await guess(writer)
     assert.equal(await writer.locator('.note h1').textContent(), story.memory)
     assert.equal(await writer.locator('.note .hook').textContent(), story.hook.join(''))
     assert.equal(await writer.locator('.note p').count(), 0)
@@ -608,6 +643,7 @@ async function allStories(browser, engine) {
     await writer.locator('#to').fill(story.to)
     await writer.locator('button[type=submit]').click()
     await go(writer, 'read')
+    await unfold(writer)
     await go(writer, 'share')
     const sent = await link(writer)
     assert.equal(decodeGift(new URL(sent).hash)?.kind, id)
@@ -631,6 +667,7 @@ async function allStories(browser, engine) {
     assert.deepEqual([...images], [image])
     assert.equal(await reader.locator('.note,.shelf').count(), 0)
     await reader.locator('#strip').press('Enter')
+    await guess(reader)
     assert.equal(await reader.locator('.note h1').textContent(), memory)
     assert.equal(await reader.locator('.lift').count(), 0)
     assert.equal(await reader.locator('.by b').textContent(), '—— ' + story.from)
