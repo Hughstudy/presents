@@ -7,7 +7,7 @@ import { createRequire } from 'node:module'
 import { chromium, webkit } from 'playwright'
 import { stories } from '../gift/stories.js'
 import { decodeGift } from '../gift/link.js'
-import { coverTitle, letterLines, replyFor, shareText } from '../gift/words.js'
+import { coverTitle, letterLines, postmark, replyFor, shareText } from '../gift/words.js'
 
 // Optional QR decoder for the cover picture, installed outside the project:
 // npm install --prefix .local/qr --no-save --ignore-scripts jsqr@1.4.0
@@ -195,7 +195,13 @@ async function suite(browser, engine, width, height, path) {
   assert.equal(await a.locator('#nudge').textContent(), '')
   assert.match(await a.locator('#covers summary').textContent(), /留灯/)
   await a.locator('#hook').fill(draft.hook)
-  assert.equal(await a.locator('#cover-line').textContent(), '封面上会写「阿宁给你留了一件去年没说的小事」')
+  // The name for the reader comes first and shows on the cover line as it is typed.
+  assert.deepEqual(await a.locator('.fields input').evaluateAll((els) => els.map((el) => el.id)), ['to', 'from'])
+  assert.equal(await a.locator('#to').getAttribute('placeholder'), '你平时怎么叫 TA')
+  assert.equal(await a.locator('#cover-line').textContent(), '封面：小屿 亲启 · 阿宁给你留了一件去年没说的小事')
+  await a.locator('#to').fill('')
+  assert.equal(await a.locator('#cover-line').textContent(), '封面：阿宁给你留了一件去年没说的小事。写上称呼，更像只给 TA 的信')
+  await a.locator('#to').fill(draft.to)
   await capture(a, '02-write')
   await a.locator('button[type=submit]').click()
   await capture(a, '03-preview')
@@ -226,7 +232,11 @@ async function suite(browser, engine, width, height, path) {
   await capture(a, '04-share-link')
   const url = await link(a)
   assert.ok(url.startsWith(base + '#g2='))
-  assert.deepEqual(decodeGift(new URL(url).hash), { ...draft, meta: '' })
+  const sent = decodeGift(new URL(url).hash)
+  // The link carries when it was wrapped: MMDD and a time of day, never the year or the hour.
+  assert.match(sent.meta, /^\d{4}[0-3]$/)
+  assert.ok(postmark(sent.meta))
+  assert.deepEqual(sent, { ...draft, meta: sent.meta })
   assert.equal(await a.locator('#share-text').inputValue(), shareText(draft, url))
   // WeChat's own "send to friend" menu forwards the address and title of this page.
   assert.equal(a.url(), url)
@@ -309,7 +319,8 @@ async function suite(browser, engine, width, height, path) {
   // The title, which WeChat shows when the page is forwarded, holds the sender's name only.
   assert.equal(await b.title(), coverTitle(draft.from))
   assert.equal(await b.getByRole('heading', { level: 1 }).textContent(), coverTitle(draft.from))
-  assert.equal(await b.locator('.pack .from').textContent(), '写给 ' + draft.to)
+  assert.equal(await b.locator('.pack .from').textContent(), draft.to + ' 亲启')
+  assert.deepEqual(await b.locator('.postmark span').allTextContents(), postmark(decodeGift(new URL(url).hash).meta))
   assert.equal(await b.locator('[data-go=swap],[data-go=share],[data-go=write]').count(), 0)
   await capture(b, '06-received')
   if (width < 600) await b.locator('#strip').tap()
@@ -509,6 +520,15 @@ async function suite(browser, engine, width, height, path) {
       hook: '你还记得那把伞吗？'.repeat(3).slice(0, 24),
     })) await long.locator('#' + field).fill(value)
     await long.locator('button[type=submit]').click()
+    // An 8-character name for the reader still fits on the cover.
+    assert.equal(await long.locator('.pack .from').textContent(), '春夏秋冬春夏秋冬 亲启')
+    assert.ok(
+      await long.locator('.pack .from').evaluate((el) => {
+        const box = el.getBoundingClientRect(), body = el.parentElement.getBoundingClientRect()
+        return el.scrollWidth <= el.clientWidth + 1 && box.left >= body.left && box.right <= body.right
+      }),
+    )
+    await capture(long, '03-long-cover')
     await go(long, 'read')
     await unfold(long)
     await go(long, 'share')
@@ -549,6 +569,7 @@ async function suite(browser, engine, width, height, path) {
     await previous.getByRole('heading', { name: coverTitle('') }).waitFor()
     assert.equal(await previous.title(), coverTitle(''))
     assert.equal(await previous.locator('.pack .from').textContent(), '一封新年信')
+    assert.equal(await previous.locator('.postmark').count(), 0)
     await previous.locator('#strip').press('Enter')
     await guess(previous, 'no')
     // No body: the rest opens with the memory.

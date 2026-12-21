@@ -178,3 +178,45 @@ export function pickCover(text, fallback = stories[0].kind) {
   // A tie keeps the cover the writer already sees.
   return top > 0 && score(fallback) === top ? fallback : best
 }
+
+// The postmark: when the letter was wrapped, kept in the link as MMDD plus a
+// time-of-day digit (meta). No year and no exact time.
+const times = ['清晨写的', '白天写的', '晚上写的', '深夜写的']
+// 0 early morning 5-8, 1 day 9-16, 2 evening 17-21, 3 late night 22-4.
+export const timeOfDay = (hour) => (hour >= 5 && hour <= 8 ? 0 : hour >= 9 && hour <= 16 ? 1 : hour >= 17 && hour <= 21 ? 2 : 3)
+const two = (n) => String(n).padStart(2, '0')
+export const metaFor = (date, back = false) =>
+  two(date.getMonth() + 1) + two(date.getDate()) + timeOfDay(date.getHours()) + (back ? 'r' : '')
+
+const lunarDays = (n) =>
+  n === 10 ? '初十' : n === 20 ? '二十' : n === 30 ? '三十' : ['初', '十', '廿'][Math.floor(n / 10)] + '一二三四五六七八九'[(n % 10) - 1]
+// 腊月廿三 from the Chinese calendar, or 2月3日 where the browser cannot give one.
+function dateLine(date) {
+  try {
+    const parts = new Intl.DateTimeFormat('zh-CN-u-ca-chinese', { month: 'long', day: 'numeric' }).formatToParts(date)
+    const month = parts.find((p) => p.type === 'month')?.value || ''
+    let day = parts.find((p) => p.type === 'day')?.value || ''
+    if (/^\d{1,2}$/.test(day) && +day >= 1 && +day <= 30) day = lunarDays(+day)
+    if (/^闰?[正一二三四五六七八九十冬腊]{1,2}月$/.test(month) && /^(初[一二三四五六七八九十]|十[一二三四五六七八九]|二十|廿[一二三四五六七八九]|三十)$/.test(day))
+      return month + day
+  } catch {
+    /* fall back to the Western date */
+  }
+  return date.getMonth() + 1 + '月' + date.getDate() + '日'
+}
+
+// Two lines for the round stamp, such as 腊月廿三 / 深夜写的, or null without a
+// usable meta (old links). The year is the latest one that does not put the
+// date after now.
+export function postmark(meta, now = new Date()) {
+  const m = /^(\d\d)(\d\d)([0-3])r?$/.exec(meta || '')
+  if (!m) return null
+  const month = +m[1] - 1
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  for (let year = now.getFullYear(); year > now.getFullYear() - 8; year--) {
+    const date = new Date(year, month, +m[2])
+    if (date.getMonth() !== month || date.getDate() !== +m[2]) continue
+    if (date <= today) return [dateLine(date), times[+m[3]]]
+  }
+  return null
+}

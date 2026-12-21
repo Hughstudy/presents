@@ -5,17 +5,19 @@ import { byKind, stories } from './stories.js'
 import {
   coverTitle,
   detailHint,
-  hookText,
   forgot,
+  hookText,
   letterLines,
+  metaFor,
   needsDetail,
-  pickable,
-  segments,
-  underlineSpans,
   pickCover,
+  pickable,
+  postmark,
   remembered,
   replyFor,
+  segments,
   shareText,
+  underlineSpans,
 } from './words.js'
 
 const brandTitle = '岁岁有你 · 一件我还记得的小事'
@@ -153,13 +155,29 @@ function leaveWriting() {
 const back = button('read', '回到信里', 'back')
 const sign = (s) => (s.from ? '—— ' + s.from : '新年好')
 const greeting = (s) => (s.to ? s.to + '，' : '') + '过年好！'
+// The round postmark: the day it was wrapped in the Chinese calendar and the time
+// of day. Old links have none.
+function stampMark(s) {
+  const lines = postmark(s.meta)
+  return lines
+    ? '<div class="postmark" role="img" aria-label="' +
+        esc(lines.join('，')) +
+        '"><span>' +
+        esc(lines[0]) +
+        '</span><span>' +
+        esc(lines[1]) +
+        '</span></div>'
+    : ''
+}
 function cover(s) {
-  const note = s.to ? '写给 ' + s.to : '一封新年信'
+  const note = s.to ? s.to + ' 亲启' : '一封新年信'
   // Public examples have their own teasers. Private covers never quote the story.
   const hook = !custom && !received && s.hook
   return (
     bar(custom ? button('write', '修改内容', 'write') : received ? home : browse()) +
-    '<main class="pack"><div class="body" data-go="tear"><div class="from">' +
+    '<main class="pack"><div class="body" data-go="tear"><div class="from' +
+    (s.to ? ' addressed' : '') +
+    '">' +
     esc(note) +
     '</div>' +
     // One sentence for screen readers, three lines on screen.
@@ -171,6 +189,7 @@ function cover(s) {
     swoosh +
     '" fill="currentColor"/></svg></span></h1>' +
     '<div class="stage">' +
+    stampMark(s) +
     spark +
     pic(s.kind, byKind.get(s.kind).title) +
     '</div></div>' +
@@ -373,7 +392,13 @@ function end(s) {
     '</div></main>'
   )
 }
-const coverLine = () => '封面上会写「' + (draft.from.trim() || '你的名字') + '给你留了一件去年没说的小事」'
+// The cover as it will read, updated while typing. A name for the reader is optional.
+const coverLine = () =>
+  '封面：' +
+  (draft.to.trim() ? draft.to.trim() + ' 亲启 · ' : '') +
+  (draft.from.trim() || '你的名字') +
+  '给你留了一件去年没说的小事' +
+  (draft.to.trim() ? '' : '。写上称呼，更像只给 TA 的信')
 function coverSummary() {
   return (
     '<img alt="" src="' +
@@ -411,11 +436,11 @@ function write() {
     '<input id="hook" name="hook" autocomplete="off" maxlength="24" placeholder="你管这叫一人一半？" value="' +
     esc(draft.hook) +
     '">' +
-    '<div class="fields"><div><label for="from">你的署名</label><input id="from" name="from" autocomplete="off" maxlength="8" aria-required="true" aria-describedby="cover-line" placeholder="TA 平时怎么叫你" value="' +
-    esc(draft.from) +
-    '"></div>' +
-    '<div><label for="to">写给谁 <em>选填</em></label><input name="to" id="to" autocomplete="off" maxlength="8" placeholder="称呼" value="' +
+    '<div class="fields"><div><label for="to">写给谁 <em>选填</em></label><input name="to" id="to" autocomplete="off" maxlength="8" aria-describedby="cover-line" placeholder="你平时怎么叫 TA" value="' +
     esc(draft.to) +
+    '"></div>' +
+    '<div><label for="from">你的署名</label><input id="from" name="from" autocomplete="off" maxlength="8" aria-required="true" aria-describedby="cover-line" placeholder="TA 平时怎么叫你" value="' +
+    esc(draft.from) +
     '"></div></div>' +
     '<p class="small cover-line" id="cover-line">' +
     esc(coverLine()) +
@@ -840,7 +865,7 @@ app.addEventListener('input', (e) => {
     if (nudge.textContent !== text) nudge.textContent = text
   }
   if (key === 'memory' || key === 'body') matchCover()
-  if (key === 'from') document.getElementById('cover-line').textContent = coverLine()
+  if (key === 'from' || key === 'to') document.getElementById('cover-line').textContent = coverLine()
 })
 app.addEventListener('submit', (e) => {
   e.preventDefault()
@@ -859,7 +884,8 @@ app.addEventListener('submit', (e) => {
     field.focus()
     return
   }
-  const gift = { ...draft, kind: writing }
+  // Wrapping again restamps it with the local date and time of day.
+  const gift = { ...draft, kind: writing, meta: metaFor(new Date()) }
   try {
     encodeGift(gift)
   } catch (error) {
@@ -1152,14 +1178,38 @@ async function drawCover(s, url) {
   ctx.textAlign = 'center'
   ctx.textBaseline = 'alphabetic'
   ctx.fillStyle = ink
-  const note = s.to ? '写给 ' + s.to : '一封新年信'
-  ctx.font = font(38, 650)
-  ctx.fillText(note, W / 2, 170, 700)
-  const noteWidth = Math.min(ctx.measureText(note).width, 700)
+  const note = s.to ? s.to + ' 亲启' : '一封新年信'
+  const noteSize = s.to ? 56 : 38
+  ctx.font = font(noteSize, s.to ? 850 : 650)
+  ctx.fillText(note, W / 2, 178, 640)
+  const noteWidth = Math.min(ctx.measureText(note).width, 640)
+  const dash = 178 - noteSize * 0.36
   ctx.globalAlpha = 0.65
-  ctx.fillRect(W / 2 - noteWidth / 2 - 66, 156, 42, 3)
-  ctx.fillRect(W / 2 + noteWidth / 2 + 24, 156, 42, 3)
+  ctx.fillRect(W / 2 - noteWidth / 2 - 66, dash, 42, 3)
+  ctx.fillRect(W / 2 + noteWidth / 2 + 24, dash, 42, 3)
   ctx.globalAlpha = 1
+  // The same round postmark as on the page cover, slightly tilted, top right.
+  const mark = postmark(s.meta)
+  if (mark) {
+    ctx.save()
+    ctx.translate(R - 112, T + 132)
+    ctx.rotate(-0.2)
+    ctx.globalAlpha = 0.85
+    ctx.strokeStyle = ink
+    ctx.lineWidth = 4
+    ctx.beginPath()
+    ctx.arc(0, 0, 76, 0, Math.PI * 2)
+    ctx.stroke()
+    ctx.lineWidth = 1.6
+    ctx.beginPath()
+    ctx.arc(0, 0, 67, 0, Math.PI * 2)
+    ctx.stroke()
+    ctx.font = font(27, 750)
+    ctx.fillText(mark[0], 0, -6, 118)
+    ctx.font = font(22, 600)
+    ctx.fillText(mark[1], 0, 28, 118)
+    ctx.restore()
+  }
   ctx.font = font(60, 800)
   ctx.fillText((s.from || '有人') + '给你留了', W / 2, 284, 900)
   const title = '一件去年没说的小事'

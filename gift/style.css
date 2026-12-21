@@ -219,6 +219,37 @@ nav button {
   overflow-wrap: anywhere;
   max-width: 100%;
 }
+.from.addressed {
+  font-size: clamp(17px, 5.8vw, 22px);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+.postmark {
+  position: absolute;
+  top: 0;
+  right: 2%;
+  z-index: 1;
+  width: 82px;
+  height: 82px;
+  display: grid;
+  place-content: center;
+  gap: 1px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  box-shadow:
+    inset 0 0 0 3px var(--sun),
+    inset 0 0 0 4px currentColor;
+  transform: rotate(-11deg);
+  opacity: 0.82;
+  font-size: 12px;
+  line-height: 1.25;
+  font-weight: 750;
+  pointer-events: none;
+}
+.postmark span:last-child {
+  font-size: 10.5px;
+  font-weight: 600;
+}
 .from:before,
 .from:after {
   content: '';

@@ -283,3 +283,41 @@ test('an example joins its two cover lines into one teasing line; a letter keeps
   assert.equal(hookText({}), '')
   for (const story of stories) assert.ok(hookText(story).length <= limits.hook)
 })
+
+import { metaFor, postmark, timeOfDay } from '../gift/words.js'
+
+test('the postmark gives the wrapping day and time of day, and nothing for old or broken meta', () => {
+  // Four times of day, at each edge.
+  const hours: [number, number][] = [[4, 3], [5, 0], [8, 0], [9, 1], [16, 1], [17, 2], [21, 2], [22, 3], [0, 3]]
+  for (const [hour, code] of hours) assert.equal(timeOfDay(hour), code, String(hour))
+  assert.equal(metaFor(new Date(2027, 1, 3, 23, 30)), '02033')
+  assert.equal(metaFor(new Date(2027, 0, 30, 5)), '01300')
+  assert.equal(metaFor(new Date(2027, 0, 30, 12), true), '01301r')
+  const now = new Date(2027, 1, 6, 10)
+  // 2027-02-03 was 腊月廿七 of the Chinese calendar.
+  assert.deepEqual(postmark('02033', now), ['腊月廿七', '深夜写的'])
+  assert.deepEqual(postmark('02030r', now), ['腊月廿七', '清晨写的'])
+  assert.deepEqual(postmark('02061', now)?.[1], '白天写的')
+  assert.deepEqual(postmark('02062', now)?.[1], '晚上写的')
+  // A date after today is last year's: 2026-12-31 was 十一月廿三.
+  assert.deepEqual(postmark('12312', now), ['十一月廿三', '晚上写的'])
+  // 29 February goes back to the last leap year.
+  assert.equal(postmark('02290', now)?.length, 2)
+  for (const meta of ['', 'r', undefined, '1301', '13010', '00100', '02300', '0231', 'x', '12324']) {
+    assert.equal(postmark(meta as string, now), null, String(meta))
+  }
+  // Where the browser has no Chinese calendar, the Western date.
+  const real = Intl.DateTimeFormat
+  try {
+    ;(Intl as any).DateTimeFormat = function () {
+      return { formatToParts: () => [{ type: 'month', value: '2' }, { type: 'day', value: '3' }] }
+    }
+    assert.deepEqual(postmark('02033', now), ['2月3日', '深夜写的'])
+    ;(Intl as any).DateTimeFormat = function () {
+      throw RangeError('calendar')
+    }
+    assert.deepEqual(postmark('02033', now), ['2月3日', '深夜写的'])
+  } finally {
+    ;(Intl as any).DateTimeFormat = real
+  }
+})
