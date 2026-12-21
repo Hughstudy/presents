@@ -92,13 +92,23 @@ test('the home page asks for one small thing, and the reader can say which line 
   await expect(visitor.getByText(/心情很差/)).toHaveCount(0)
   await more(visitor)
   await expect(visitor.getByText(/心情很差/)).toBeVisible()
-  await visitor.getByRole('button', { name: '回一句「原来你还记得」' }).click()
-  await expect(visitor.getByRole('heading', { name: '哪一句让你觉得，这是写给你的？' })).toBeVisible()
-  await visitor.getByRole('button', { name: /上次你说只吃一口/ }).click()
-  await expect(visitor.getByLabel('回给阿宁的话')).toHaveValue('“上次你说只吃一口…”这句，原来你还记得。')
+  // The reader underlines one sentence in the letter itself.
+  await expect(visitor.getByText('哪一句让你觉得，这是写给你的？点一下那句。')).toBeVisible()
+  const picked = visitor.getByRole('button', { name: /上次你说只吃一口/ })
+  await expect(visitor.getByRole('button', { name: '谢谢你。' })).toHaveCount(0)
+  await picked.click()
+  await expect(picked).toHaveAttribute('aria-pressed', 'true')
+  await expect(visitor.getByRole('button', { name: '回一句「原来你还记得」' })).toHaveCount(0)
+  await visitor.getByRole('button', { name: '把划了线的信发给阿宁' }).click()
+  await expect(visitor.getByRole('heading', { name: '划了线的信' })).toBeVisible()
+  await expect(visitor.getByText('长按图片发给阿宁，不发也没关系。')).toBeVisible()
+  await expect(visitor.locator('#png')).toHaveJSProperty('naturalWidth', 1080)
+  await visitor.getByRole('button', { name: '也回一句话' }).click()
+  await expect(visitor.locator('[data-line]')).toHaveCount(0)
   const reply = visitor.getByLabel('回给阿宁的话')
+  await expect(reply).toHaveValue('“上次你说只吃一口…”这句，原来你还记得。')
   await reply.fill('那天其实我也在等你。')
-  for (const suggestion of [/都不是/, /上次你说只吃一口/, /^原来你还记得$/]) {
+  for (const suggestion of [/都不是/, /^原来你还记得$/]) {
     await visitor.getByRole('button', { name: suggestion }).click()
     await expect(reply).toHaveValue('那天其实我也在等你。')
   }
@@ -506,4 +516,60 @@ test('a tap while a fold opens finishes it, and the reader who forgot still read
   await page.getByRole('button', { name: '回到信里' }).click()
   await expect(page.locator('.rest')).toBeVisible()
   await expect(page.locator('[data-guess],.more')).toHaveCount(0)
+})
+
+test('a reader underlines one sentence by keyboard, and the reply starts from what they did', async ({ page, visitor }) => {
+  await page.goto('./#write')
+  await page.locator('#memory').fill('那天你说别急，我就真的不急了。')
+  await page.locator('#body').fill('谢谢你。后来每次着急都想起那句话。')
+  await page.locator('#from').fill('阿宁')
+  await page.getByRole('button', { name: /包好/ }).click()
+  await page.locator('#strip').click()
+  await guess(page)
+  // The writer's own preview offers nothing to underline.
+  await more(page)
+  await expect(page.locator('.pick')).toHaveCount(0)
+  await page.getByRole('button', { name: '送出这件小事' }).click()
+  const link = page.url()
+
+  for (const [answer, mark, prefill] of [
+    ['猜到了', null, ''],
+    ['没想起来', null, '我都忘了，你居然还记得。'],
+    ['没想起来', '后来每次着急都想起那句话。', '“后来每次着急都想起那句话”这句，我看了好几遍。'],
+  ] as const) {
+    await visitor.goto('about:blank')
+    await visitor.goto(link)
+    await visitor.locator('#strip').click()
+    await guess(visitor, answer)
+    await more(visitor)
+    await expect(visitor.getByRole('button', { name: '谢谢你。' })).toHaveCount(0)
+    if (mark) {
+      const line = visitor.getByRole('button', { name: mark })
+      await line.focus()
+      await visitor.keyboard.press('Enter')
+      await expect(line).toHaveAttribute('aria-pressed', 'true')
+      // One at a time: Space on another moves the line, again takes it away.
+      const other = visitor.getByRole('button', { name: '那天你说别急，我就真的不急了。' })
+      await other.focus()
+      await visitor.keyboard.press('Space')
+      await expect(other).toHaveAttribute('aria-pressed', 'true')
+      await expect(line).toHaveAttribute('aria-pressed', 'false')
+      await visitor.keyboard.press('Space')
+      await expect(visitor.locator('[aria-pressed=true]')).toHaveCount(0)
+      await expect(visitor.getByRole('button', { name: '回一句「原来你还记得」' })).toBeVisible()
+      await line.focus()
+      await visitor.keyboard.press('Enter')
+      await expect(visitor.getByRole('button', { name: '把划了线的信发给阿宁' })).toBeVisible()
+      await visitor.getByRole('button', { name: '留张小签' }).click()
+      await visitor.getByRole('button', { name: '回到信里' }).click()
+      await expect(visitor.getByRole('button', { name: mark })).toHaveAttribute('aria-pressed', 'true')
+      await visitor.getByRole('button', { name: '把划了线的信发给阿宁' }).click()
+      await expect(visitor.locator('#png')).toHaveJSProperty('complete', true)
+      await visitor.getByRole('button', { name: '也回一句话' }).click()
+    } else {
+      await visitor.getByRole('button', { name: '回一句「原来你还记得」' }).click()
+    }
+    await expect(visitor.getByLabel('回给阿宁的话')).toHaveValue(prefill)
+  }
+  expect(await visitor.context().storageState()).toEqual({ cookies: [], origins: [] })
 })

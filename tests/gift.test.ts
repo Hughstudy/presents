@@ -167,7 +167,8 @@ test('15 distinct stories have real, unique art, prompts and stable round-trip I
 })
 
 import {
-  coverTitle, hookText, letterLines, needsDetail, pickCover, quote, remembered, replyFor, sentences, shareText,
+  coverTitle, forgot, hookText, letterLines, needsDetail, pickable, pickCover, quote, remembered, replyFor, segments,
+  shareText, underlineSpans,
 } from '../gift/words.js'
 
 test('the cover and chat line carry only the sender name, with a fallback for old unsigned links', () => {
@@ -182,25 +183,60 @@ test('the cover and chat line carry only the sender name, with a fallback for ol
   for (const secret of [gift.to, gift.memory, gift.body]) assert.ok(!text.split('\n')[0].includes(secret))
 })
 
-test('letters split into sentence cards without breaking soft line wraps or quotes', () => {
-  assert.deepEqual(sentences('上次你说只吃一口，最后把我半碗面都吃完了。'), ['上次你说只吃一口，最后把我半碗面都吃完了。'])
-  assert.deepEqual(sentences('那天其实我心情很差。你没追问，就陪我吃完了。谢谢你。'), [
-    '那天其实我心情很差。', '你没追问，就陪我吃完了。', '谢谢你。',
+test('a letter cuts into sentences that join back into exactly the same text', () => {
+  const cases: [string, string[]][] = [
+    ['上次你说只吃一口，最后把我半碗面都吃完了。', ['上次你说只吃一口，最后把我半碗面都吃完了。']],
+    ['那天其实我心情很差。你没追问，就陪我吃完了。谢谢你。', ['那天其实我心情很差。', '你没追问，就陪我吃完了。', '谢谢你。']],
+    // A line break after a comma is a soft wrap inside one sentence.
+    ['面分了两碗，\n两半溏心蛋都在我这碗。', ['面分了两碗，\n两半溏心蛋都在我这碗。']],
+    ['那天你说别急\n我听到了', ['那天你说别急\n', '我听到了']],
+    ['我说「别急。」你就笑了', ['我说「别急。」', '你就笑了']],
+    ['哈哈哈！！真的吗？？等等……然后呢', ['哈哈哈！！', '真的吗？？', '等等……', '然后呢']],
+    ['第一句。\n\n  第二句', ['第一句。\n\n  ', '第二句']],
+    ['', []],
+  ]
+  for (const [text, pieces] of cases) {
+    assert.deepEqual(segments(text), pieces, text)
+    assert.equal(segments(text).join(''), text)
+  }
+  for (const story of stories) {
+    for (const text of [story.memory, story.body, story.sign, hookText(story)]) assert.equal(segments(text).join(''), text)
+  }
+})
+
+test('only real sentences can be underlined: five letters or more, never a stock thank-you', () => {
+  assert.equal(pickable('谢谢你。'), false)
+  assert.equal(pickable('新年快乐，万事如意！'), false)
+  assert.equal(pickable('哈哈哈！！'), false)
+  assert.equal(pickable('你没追问，就陪我吃完了。'), true)
+  assert.equal(pickable('那天你说别急\n'), true)
+  const lines = letterLines({ hook: '你管这叫一人一半？', memory: '面分了两碗，\n两半溏心蛋都在我这碗。', body: '谢谢你。你没追问，就陪我吃完了。' })
+  assert.deepEqual(lines, [
+    { part: 'hook', index: 0, text: '你管这叫一人一半？' },
+    { part: 'memory', index: 0, text: '面分了两碗，\n两半溏心蛋都在我这碗。' },
+    { part: 'body', index: 1, text: '你没追问，就陪我吃完了。' },
   ])
-  assert.deepEqual(sentences('面分了两碗，\n两半溏心蛋都在我这碗。'), ['面分了两碗，两半溏心蛋都在我这碗。'])
-  assert.deepEqual(sentences('那天你说别急\n我听到了'), ['那天你说别急', '我听到了'])
-  assert.deepEqual(sentences('我说「别急。」你就笑了'), ['我说「别急。」', '你就笑了'])
-  assert.deepEqual(sentences('哈哈哈！！真的吗？？等等……然后呢'), ['哈哈哈！！', '真的吗？？', '等等……', '然后呢'])
-  assert.deepEqual(sentences(''), [])
-  assert.deepEqual(sentences(' \n 。！\n'), [])
-  const lines = letterLines({ memory: '我记得。\n我记得。', body: '我记得。谢谢你！' })
-  assert.deepEqual(lines, [{ part: 'memory', text: '我记得。' }, { part: 'body', text: '谢谢你！' }])
-  assert.equal(letterLines({ memory: '一。二。三。四。五。', body: '六。七。八。九。十。' }).length, 8)
+  // In every example the memory can be underlined, and each offered piece is a real sentence.
   for (const story of stories) {
     const all = letterLines(story)
-    assert.ok(all.length >= 2 && all[0].part === 'memory')
-    assert.ok(all.every(line => !line.text.includes('\n')))
+    assert.ok(all.some((line) => line.part === 'memory'), story.kind)
+    for (const line of all) {
+      const text = line.part === 'hook' ? hookText(story) : story[line.part as 'memory' | 'body']
+      assert.equal(segments(text)[line.index].trim(), line.text)
+      assert.ok(pickable(line.text))
+    }
   }
+})
+
+test('an underline follows its sentence across wrapped rows', () => {
+  // "那天你说只吃一口，|最后把我半碗面|都吃完了。谢谢。" wrapped in three rows.
+  const rows = [{ start: 0, text: '那天你说只吃一口，' }, { start: 9, text: '最后把我半碗面' }, { start: 16, text: '都吃完了。谢谢。' }]
+  assert.deepEqual(underlineSpans(rows, 4, 21), [{ row: 0, from: 4, to: 9 }, { row: 1, from: 0, to: 7 }, { row: 2, from: 0, to: 5 }])
+  assert.deepEqual(underlineSpans(rows, 21, 24), [{ row: 2, from: 5, to: 8 }])
+  // A paragraph break is not underlined, and neither are spaces at a row's ends.
+  const paras = [{ start: 0, text: '第一句 ' }, { start: 5, text: '第二句' }]
+  assert.deepEqual(underlineSpans(paras, 0, 8), [{ row: 0, from: 0, to: 3 }, { row: 1, from: 0, to: 3 }])
+  assert.deepEqual(underlineSpans(paras, 3, 5), [])
 })
 
 test('a picked line becomes a short reply the reader can still edit', () => {
@@ -211,6 +247,9 @@ test('a picked line becomes a short reply the reader can still edit', () => {
     '“上次你说只吃一口…”这句，原来你还记得。')
   assert.equal(replyFor({ part: 'body', text: '谢谢你。' }), '“谢谢你”这句，我看了好几遍。')
   assert.equal(remembered, '原来你还记得。')
+  assert.equal(forgot, '我都忘了，你居然还记得。')
+  // A soft wrap inside the sentence does not reach the reply.
+  assert.equal(replyFor({ part: 'memory', text: '面分了两碗，\n两半蛋都在我这碗。' }), '“面分了两碗，两半蛋都在我这碗”这句，原来你还记得。')
   for (const story of stories) for (const line of letterLines(story)) assert.ok(replyFor(line).length <= 160)
 })
 

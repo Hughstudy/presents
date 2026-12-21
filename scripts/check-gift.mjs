@@ -356,16 +356,50 @@ async function suite(browser, engine, width, height, path) {
   await go(b, 'read')
   // Back in the letter, nothing is folded again.
   assert.equal(await b.locator('.more').count(), 0)
-  await go(b, 'reply')
-  await b.getByRole('heading', { name: '哪一句让你觉得，这是写给你的？' }).waitFor()
+  // The reader underlines one sentence in the letter: the teasing line, memory and body
+  // offer every real sentence, one at a time.
+  await b.getByText('哪一句让你觉得，这是写给你的？点一下那句。').waitFor()
   const lines = letterLines(draft)
-  assert.deepEqual(await b.locator('[data-line]').allTextContents(), lines.map((line) => line.text))
-  await b.locator('[data-line="0"]').click()
-  assert.equal(await b.locator('#reply').inputValue(), replyFor(lines[0]))
-  assert.equal(await b.locator('[data-line="0"]').getAttribute('aria-pressed'), 'true')
-  await b.locator('[data-line="' + (lines.length - 1) + '"]').click()
-  assert.equal(await b.locator('#reply').inputValue(), replyFor(lines.at(-1)))
-  assert.equal(await b.locator('[aria-pressed=true]').count(), 1)
+  assert.deepEqual(await b.locator('[data-pick]').allTextContents(), lines.map((line) => line.text))
+  await b.locator('[data-pick="body:0"]').click()
+  await b.locator('[data-pick="memory:0"]').click()
+  assert.equal(await b.locator('[data-pick][aria-pressed=true]').count(), 1)
+  assert.equal(await b.locator('[data-pick="memory:0"]').getAttribute('aria-pressed'), 'true')
+  await b.getByRole('button', { name: '把划了线的信发给' + draft.from }).waitFor()
+  await b.waitForTimeout(350)
+  await capture(b, '08-underline')
+  const plainPrint = await b.evaluate(() => document.querySelector('#png')?.src)
+  await go(b, 'marked')
+  await b.getByRole('heading', { name: '划了线的信' }).waitFor()
+  await b.locator('#png[src]').waitFor()
+  assert.equal(await b.locator('#png').evaluate((i) => i.naturalWidth), 1080)
+  // The memory wraps over two rows here; both get the red stroke, and the picture differs from the plain one.
+  assert.notEqual(await b.locator('#png').getAttribute('src'), plainPrint)
+  const redRows = await b.locator('#png').evaluate((img) => {
+    const c = document.createElement('canvas')
+    c.width = img.naturalWidth
+    c.height = img.naturalHeight
+    const ctx = c.getContext('2d')
+    ctx.drawImage(img, 0, 0)
+    const rows = []
+    for (let y = 600; y < c.height - 200; y++) {
+      const px = ctx.getImageData(106, y, 300, 1).data
+      let red = 0
+      for (let i = 0; i < px.length; i += 4) if (px[i] > 200 && px[i + 1] < 90 && px[i + 2] < 60) red++
+      if (red > 150) rows.push(y)
+    }
+    // Count separate bands of red.
+    return rows.filter((y, i) => i === 0 || y - rows[i - 1] > 20).length
+  })
+  assert.equal(redRows, 2)
+  await capture(b, '08-marked')
+  const markedFile = b.waitForEvent('download')
+  await b.locator('#dl').click()
+  assert.equal(await (await markedFile).failure(), null)
+  if (main) await (await markedFile).saveAs(output + '/marked-letter.png')
+  await go(b, 'reply')
+  assert.equal(await b.locator('[data-line]').count(), 0)
+  assert.equal(await b.locator('#reply').inputValue(), replyFor(lines.find((line) => line.part === 'memory')))
   await b.locator('[data-quick=remember]').click()
   assert.equal(await b.locator('#reply').inputValue(), '原来你还记得。')
   await capture(b, '09-which-line')

@@ -17,45 +17,68 @@ export const shareText = (gift, url) => coverTitle(gift.from) + '，点开拆：
 const ends = '。！？!?…'
 const closers = '」』”’"\'）)】'
 
-// Sentence cards for "which line was written for you". A line that ends in a
-// comma is a soft wrap inside one sentence, so it is joined with the next one.
-export function sentences(text) {
+// The letter cut after each sentence-ending mark (with any closing quotes),
+// and after a line break unless it follows a comma: that one is a soft wrap
+// inside one sentence. Spaces and line breaks after a cut stay with the piece
+// they follow, so the pieces join back into exactly the original text.
+export function segments(text) {
   const out = []
-  const joined = String(text || '').replace(/([，,、；;：:])[ \t]*\n\s*/g, '$1')
-  for (const line of joined.split('\n')) {
-    let current = ''
-    const list = chars(line)
-    for (let i = 0; i < list.length; i++) {
-      current += list[i]
-      if (!ends.includes(list[i])) continue
+  let current = ''
+  const list = chars(String(text || ''))
+  for (let i = 0; i < list.length; i++) {
+    current += list[i]
+    let cut = false
+    if (ends.includes(list[i])) {
       while (i + 1 < list.length && (ends + closers).includes(list[i + 1])) current += list[++i]
-      out.push(current)
-      current = ''
+      cut = true
+    } else if (list[i] === '\n') {
+      cut = !/[，,、；;：:]$/.test(current.slice(0, -1).trimEnd())
     }
+    if (!cut) continue
+    while (i + 1 < list.length && /\s/.test(list[i + 1])) current += list[++i]
     out.push(current)
+    current = ''
   }
+  if (current) out.push(current)
   return out
-    .map((s) => s.trim())
-    .filter((s) => /[\p{L}\p{N}]/u.test(s))
 }
 
-// Every sentence of the letter, memory first, without repeats.
-export function letterLines(gift, max = 8) {
-  const seen = new Set()
+// A piece the reader can underline: five or more letters or digits, and not
+// a stock wish or thank-you (so “谢谢你。” is never offered).
+export function pickable(piece) {
+  return chars(piece.replace(/[\s\p{P}\p{S}]/gu, '')).length >= 5 && !needsDetail(piece)
+}
+
+// Every piece the reader may underline, teasing line first, then the memory and the
+// rest; index is the piece's place in segments() of that part.
+export function letterLines(gift) {
   const lines = []
-  for (const [part, text] of [['memory', gift.memory], ['body', gift.body]]) {
-    for (const s of sentences(text)) {
-      if (seen.has(s) || lines.length >= max) continue
-      seen.add(s)
-      lines.push({ part, text: s })
-    }
+  for (const [part, text] of [['hook', hookText(gift)], ['memory', gift.memory], ['body', gift.body]]) {
+    segments(text).forEach((piece, index) => {
+      if (pickable(piece)) lines.push({ part, index, text: piece.trim() })
+    })
   }
   return lines
 }
 
+// Where a piece [start, end) of a wrapped text falls on each row, as offsets inside
+// the row. rows are { start, text } in the same text, in order.
+export function underlineSpans(rows, start, end) {
+  const spans = []
+  rows.forEach((row, i) => {
+    const from = Math.max(start, row.start) - row.start
+    const to = Math.min(end, row.start + row.text.length) - row.start
+    // Leave out the spaces at either end of a row.
+    const lead = row.text.slice(from, to).match(/^\s*/)[0].length
+    const trail = row.text.slice(from, to).match(/\s*$/)[0].length
+    if (to - trail > from + lead) spans.push({ row: i, from: from + lead, to: to - trail })
+  })
+  return spans
+}
+
 // A short quote for the reply: the first clause if the sentence is long.
 export function quote(sentence, max = 14) {
-  const plain = sentence.replace(/[。！？!?]+$/u, '').trim()
+  const plain = sentence.replace(/\s*\n\s*/g, '').replace(/[。！？!?]+$/u, '').trim()
   if (chars(plain).length <= max) return plain
   const clause = plain.split(/[，,；;：:]/)[0]
   if (chars(clause).length >= 4 && chars(clause).length <= max) return clause + '…'
@@ -63,6 +86,9 @@ export function quote(sentence, max = 14) {
 }
 
 export const remembered = '原来你还记得。'
+
+// For a reader who could not guess the moment and underlined nothing.
+export const forgot = '我都忘了，你居然还记得。'
 
 export function replyFor(line) {
   const q = '“' + quote(line.text) + '”这句，'

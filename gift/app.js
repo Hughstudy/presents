@@ -6,8 +6,12 @@ import {
   coverTitle,
   detailHint,
   hookText,
+  forgot,
   letterLines,
   needsDetail,
+  pickable,
+  segments,
+  underlineSpans,
   pickCover,
   remembered,
   replyFor,
@@ -27,8 +31,11 @@ let received = null,
   page = 'cover',
   pending = null,
   reply = '',
-  // The sentence or quick answer the reader tapped on the reply page.
+  // The quick answer the reader tapped on the reply page, or 'prefill'.
   chosen = null,
+  // The one sentence the reader underlined, as 'part:index' (see letterLines).
+  // Kept on this page only, never stored or put in a link.
+  mark = null,
   // How far the letter is unfolded: 0 the picture, greeting and a guess;
   // 1 the memory too; 2 everything.
   stage = 0,
@@ -178,16 +185,49 @@ function cover(s) {
         '</div>')
   )
 }
+// A received, fully open letter lets the reader underline one sentence.
+const picking = () => !custom && !!received && stage === 2
+// One part of the letter, with each sentence the reader may underline as a button.
+function words(s, part) {
+  const text = part === 'hook' ? hookText(s) : s[part]
+  if (!picking()) return esc(text)
+  return segments(text)
+    .map((piece, index) => {
+      if (!pickable(piece)) return esc(piece)
+      const core = piece.trimEnd()
+      const key = part + ':' + index
+      return (
+        // A span with the button role, not <button>: a button always lays out as an
+        // inline block, so a sentence could not wrap and flow like the rest of the text.
+        '<span role="button" tabindex="0" class="pick" data-pick="' +
+        key +
+        '" aria-pressed="' +
+        (mark === key) +
+        '">' +
+        esc(core) +
+        '</span>' +
+        esc(piece.slice(core.length))
+      )
+    })
+    .join('')
+}
 function rest(s) {
   return (
-    (s.body ? '<p>' + esc(s.body) + '</p>' : '') +
+    (s.body ? '<p>' + words(s, 'body') + '</p>' : '') +
     (s.sign ? '<p>' + esc(s.sign) + '</p>' : '') +
     '<div class="by"><b>' +
     esc(sign(s)) +
     '</b><span class="stamp">春</span></div>'
   )
 }
+const from = (s) => (s.from ? esc(s.from) : ' TA')
 function choices(s, later = false) {
+  return (
+    (picking() ? '<p class="small pick-hint">哪一句让你觉得，这是写给你的？点一下那句。</p>' : '') +
+    choiceRow(s, later)
+  )
+}
+function choiceRow(s, later = false) {
   return (
     '<div class="choices' +
     (later ? ' later' : '') +
@@ -195,7 +235,9 @@ function choices(s, later = false) {
     (custom
       ? button('share', '送出这件小事', 'right', 'action') + button('write', '修改内容', 'write', 'alt')
       : received
-        ? button('reply', '回一句「原来你还记得」', 'reply', 'action wide')
+        ? mark
+          ? button('marked', '把划了线的信发给' + from(s), 'image', 'action wide')
+          : button('reply', '回一句「原来你还记得」', 'reply', 'action wide')
         : button('save', '留张小签', 'keep', 'action') + button('write', '用这张图写一件', 'write', 'alt')) +
     '</div>'
   )
@@ -223,7 +265,7 @@ function memoryFold(s, folding = false) {
     '">' +
     (guess ? '<div class="said">' + said[guess] + '</div>' : '') +
     '<h1 tabindex="-1">' +
-    esc(s.memory) +
+    words(s, 'memory') +
     '</h1>' +
     (stage < 2 ? '<button type="button" class="more" data-go="more">还有一句' + icon('more', 18) + '</button>' : restFold(s)) +
     '</div>'
@@ -247,7 +289,7 @@ function read(s) {
     '</div><div class="note"><div class="to">' +
     esc(greeting(s)) +
     '</div>' +
-    (hookText(s) ? '<div class="hook">' + esc(hookText(s)) + '</div>' : '') +
+    (hookText(s) ? '<div class="hook">' + words(s, 'hook') + '</div>' : '') +
     (stage
       ? memoryFold(s)
       : '<div class="guess"><h1 tabindex="-1">看到这幅画，你猜到是哪件事了吗？</h1><div class="choices">' +
@@ -290,7 +332,33 @@ function unfold() {
   const fold = app.querySelector('.more')
   if (!fold || stage !== 1) return
   stage = 2
-  openFold(fold, restFold(current(), true), '.rest')
+  const s = current()
+  // The parts already shown become underlinable too.
+  if (picking()) {
+    app.querySelector('.memory h1').innerHTML = words(s, 'memory')
+    const hook = app.querySelector('.note .hook')
+    if (hook) hook.innerHTML = words(s, 'hook')
+  }
+  openFold(fold, restFold(s, true), '.rest')
+}
+// Underline one sentence, or take the line away again. Only one at a time.
+function underline(key) {
+  mark = mark === key ? null : key
+  for (const el of app.querySelectorAll('[data-pick]')) el.setAttribute('aria-pressed', el.dataset.pick === mark)
+  app.querySelector('.choices').outerHTML = choiceRow(current())
+}
+const markedLine = (s) => letterLines(s).find((line) => line.part + ':' + line.index === mark)
+function marked(s) {
+  return (
+    bar(back) +
+    '<main class="center"><h1 tabindex="-1" style="font-size:23px">划了线的信</h1><p class="small" style="margin-top:6px">长按图片发给' +
+    from(s) +
+    '，不发也没关系。</p><p role="status" id="rendering">正在画线…</p><img hidden alt="划了线的信" class="shot" id="png"><a class="action" hidden id="dl" download="划了线的信.png">' +
+    icon('down') +
+    '下载</a><div>' +
+    button('reply', '也回一句话', '', 'text-link') +
+    '</div></main>'
+  )
 }
 function end(s) {
   return (
@@ -375,23 +443,12 @@ function matchCover() {
 function response(s) {
   return (
     bar(back) +
-    '<main class="panel ask"><h1 tabindex="-1">哪一句让你觉得，这是写给你的？</h1><p class="small">选一句或自己写，复制后到聊天里发给' +
-    (s.from ? esc(s.from) : ' TA') +
+    '<main class="panel ask"><h1 tabindex="-1">想回' +
+    name(s.from) +
+    '一句吗？</h1><p class="small">复制后到聊天里发给' +
+    from(s) +
     '，不回也没关系。</p>' +
-    '<div class="lines" role="group" aria-label="信里的句子">' +
-    letterLines(s)
-      .map(
-        (line, i) =>
-          '<button type="button" class="line" data-line="' +
-          i +
-          '" aria-pressed="' +
-          (chosen === i) +
-          '">' +
-          esc(line.text) +
-          '</button>',
-      )
-      .join('') +
-    '</div><div class="quick">' +
+    '<div class="quick">' +
     '<button type="button" class="chip" data-quick="remember" aria-pressed="' +
     (chosen === 'remember') +
     '">原来你还记得</button>' +
@@ -418,11 +475,10 @@ function answer(choice) {
     return
   }
   chosen = choice
-  if (typeof choice === 'number') reply = replyFor(letterLines(current())[choice])
-  else reply = choice === 'remember' ? remembered : ''
+  reply = choice === 'remember' ? remembered : ''
   field.value = reply
-  for (const el of app.querySelectorAll('[data-line],[data-quick]'))
-    el.setAttribute('aria-pressed', (el.dataset.line ?? el.dataset.quick) === String(choice))
+  for (const el of app.querySelectorAll('[data-quick]'))
+    el.setAttribute('aria-pressed', el.dataset.quick === String(choice))
   status.textContent =
     choice === 'none' ? '没关系，想说什么就写什么，也可以直接合上。' : '可以再改改，然后复制到聊天里。'
   if (reply) {
@@ -529,13 +585,19 @@ function show(key, initial = false) {
   page = key
   address(key)
   document.body.className = byKind.get(s.kind).tone
-  app.innerHTML = { cover, read, finish: end, write, reply: response, save, share, invalid }[key](s)
+  // The reply starts from the underlined sentence, or from having forgotten.
+  if (key === 'reply' && !reply && chosen === null) {
+    const line = markedLine(s)
+    reply = line ? replyFor(line) : guess === 'no' ? forgot : ''
+    if (reply) chosen = 'prefill'
+  }
+  app.innerHTML = { cover, read, finish: end, write, reply: response, save, marked, share, invalid }[key](s)
   window.scrollTo(0, 0)
   if (!initial) app.querySelector('h1').focus({ preventScroll: true })
   if (key === 'share') makePoster()
-  if (key === 'save') {
+  if (key === 'save' || key === 'marked') {
     const status = document.querySelector('#rendering')
-    makePrint(s, status).catch(() => {
+    makePrint(s, status, key === 'marked' ? markedLine(s) : null).catch(() => {
       status.textContent = '暂时生成不了图片。请返回信里，截图保存。'
     })
   }
@@ -645,9 +707,14 @@ app.addEventListener('click', async (e) => {
     guessed(guessing.dataset.guess)
     return
   }
-  const line = e.target.closest('[data-line],[data-quick]')
-  if (line) {
-    answer(line.dataset.line ? Number(line.dataset.line) : line.dataset.quick)
+  const sentence = e.target.closest('[data-pick]')
+  if (sentence) {
+    underline(sentence.dataset.pick)
+    return
+  }
+  const quick = e.target.closest('[data-quick]')
+  if (quick) {
+    answer(quick.dataset.quick)
     return
   }
   const el = e.target.closest('[data-go]')
@@ -756,7 +823,7 @@ app.addEventListener('input', (e) => {
   if (field.id === 'reply') {
     reply = field.value
     chosen = null
-    for (const el of app.querySelectorAll('[data-line],[data-quick]')) el.setAttribute('aria-pressed', 'false')
+    for (const el of app.querySelectorAll('[data-quick]')) el.setAttribute('aria-pressed', 'false')
     app.querySelector('#reply-status').textContent = '复制后自己粘贴到聊天里，这里不会发送。'
     return
   }
@@ -808,6 +875,11 @@ app.addEventListener('submit', (e) => {
   show('cover')
 })
 document.addEventListener('keydown', (e) => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.dataset?.pick) {
+    e.preventDefault()
+    underline(e.target.dataset.pick)
+    return
+  }
   if (e.key === 'Tab' && pending) {
     document.querySelector('.lift')?.remove()
     clearTimeout(pending)
@@ -816,7 +888,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return
   if (pending) show('read')
   else if (page === 'share') leaveShare('read')
-  else if (page === 'save' || page === 'reply') show('read')
+  else if (page === 'save' || page === 'reply' || page === 'marked') show('read')
   else if (page === 'write' && app.querySelector('#covers[open]')) {
     app.querySelector('#covers').open = false
     app.querySelector('#covers summary').focus()
@@ -842,40 +914,76 @@ function rounded(ctx, x, y, w, h, r) {
 }
 const font = (n, w) => w + ' ' + n + 'px "PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif'
 
-async function makePrint(s, status) {
+// line: the underlined sentence ({ part, index }), or null for a plain keepsake.
+async function makePrint(s, status, line = null) {
   const img = await loaded(art[s.kind])
   const c = document.createElement('canvas')
   c.width = 1080
   const ctx = c.getContext('2d')
+  // Wrapped rows, each with where it starts in str, so a sentence can be found again.
   function lines(str, n, w = 500) {
     ctx.font = font(n, w)
     const rows = []
+    let at = 0
     for (const para of str.split('\n')) {
-      let line = ''
+      let row = { start: at, text: '' }
       for (const ch of Array.from(para)) {
-        if (ctx.measureText(line + ch).width > 863) {
-          rows.push(line)
-          line = ''
+        if (ctx.measureText(row.text + ch).width > 863) {
+          rows.push(row)
+          row = { start: at, text: '' }
         }
-        line += ch
+        row.text += ch
+        at += ch.length
       }
-      rows.push(line)
+      rows.push(row)
+      at += 1
     }
     return rows
   }
   const hook = hookText(s) ? lines(hookText(s), 45, 650) : []
   const parts = [
-    [s.memory, 60, 850, 86],
-    [s.body, 45, 450, 74],
-    [s.sign, 45, 450, 74],
+    ['memory', s.memory, 60, 850, 86],
+    ['body', s.body, 45, 450, 74],
+    ['sign', s.sign, 45, 450, 74],
   ]
-    .filter((p) => p[0])
-    .map(([t, n, w, h]) => [lines(t, n, w), n, w, h])
+    .filter((p) => p[1])
+    .map(([part, t, n, w, h]) => [part, lines(t, n, w), n, w, h])
+  // Where the underlined sentence starts and ends in its part's text.
+  let mark = null
+  if (line) {
+    const pieces = segments(line.part === 'hook' ? hookText(s) : s[line.part])
+    const start = pieces.slice(0, line.index).join('').length
+    mark = { part: line.part, start, end: start + pieces[line.index].trimEnd().length }
+  }
+  // A hand-drawn red stroke under each row the sentence covers.
+  function underlineRows(part, rows, n, y0, h) {
+    if (mark?.part !== part) return
+    ctx.font = font(n, part === 'hook' ? 650 : part === 'memory' ? 850 : 450)
+    const fill = ctx.fillStyle
+    ctx.fillStyle = '#d8341b'
+    for (const span of underlineSpans(rows, mark.start, mark.end)) {
+      const row = rows[span.row].text
+      const x = 106 + ctx.measureText(row.slice(0, span.from)).width
+      const w = ctx.measureText(row.slice(span.from, span.to)).width
+      const y = y0 + span.row * h + n * 0.16
+      try {
+        ctx.save()
+        ctx.translate(x, y)
+        ctx.scale(w / 200, (n * 0.32) / 20)
+        ctx.fill(new Path2D(swoosh))
+      } catch {
+        ctx.fillRect(x, y, w, n * 0.12)
+      } finally {
+        ctx.restore()
+      }
+    }
+    ctx.fillStyle = fill
+  }
   const palette = getComputedStyle(document.body)
   const paper = palette.getPropertyValue('--sun').trim()
   const border = palette.getPropertyValue('--border').trim()
   const hookHeight = hook.length ? hook.length * 64 + 22 : 0
-  c.height = 941 + hookHeight + parts.reduce((a, p) => a + p[0].length * p[3] + 35, 0)
+  c.height = 941 + hookHeight + parts.reduce((a, p) => a + p[1].length * p[4] + 35, 0)
   ctx.fillStyle = border
   ctx.fillRect(0, 0, 1080, c.height)
   ctx.fillStyle = '#fffaf0'
@@ -894,14 +1002,16 @@ async function makePrint(s, status) {
   ctx.font = font(43, 650)
   ctx.fillText(greeting(s), 106, 634, 858)
   // The teasing line, in the greeting's red, before the memory.
+  underlineRows('hook', hook, 45, 716, 64)
   ctx.font = font(45, 650)
-  hook.forEach((row, i) => ctx.fillText(row, 106, 716 + i * 64))
+  hook.forEach((row, i) => ctx.fillText(row.text, 106, 716 + i * 64))
   ctx.fillStyle = '#192649'
   let y = 730 + hookHeight
-  for (const [rows, n, w, h] of parts) {
+  for (const [part, rows, n, w, h] of parts) {
+    underlineRows(part, rows, n, y, h)
     ctx.font = font(n, w)
-    for (const l of rows) {
-      ctx.fillText(l, 106, y)
+    for (const row of rows) {
+      ctx.fillText(row.text, 106, y)
       y += h
     }
     y += 35
@@ -914,6 +1024,12 @@ async function makePrint(s, status) {
   ctx.font = font(67, 700)
   ctx.fillStyle = 'white'
   ctx.fillText('春', 951, c.height - 120)
+  if (mark) {
+    ctx.textAlign = 'left'
+    ctx.fillStyle = '#ae341b'
+    ctx.font = font(30, 600)
+    ctx.fillText((s.to || '我') + '划了这一句', 106, c.height - 52, 700)
+  }
   if (status.isConnected) {
     const uri = c.toDataURL('image/png')
     if (!uri.startsWith('data:image/png')) throw Error('canvas')
@@ -1146,6 +1262,7 @@ function route(initial = false) {
   custom = null
   reply = ''
   chosen = null
+  mark = null
   stage = 0
   guess = null
   if (resumeDraft) return show('write')
