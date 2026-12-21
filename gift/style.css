@@ -1143,6 +1143,16 @@ nav a {
   font-size: 18px;
   letter-spacing: 0;
 }
+.scan summary {
+  cursor: pointer;
+  padding: 14px 0;
+  font-weight: 700;
+  color: var(--ink);
+}
+.scan img {
+  display: block;
+  width: 100%;
+}
 .poster .shot {
   max-height: 72svh;
   margin: 14px auto 4px;

@@ -399,6 +399,42 @@ async function suite(browser, engine, width, height, path) {
     await go(unknown, 'browse')
     await unknown.waitForFunction(() => document.activeElement?.dataset?.sample === 'umbrella')
     await unknown.context().close()
+    const long = await client()
+    await long.goto(base + '#write')
+    for (const [field, value] of Object.entries({
+      from: '一年四季一年四季', to: '春夏秋冬春夏秋冬',
+      memory: '那次下雨回家你把伞往我这边挪了挪。'.repeat(4).slice(0, 60),
+      body: '谢谢你，这些细节我一直记得。'.repeat(8).slice(0, 96),
+    })) await long.locator('#' + field).fill(value)
+    await long.locator('button[type=submit]').click()
+    await go(long, 'read')
+    await unfold(long)
+    await go(long, 'share')
+    const longUrl = await link(long)
+    assert.ok(longUrl.length > 700)
+    await go(long, 'poster')
+    await long.locator('.scan summary').click()
+    const zoom = long.locator('.scan img')
+    await zoom.evaluate((image) => image.decode())
+    if (jsQR) {
+      // Rasterize at the displayed width on a 2x phone, not the source width.
+      for (const image of [long.locator('#poster-png'), zoom]) {
+        const [w, h, bytes] = await image.evaluate((img) => {
+          const c = document.createElement('canvas')
+          c.width = img.clientWidth * 2
+          c.height = img.clientHeight * 2
+          const ctx = c.getContext('2d')
+          ctx.drawImage(img, 0, 0, c.width, c.height)
+          const pixels = ctx.getImageData(0, 0, c.width, c.height).data
+          let binary = ''
+          for (let i = 0; i < pixels.length; i += 32768)
+            binary += String.fromCharCode(...pixels.subarray(i, i + 32768))
+          return [c.width, c.height, btoa(binary)]
+        })
+        assert.equal(jsQR(new Uint8ClampedArray(Buffer.from(bytes, 'base64')), w, h)?.data, longUrl)
+      }
+    }
+    await long.context().close()
     const previous = await client()
     const oldLink =
       '#gift1=' +
@@ -500,6 +536,7 @@ async function allStories(browser, engine) {
     const sample = writer.locator('[data-sample="' + id + '"]')
     await sample.click()
     await writer.locator('.stage img').evaluate((el) => el.decode())
+    assert.equal(await writer.locator('h1').textContent(), story.hook.join(''))
     assert.equal(await writer.locator('.stage img').getAttribute('alt'), story.title)
     const image = await writer.locator('.stage img').evaluate((el) => el.src)
     assert.ok(image.startsWith(base + 'assets/' + id + '-'))

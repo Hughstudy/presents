@@ -60,12 +60,12 @@ export function CalendarView({ book, invite, onWrite, onCreate, onCompose, onInv
   const draft = !!book?.maker
   const openedCount = book?.entries.filter(e => e.opened).length ?? 0
   return <main>
-    <section className={'hero' + (calendar ? ' personal' : '')}>
+    <section className={'hero' + (calendar ? ' personal' : ' stories')}>
       <img className="fold" src={fan} width="800" height="800" alt="" />
       <Ornament>{start === festival ? '2027   /   丁未羊年' : '十五日  ·  祝福相伴'}</Ornament>
       {demo ? <h1 className="little"><span>有件小事，</span><span>我还记得</span></h1> : <h1><span>新春</span>祝福历</h1>}
       {demo && <>
-        <p className="subtitle">过年这么忙，让 TA 知道你还记得那件小事。写一件就够，TA 点开就能拆，不用注册。</p>
+        <p className="subtitle">把记得的那一刻，写成一封新年信。</p>
         <div className="actions">
           <button className="primary" onClick={onWrite}><PenLine />写一件小事给 TA</button>
         </div>

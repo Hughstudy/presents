@@ -30,8 +30,8 @@ let received = null,
   chosen = null,
   // The second half of the letter has been unfolded.
   revealed = false,
-  // The address to put back after the share page showed the gift link.
-  shareFrom = null,
+  // Only the destination of the pending Back action; no letter data.
+  leavingShare = null,
   poster = null,
   draft = { to: '', from: '', memory: '', body: '' }
 const app = document.querySelector('#app')
@@ -143,6 +143,8 @@ const sign = (s) => (s.from ? '—— ' + s.from : '新年好')
 const greeting = (s) => (s.to ? s.to + '，' : '') + '过年好！'
 function cover(s) {
   const note = s.to ? '写给 ' + s.to : '一封新年信'
+  // Public examples have their own teasers. Private covers never quote the story.
+  const hook = !custom && !received && s.hook
   return (
     bar(custom ? button('write', '修改内容', 'write') : received ? home : browse()) +
     '<main class="pack"><div class="body" data-go="tear"><div class="from">' +
@@ -150,10 +152,10 @@ function cover(s) {
     '</div>' +
     // One sentence for screen readers, three lines on screen.
     '<h1 tabindex="-1" aria-label="' +
-    esc(coverTitle(s.from)) +
-    '"><span class="lead">' +
-    esc((s.from || '有人') + '给你留了') +
-    '</span>一件去年<br><span class="hl">没说的小事<svg viewBox="0 0 200 20" preserveAspectRatio="none" aria-hidden="true"><path d="' +
+    esc(hook ? hook.join('') : coverTitle(s.from)) +
+    '">' +
+    (hook ? esc(hook[0]) : '<span class="lead">' + esc((s.from || '有人') + '给你留了') + '</span>一件去年') +
+    '<br><span class="hl">' + esc(hook ? hook[1] : '没说的小事') + '<svg viewBox="0 0 200 20" preserveAspectRatio="none" aria-hidden="true"><path d="' +
     swoosh +
     '" fill="currentColor"/></svg></span></h1>' +
     '<div class="stage">' +
@@ -342,7 +344,7 @@ function matchCover() {
 function response(s) {
   return (
     bar(back) +
-    '<main class="panel ask"><h1 tabindex="-1">哪一句让你觉得，这是写给你的？</h1><p class="small">点一句就能回给' +
+    '<main class="panel ask"><h1 tabindex="-1">哪一句让你觉得，这是写给你的？</h1><p class="small">选一句或自己写，复制后到聊天里发给' +
     (s.from ? esc(s.from) : ' TA') +
     '，不回也没关系。</p>' +
     '<div class="lines" role="group" aria-label="信里的句子">' +
@@ -370,7 +372,7 @@ function response(s) {
     '的话</label><textarea id="reply" maxlength="160" rows="3" placeholder="点上面一句，或者自己写">' +
     esc(reply) +
     '</textarea>' +
-    button('copy', '复制这句话', 'copy', 'action full') +
+    button('copy', '复制回复，粘贴到聊天里', 'copy', 'action full') +
     '<div role="status" class="status" id="reply-status">复制后自己粘贴到聊天里，这里不会发送。</div></main><div class="foot">' +
     button('finish', '先不回了') +
     '</div>'
@@ -379,6 +381,11 @@ function response(s) {
 function answer(choice) {
   const field = app.querySelector('#reply')
   const status = app.querySelector('#reply-status')
+  if (chosen === null && field.value.trim()) {
+    status.textContent = '已保留你写的话。想换成建议的话，可以先清空输入框。'
+    field.focus()
+    return
+  }
   chosen = choice
   if (typeof choice === 'number') reply = replyFor(letterLines(current())[choice])
   else reply = choice === 'remember' ? remembered : ''
@@ -403,7 +410,7 @@ function save() {
   )
 }
 function share(s) {
-  const url = linkFor(s, shareFrom || location.href)
+  const url = linkFor(s, location.href)
   const ready = poster?.url === url
   return (
     bar(back) +
@@ -414,7 +421,7 @@ function share(s) {
     '<h1 class="center" tabindex="-1">把这件小事送给' +
     name(s.to) +
     '</h1>' +
-    '<p class="small center">链接里装着这封信，只发给 TA 一个人就好。</p>' +
+    '<p class="small center">链接和封面二维码都包含完整的信，未经加密。拿到的人都能读信、转发，发出后无法撤回。</p>' +
     '<label for="share-text">发到微信的话</label><textarea id="share-text" class="share-link" readonly rows="4" spellcheck="false">' +
     esc(shareText(s, url)) +
     '</textarea>' +
@@ -423,8 +430,8 @@ function share(s) {
     '<div class="center">' +
     button('copyLink', '只复制链接', '', 'text-link') +
     '</div>' +
-    '<section class="poster" aria-labelledby="poster-title"><h2 id="poster-title">想先发一张封面图？</h2>' +
-    '<p class="small">图上只有你的署名和一个二维码，不露信里的内容。先发图，再发链接，TA 会更想拆。</p>' +
+    '<section class="poster" aria-labelledby="poster-title"><h2 id="poster-title">用封面图送信</h2>' +
+    '<p class="small">图上会显示你的署名' + (s.to ? '和对方的称呼' : '') + '。发图就等于发完整链接，扫码就能读信。</p>' +
     (ready ? '' : button('poster', '生成封面图', 'image', 'alt full')) +
     '<p role="status" class="status" id="poster-status">' +
     (ready ? '长按图片，可以保存，或直接发给 TA。' : '') +
@@ -436,13 +443,16 @@ function share(s) {
     (ready ? ' href="' + poster.uri + '"' : ' hidden') +
     '>' +
     icon('down') +
-    '下载封面图</a></section>' +
+    '下载封面图</a><details class="scan"' + (ready ? '' : ' hidden') + '>' +
+    '<summary>放大二维码，给另一部手机扫</summary><img alt="扫码打开完整的信"' +
+    (ready ? ' src="' + poster.code + '"' : '') +
+    '><p class="small">扫不出来？用上面的「只复制链接」发到聊天里。</p></details></section>' +
     '<div class="foot">' +
     button('cover', '看封面') +
     button('write', '修改内容') +
     '</div></main>' +
     '<div class="foot">' +
-    (received ? button('reset', '回到来信', 'back') : writeOnly ? homeButton() : browse()) +
+    (history.state?.giftShare === 'received' ? button('reset', '回到来信', 'back') : writeOnly ? homeButton() : browse()) +
     '</div>'
   )
 }
@@ -460,12 +470,11 @@ function invalid() {
 // While the writer is on the share page, the address bar holds the gift link,
 // so WeChat's own "send to friend" menu forwards the letter instead of this page.
 function address(key) {
-  if (key === 'share' && custom) {
-    if (!shareFrom) shareFrom = location.href
-    history.replaceState(history.state, '', linkFor(custom, shareFrom))
-  } else if (shareFrom) {
-    history.replaceState(history.state, '', shareFrom)
-    shareFrom = null
+  if (key === 'share' && custom && !history.state?.giftShare) {
+    // Preserve the original URL as its own history entry. Never duplicate its
+    // payload in history.state. A link opened elsewhere has no sender marker.
+    const giftShare = received ? 'received' : writeOnly ? 'write' : 'sample'
+    history.pushState({ giftShare }, '', linkFor(custom, location.href))
   }
   // Only the sender's name may reach the title, never the letter itself.
   document.title =
@@ -473,6 +482,12 @@ function address(key) {
 }
 
 let prior = 'cover'
+function leaveShare(target) {
+  if (leavingShare) return
+  leavingShare = target
+  history.back()
+}
+
 function show(key, initial = false) {
   if (pending) {
     clearTimeout(pending)
@@ -605,6 +620,10 @@ app.addEventListener('click', async (e) => {
     unfold()
     return
   }
+  if (page === 'share' && ['read', 'write', 'cover', 'reset', 'home', 'browse'].includes(k)) {
+    leaveShare(k)
+    return
+  }
   if (k === 'home') {
     goHome()
     return
@@ -615,13 +634,6 @@ app.addEventListener('click', async (e) => {
   }
   if (k === 'browse' || (k === 'finish' && !received)) {
     backToLetters()
-    return
-  }
-  if (k === 'reset') {
-    custom = null
-    reply = ''
-    chosen = null
-    show('cover')
     return
   }
   if (k === 'write') {
@@ -646,7 +658,7 @@ app.addEventListener('click', async (e) => {
   }
   if (k === 'copyText' || k === 'copyLink') {
     const field = app.querySelector('#share-text')
-    const url = linkFor(custom, shareFrom || location.href)
+    const url = linkFor(custom, location.href)
     await copy(
       k === 'copyLink' ? url : field.value,
       field,
@@ -706,6 +718,8 @@ app.addEventListener('input', (e) => {
   const field = e.target
   if (field.id === 'reply') {
     reply = field.value
+    chosen = null
+    for (const el of app.querySelectorAll('[data-line],[data-quick]')) el.setAttribute('aria-pressed', 'false')
     app.querySelector('#reply-status').textContent = '复制后自己粘贴到聊天里，这里不会发送。'
     return
   }
@@ -763,7 +777,8 @@ document.addEventListener('keydown', (e) => {
   }
   if (e.key !== 'Escape') return
   if (pending) show('read')
-  else if (page === 'save' || page === 'reply' || page === 'share') show('read')
+  else if (page === 'share') leaveShare('read')
+  else if (page === 'save' || page === 'reply') show('read')
   else if (page === 'write' && app.querySelector('#covers[open]')) {
     app.querySelector('#covers').open = false
     app.querySelector('#covers summary').focus()
@@ -869,16 +884,19 @@ async function makePrint(s, status) {
 
 async function makePoster(btn) {
   const s = custom
-  const url = linkFor(s, shareFrom || location.href)
+  const url = linkFor(s, location.href)
   const status = app.querySelector('#poster-status')
   btn.disabled = true
   status.textContent = '正在生成封面图…'
   try {
-    const uri = await drawCover(s, url)
-    poster = { url, uri }
+    const { uri, code } = await drawCover(s, url)
+    poster = { url, uri, code }
     if (!btn.isConnected) return
     const image = app.querySelector('#poster-png'),
       download = app.querySelector('#poster-dl')
+    const scan = app.querySelector('.scan')
+    scan.querySelector('img').src = code
+    scan.hidden = false
     image.src = download.href = uri
     image.hidden = download.hidden = false
     btn.remove()
@@ -890,17 +908,40 @@ async function makePoster(btn) {
   }
 }
 
-// A portrait cover for the chat: the sender's name, the picture and a QR code
-// for the same link. The letter's words never go on it.
+// Keep four clear modules on all sides, and use whole source pixels for each
+// module. The separate large view uses the same matrix as the printable card.
+function qrImage(qr, maxWidth, margin = 4) {
+  const n = qr.getModuleCount()
+  const cell = Math.floor(maxWidth / (n + 2 * margin))
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = (n + 2 * margin) * cell
+  const ctx = canvas.getContext('2d')
+  ctx.fillStyle = '#fff'
+  ctx.fillRect(0, 0, canvas.width, canvas.height)
+  ctx.fillStyle = '#111'
+  for (let r = 0; r < n; r++) {
+    for (let col = 0; col < n; col++) {
+      if (qr.isDark(r, col)) ctx.fillRect((col + margin) * cell, (r + margin) * cell, cell, cell)
+    }
+  }
+  return canvas
+}
+
+// The names are printed. The QR carries the complete letter URL.
 async function drawCover(s, url) {
   const [{ default: qrcode }, img] = await Promise.all([import('qrcode-generator'), loaded(art[s.kind])])
+  const qr = qrcode(0, url.length > 500 ? 'L' : 'M')
+  qr.addData(url)
+  qr.make()
+  const dense = qr.getModuleCount() > 65
+  const stamp = qrImage(qr, dense ? 530 : 338)
   const W = 1080,
     H = 1440,
     L = 54,
     R = W - 54,
     T = 54,
     B = H - 54,
-    seam = 1010
+    seam = dense ? 810 : 1010
   const c = document.createElement('canvas')
   c.width = W
   c.height = H
@@ -971,7 +1012,7 @@ async function drawCover(s, url) {
   ctx.font = font(88, 900)
   const titleWidth = Math.min(ctx.measureText(title).width, 900)
   const top = 450,
-    bottom = 975
+    bottom = seam - 35
   const scale = Math.min((R - L - 40) / 352, (bottom - top) / 278)
   // The underline and sparkles are decoration: a browser without SVG paths
   // in canvas still gets the title, picture and QR code.
@@ -1005,67 +1046,70 @@ async function drawCover(s, url) {
   const drawn = (width * img.naturalHeight) / img.naturalWidth
   ctx.drawImage(img, W / 2 - width / 2, top + 15 + (height - drawn) / 2, width, drawn)
 
-  // White square with the QR code, and the call to action beside it.
-  const box = 300,
-    bx = L + 58,
-    by = seam + (B - seam - box) / 2 + 4
-  ctx.fillStyle = '#fffdf6'
-  rounded(ctx, bx, by, box, box, 20)
-  ctx.fill()
-  const qr = qrcode(0, url.length > 500 ? 'L' : 'M')
-  qr.addData(url)
-  qr.make()
-  const n = qr.getModuleCount()
-  const inner = box - 32
-  const cell = inner / n
-  ctx.fillStyle = '#16181d'
-  for (let r = 0; r < n; r++) {
-    for (let col = 0; col < n; col++) {
-      if (!qr.isDark(r, col)) continue
-      const x0 = Math.round(bx + 16 + col * cell),
-        y0 = Math.round(by + 16 + r * cell)
-      ctx.fillRect(x0, y0, Math.round(bx + 16 + (col + 1) * cell) - x0, Math.round(by + 16 + (r + 1) * cell) - y0)
-    }
-  }
-  const tx = bx + box + 52
+  const box = stamp.width
+  const bx = L + (dense ? 35 : 58)
+  const by = Math.round(seam + (B - seam - box) / 2)
+  ctx.drawImage(stamp, bx, by)
+  const tx = bx + box + (dense ? 32 : 52)
+  const middle = by + box / 2
   ctx.textAlign = 'left'
   ctx.fillStyle = stripInk
-  ctx.font = font(62, 850)
-  ctx.fillText('长按识别，', tx, by + 104)
-  ctx.fillText('拆开看看', tx, by + 190)
+  ctx.font = font(dense ? 54 : 62, 850)
+  ctx.fillText('长按识别，', tx, middle - 46)
+  ctx.fillText('拆开看看', tx, middle + 40)
   const after = tx + ctx.measureText('拆开看看').width + 22
   ctx.strokeStyle = stripInk
   ctx.lineWidth = 6
   ctx.lineCap = 'round'
   ctx.lineJoin = 'round'
   ctx.beginPath()
-  ctx.moveTo(after, by + 168)
-  ctx.lineTo(after + 74, by + 168)
-  ctx.moveTo(after + 52, by + 150)
-  ctx.lineTo(after + 74, by + 168)
-  ctx.lineTo(after + 52, by + 186)
+  ctx.moveTo(after, middle + 18)
+  ctx.lineTo(after + 74, middle + 18)
+  ctx.moveTo(after + 52, middle)
+  ctx.lineTo(after + 74, middle + 18)
+  ctx.lineTo(after + 52, middle + 36)
   ctx.stroke()
   ctx.globalAlpha = 0.82
   ctx.font = font(30, 600)
-  ctx.fillText('岁岁有你 · 一件我还记得的小事', tx, by + 270, R - tx - 30)
+  ctx.fillText(dense ? '岁岁有你 · 新年信' : '岁岁有你 · 一件我还记得的小事', tx, middle + 107, R - tx - 30)
   ctx.globalAlpha = 1
   const uri = c.toDataURL('image/png')
   if (!uri.startsWith('data:image/png')) throw Error('canvas')
-  return uri
+  return { uri, code: qrImage(qr, 1152, 6).toDataURL('image/png') }
 }
 
 function route(initial = false) {
   const hash = location.hash
   if (!/^#(?:little(?:=|$)|gift|write$)/.test(hash)) return
-  received = decodeGift(hash)
+  const target = leavingShare
+  leavingShare = null
+  const letter = decodeGift(hash)
+  if (letter && history.state?.giftShare) {
+    // Refresh or Forward in this tab. Rebuild the sender view from the existing
+    // URL only. Back will supply the original address, even after a refresh.
+    custom = letter
+    writing = letter.kind
+    for (const field of fields) draft[field] = letter[field]
+    picked = revealed = true
+    writeOnly = history.state.giftShare === 'write'
+    show('share', initial)
+    return
+  }
+  received = letter
+  writeOnly = hash === '#write'
+  const story = hash.startsWith('#little=') && byKind.get(hash.slice(8))
+  if (story) sample = story
+  if (target === 'home') return goHome()
+  if (target === 'browse') return backToLetters()
+  if (custom && ['read', 'cover', 'write'].includes(target)) return show(target)
+
+  const resumeDraft = page === 'share' && writeOnly
   custom = null
   reply = ''
   chosen = null
   revealed = false
-  shareFrom = null
-  writeOnly = hash === '#write'
-  const story = hash.startsWith('#little=') && byKind.get(hash.slice(8))
-  if (story) sample = story
+  if (resumeDraft) return show('write')
+  for (const field of fields) draft[field] = ''
   if (writeOnly) {
     writing = stories[0].kind
     picked = false
@@ -1074,5 +1118,11 @@ function route(initial = false) {
   }
   show(received || story ? 'cover' : 'invalid', initial)
 }
+// Back can cross two entries with identical fragments when a recipient
+// deliberately sends the same letter. Handle that traversal as well.
+window.addEventListener('popstate', () => {
+  const letter = page === 'share' ? custom : received
+  if (letter && location.hash === encodeGift(letter) && (page === 'share') !== !!history.state?.giftShare) route()
+})
 window.addEventListener('hashchange', () => route())
 route(!history.state?.fromLetters)
