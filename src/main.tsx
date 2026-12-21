@@ -80,6 +80,11 @@ function App() {
   const book = accepted ?? (hash.startsWith('#book=') ? find(hash.slice(6)) : undefined)
   const close = () => show(null)
   const create = () => show({ kind: 'create' })
+  // The letter app is a separate page; return to this entry the way the sample letters do.
+  const writeLittle = () => {
+    history.pushState({ fromLetters: true }, '', location.pathname + '#write')
+    location.reload()
+  }
   const compose = () => show({ kind: 'card' })
   const notice = (text: string) => show({ kind: 'notice', text })
 
@@ -241,7 +246,7 @@ function App() {
         <p>{hash.startsWith('#book=') ? '请使用创建时的设备和浏览器。' : '请检查是否复制了完整的链接。'}</p>
         <button className="primary" onClick={home}>回到首页</button>
       </main>
-      : <CalendarView key={hash} book={book} invite={invite} onCreate={create} onCompose={compose}
+      : <CalendarView key={hash} book={book} invite={invite} onWrite={writeLittle} onCreate={create} onCompose={compose}
         onInvite={shareInvite} onImport={() => show({ kind: 'import' })} onGive={() => { if (book) ready(makeGift(book)) }}
         onKeepsake={() => show({ kind: 'keepsake' })} onOwn={find(invite?.id) && (() => visit(invite!.id))}
         onDay={openDay} currentDay={now} />}

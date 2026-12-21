@@ -6,7 +6,8 @@ if (location.hash === '#little') {
 }
 // Load only the requested application and its styles, including on a direct chat link.
 // The original reader owns #v1= and device-local #book= links as before.
-const isGift = () => /^#(?:little=|gift)/.test(location.hash)
+// #write opens the little-thing letter straight on its writing page.
+const isGift = () => /^#(?:little=|gift|g2=|write$)/.test(location.hash)
 const gift = isGift()
 window.addEventListener('hashchange', (event) => {
   if (location.hash === '#little' || isGift() !== gift) {
@@ -16,7 +17,7 @@ window.addEventListener('hashchange', (event) => {
   }
 })
 if (gift) {
-  document.title = '岁岁有你 · 新年信'
+  // The letter app sets the title itself: the sender's name on a received letter.
   document.getElementById('root').id = 'app'
   import('./app.js')
 } else {

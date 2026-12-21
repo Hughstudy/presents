@@ -34,9 +34,11 @@ function Name({ name }: { name: string }) {
   return <bdi>{name}</bdi>
 }
 
-export function CalendarView({ book, invite, onCreate, onCompose, onInvite, onImport, onGive, onKeepsake, onOwn, onDay, currentDay }: {
+export function CalendarView({ book, invite, onWrite, onCreate, onCompose, onInvite, onImport, onGive, onKeepsake, onOwn, onDay, currentDay }: {
   book?: Calendar
   invite?: Invite
+  /** Opens the little-thing letter on its writing page. */
+  onWrite: () => void
   onCreate: () => void
   onCompose: () => void
   onInvite: () => void
@@ -58,16 +60,19 @@ export function CalendarView({ book, invite, onCreate, onCompose, onInvite, onIm
   const draft = !!book?.maker
   const openedCount = book?.entries.filter(e => e.opened).length ?? 0
   return <main>
-    <section className={'hero' + (calendar ? ' personal' : '')}>
+    <section className={'hero' + (calendar ? ' personal' : ' stories')}>
       <img className="fold" src={fan} width="800" height="800" alt="" />
       <Ornament>{start === festival ? '2027   /   丁未羊年' : '十五日  ·  祝福相伴'}</Ornament>
-      <h1><span>新春</span>祝福历</h1>
+      {demo ? <h1 className="little"><span>有件小事，</span><span>我还记得</span></h1> : <h1><span>新春</span>祝福历</h1>}
       {demo && <>
-        <p className="subtitle">从初一到元宵，每天拆一封祝福。</p>
+        <p className="subtitle">把记得的那一刻，写成一封新年信。TA 点开就能拆，不用注册。</p>
         <div className="actions">
-          <button className="primary" onClick={onCompose}><PenLine />写张贺卡</button>
-          <button className="secondary" onClick={onCreate}><Plus />创建祝福历</button>
+          <button className="primary" onClick={onWrite}><PenLine />写一件小事给 TA</button>
         </div>
+        <p className="more">
+          <button className="text-link" onClick={onCreate}>还想做十五天祝福历？</button>
+          <button className="text-link" onClick={onCompose}>写张贺卡</button>
+        </p>
       </>}
       {book && draft && <>
         <p className="subtitle">送给 <Name name={book.recipient} /> 的祝福历，已写好 {count} / 15 封</p>
