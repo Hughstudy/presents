@@ -98,8 +98,8 @@ async function writeLetter(page: Page) {
   await page.getByRole('button', { name: /包好/ }).click()
   await page.locator('#strip').click()
   await page.getByRole('button', { name: '送出这件小事' }).click()
-  await expect(page.getByText(/未经加密/)).toBeVisible()
-  await expect(page.getByText(/对方的称呼.*等于发完整链接/)).toBeVisible()
+  await expect(page.getByText(/只发给 TA 一个人就好/)).toBeVisible()
+  await expect(page.getByText(/对方的称呼.*扫码就能拆开/)).toBeVisible()
   return page.url()
 }
 

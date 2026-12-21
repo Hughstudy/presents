@@ -413,12 +413,10 @@ async function suite(browser, engine, width, height, path) {
     const longUrl = await link(long)
     assert.ok(longUrl.length > 700)
     await go(long, 'poster')
-    await long.locator('.scan summary').click()
-    const zoom = long.locator('.scan img')
-    await zoom.evaluate((image) => image.decode())
+    await long.locator('#poster-png').evaluate((image) => image.decode())
     if (jsQR) {
       // Rasterize at the displayed width on a 2x phone, not the source width.
-      for (const image of [long.locator('#poster-png'), zoom]) {
+      for (const image of [long.locator('#poster-png')]) {
         const [w, h, bytes] = await image.evaluate((img) => {
           const c = document.createElement('canvas')
           c.width = img.clientWidth * 2

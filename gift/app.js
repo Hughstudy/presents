@@ -421,7 +421,7 @@ function share(s) {
     '<h1 class="center" tabindex="-1">把这件小事送给' +
     name(s.to) +
     '</h1>' +
-    '<p class="small center">链接和封面二维码都包含完整的信，未经加密。拿到的人都能读信、转发，发出后无法撤回。</p>' +
+    '<p class="small center">扫码或点链接都能读到整封信，只发给 TA 一个人就好。</p>' +
     '<label for="share-text">发到微信的话</label><textarea id="share-text" class="share-link" readonly rows="4" spellcheck="false">' +
     esc(shareText(s, url)) +
     '</textarea>' +
@@ -431,7 +431,7 @@ function share(s) {
     button('copyLink', '只复制链接', '', 'text-link') +
     '</div>' +
     '<section class="poster" aria-labelledby="poster-title"><h2 id="poster-title">用封面图送信</h2>' +
-    '<p class="small">图上会显示你的署名' + (s.to ? '和对方的称呼' : '') + '。发图就等于发完整链接，扫码就能读信。</p>' +
+    '<p class="small">图上会显示你的署名' + (s.to ? '和对方的称呼' : '') + '，扫码就能拆开。</p>' +
     (ready ? '' : button('poster', '生成封面图', 'image', 'alt full')) +
     '<p role="status" class="status" id="poster-status">' +
     (ready ? '长按图片，可以保存，或直接发给 TA。' : '') +
@@ -443,10 +443,7 @@ function share(s) {
     (ready ? ' href="' + poster.uri + '"' : ' hidden') +
     '>' +
     icon('down') +
-    '下载封面图</a><details class="scan"' + (ready ? '' : ' hidden') + '>' +
-    '<summary>放大二维码，给另一部手机扫</summary><img alt="扫码打开完整的信"' +
-    (ready ? ' src="' + poster.code + '"' : '') +
-    '><p class="small">扫不出来？用上面的「只复制链接」发到聊天里。</p></details></section>' +
+    '下载封面图</a></section>' +
     '<div class="foot">' +
     button('cover', '看封面') +
     button('write', '修改内容') +
@@ -889,14 +886,11 @@ async function makePoster(btn) {
   btn.disabled = true
   status.textContent = '正在生成封面图…'
   try {
-    const { uri, code } = await drawCover(s, url)
-    poster = { url, uri, code }
+    const uri = await drawCover(s, url)
+    poster = { url, uri }
     if (!btn.isConnected) return
     const image = app.querySelector('#poster-png'),
       download = app.querySelector('#poster-dl')
-    const scan = app.querySelector('.scan')
-    scan.querySelector('img').src = code
-    scan.hidden = false
     image.src = download.href = uri
     image.hidden = download.hidden = false
     btn.remove()
@@ -1075,7 +1069,7 @@ async function drawCover(s, url) {
   ctx.globalAlpha = 1
   const uri = c.toDataURL('image/png')
   if (!uri.startsWith('data:image/png')) throw Error('canvas')
-  return { uri, code: qrImage(qr, 1152, 6).toDataURL('image/png') }
+  return uri
 }
 
 function route(initial = false) {
