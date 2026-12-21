@@ -14,7 +14,7 @@ const output = process.argv[2] || '.local/pages-check'
 mkdirSync(output, { recursive: true })
 const mime = {
   '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html; charset=utf-8',
-  '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.png': 'image/png',
+  '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.png': 'image/png', '.webp': 'image/webp',
 }
 const server = createServer((req, res) => {
   const path = new URL(req.url, 'http://localhost').pathname
