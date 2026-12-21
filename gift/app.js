@@ -7,6 +7,7 @@ import {
   detailHint,
   forgot,
   hookText,
+  isReply,
   letterLines,
   metaFor,
   needsDetail,
@@ -30,6 +31,8 @@ let received = null,
   picked = false,
   // Opened from the home page's write button (or #write), not from a letter.
   writeOnly = false,
+  // Writing one back to the sender of the letter just read.
+  re = false,
   page = 'cover',
   pending = null,
   reply = '',
@@ -182,10 +185,14 @@ function cover(s) {
     '</div>' +
     // One sentence for screen readers, three lines on screen.
     '<h1 tabindex="-1" aria-label="' +
-    esc(hook ? hook.join('') : coverTitle(s.from)) +
+    esc(hook ? hook.join('') : coverTitle(s)) +
     '">' +
-    (hook ? esc(hook[0]) : '<span class="lead">' + esc((s.from || '有人') + '给你留了') + '</span>一件去年') +
-    '<br><span class="hl">' + esc(hook ? hook[1] : '没说的小事') + '<svg viewBox="0 0 200 20" preserveAspectRatio="none" aria-hidden="true"><path d="' +
+    (hook
+      ? esc(hook[0]) + '<br>'
+      : isReply(s)
+        ? '<span class="lead">' + esc((s.from || '有人') + '也记得') + '</span>'
+        : '<span class="lead">' + esc((s.from || '有人') + '给你留了') + '</span>一件去年<br>') +
+    '<span class="hl">' + esc(hook ? hook[1] : isReply(s) ? '一件小事' : '没说的小事') + '<svg viewBox="0 0 200 20" preserveAspectRatio="none" aria-hidden="true"><path d="' +
     swoosh +
     '" fill="currentColor"/></svg></span></h1>' +
     '<div class="stage">' +
@@ -261,6 +268,16 @@ function choiceRow(s, later = false) {
     '</div>'
   )
 }
+// Optional links to write one too: back to the sender by name, or to someone else.
+function writeLinks(s) {
+  if (!received || custom || !s.from) return button('write', '我也写一件', 'write')
+  return (
+    '<span class="write-back">' +
+    button('writeBack', '我也记得一件，写给' + esc(s.from), 'write', 'text-link') +
+    button('write', '写给别人', '', 'text-link') +
+    '</span>'
+  )
+}
 function readFoot(folded) {
   const save = folded ? '' : button('save', '留张小签', 'keep')
   return (
@@ -270,7 +287,7 @@ function readFoot(folded) {
         ? button('write', '修改内容', 'write')
         : save
       : received
-        ? save + button('finish', '就读到这里')
+        ? save + button('finish', '就读到这里') + (folded ? '' : writeLinks(current()))
         : button('finish', '就读到这里')) +
     '</div>'
   )
@@ -388,7 +405,7 @@ function end(s) {
     (s.to ? esc(s.to) + '，' : '') +
     '新年快乐。</h1><p class="small">合上这页就好。</p><div class="foot">' +
     button('read', '再读一遍', 'back') +
-    button('write', custom ? '接着改' : '我也写一件', 'write') +
+    (custom ? button('write', '接着改', 'write') : writeLinks(s)) +
     '</div></main>'
   )
 }
@@ -413,7 +430,11 @@ function coverSummary() {
 function write() {
   return (
     bar(button(custom ? 'cover' : 'return', '返回', 'back')) +
-    '<main class="panel compose"><h1 tabindex="-1" class="phrased">去年有没有一个<wbr>很小的瞬间，<wbr>你现在想起来还会笑？</h1>' +
+    '<main class="panel compose"><h1 tabindex="-1" class="phrased">' +
+    (re
+      ? '你也记得一件<wbr>和' + name(draft.to) + '有关的<wbr>小事吗？'
+      : '去年有没有一个<wbr>很小的瞬间，<wbr>你现在想起来还会笑？') +
+    '</h1>' +
     '<p class="small">写一件就够。TA 在意的是你记得，不是文笔。</p>' +
     '<form id="compose" autocomplete="off" novalidate><label for="memory">那件小事<span class="counter" id="memory-count">' +
     draft.memory.length +
@@ -534,7 +555,7 @@ function share(s) {
     '<p role="status" class="status" id="poster-status">' +
     (ready ? '' : '正在包好封面…') +
     '</p><img class="shot" id="poster-png" alt="封面图：' +
-    esc(coverTitle(s.from)) +
+    esc(coverTitle(s)) +
     '"' +
     (ready ? ' src="' + poster.uri + '"' : ' hidden') +
     '><p class="center poster-hint" id="poster-hint"' +
@@ -590,7 +611,7 @@ function address(key) {
   }
   // Only the sender's name may reach the title, never the letter itself.
   document.title =
-    key === 'share' && custom ? coverTitle(custom.from) : received ? coverTitle(received.from) : brandTitle
+    key === 'share' && custom ? coverTitle(custom) : received ? coverTitle(received) : brandTitle
 }
 
 let prior = 'cover'
@@ -769,8 +790,20 @@ app.addEventListener('click', async (e) => {
     backToLetters()
     return
   }
+  if (k === 'writeBack' && received && !custom) {
+    // Back to the sender: the names swap and the picture stays.
+    re = true
+    draft.to = received.from
+    draft.from = received.to
+    writing = received.kind
+    picked = true
+    show('write')
+    return
+  }
   if (k === 'write') {
     if (!custom) {
+      if (re) draft.to = draft.from = ''
+      re = false
       writing = current().kind
       // "用这张图写" keeps the sample's picture; a reply to a letter starts from it.
       picked = !received && !writeOnly
@@ -885,7 +918,7 @@ app.addEventListener('submit', (e) => {
     return
   }
   // Wrapping again restamps it with the local date and time of day.
-  const gift = { ...draft, kind: writing, meta: metaFor(new Date()) }
+  const gift = { ...draft, kind: writing, meta: metaFor(new Date(), re) }
   try {
     encodeGift(gift)
   } catch (error) {
@@ -1211,8 +1244,8 @@ async function drawCover(s, url) {
     ctx.restore()
   }
   ctx.font = font(60, 800)
-  ctx.fillText((s.from || '有人') + '给你留了', W / 2, 284, 900)
-  const title = '一件去年没说的小事'
+  ctx.fillText((s.from || '有人') + (isReply(s) ? '也记得' : '给你留了'), W / 2, 284, 900)
+  const title = isReply(s) ? '一件小事' : '一件去年没说的小事'
   ctx.font = font(88, 900)
   const titleWidth = Math.min(ctx.measureText(title).width, 900)
   const top = 450,
@@ -1296,6 +1329,7 @@ function route(initial = false) {
     for (const field of fields) draft[field] = letter[field]
     picked = true
     stage = 2
+    re = isReply(letter)
     writeOnly = history.state.giftShare === 'write'
     show('share', initial)
     return
@@ -1313,6 +1347,7 @@ function route(initial = false) {
   reply = ''
   chosen = null
   mark = null
+  re = false
   stage = 0
   guess = null
   if (resumeDraft) return show('write')

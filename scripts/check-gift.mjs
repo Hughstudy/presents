@@ -206,7 +206,7 @@ async function suite(browser, engine, width, height, path) {
   await a.locator('button[type=submit]').click()
   await capture(a, '03-preview')
   assert.ok(!(await a.locator('.sheet').count()))
-  assert.equal(await a.locator('.pack h1').textContent(), coverTitle(draft.from))
+  assert.equal(await a.locator('.pack h1').textContent(), coverTitle(draft))
   await go(a, 'read')
   await guess(a)
   assert.equal(await a.locator('h1').textContent(), draft.memory)
@@ -240,7 +240,7 @@ async function suite(browser, engine, width, height, path) {
   assert.equal(await a.locator('#share-text').inputValue(), shareText(draft, url))
   // WeChat's own "send to friend" menu forwards the address and title of this page.
   assert.equal(a.url(), url)
-  assert.equal(await a.title(), coverTitle(draft.from))
+  assert.equal(await a.title(), coverTitle(draft))
   if (engine === 'chromium') {
     await go(a, 'copyText')
     await a.getByText(/已复制。去微信里粘贴/).waitFor()
@@ -277,7 +277,7 @@ async function suite(browser, engine, width, height, path) {
     const poster = a.locator('#poster-png:not([hidden])')
     await poster.waitFor()
     assert.deepEqual(await poster.evaluate((i) => [i.naturalWidth, i.naturalHeight]), [1080, 1440])
-    assert.equal(await poster.getAttribute('alt'), '封面图：' + coverTitle(draft.from))
+    assert.equal(await poster.getAttribute('alt'), '封面图：' + coverTitle(draft))
     await capture(a, '05-poster')
     const saved = a.waitForEvent('download')
     await a.locator('#poster-dl').click()
@@ -317,8 +317,8 @@ async function suite(browser, engine, width, height, path) {
   await b.locator('#strip').waitFor()
   assert.ok(!(await b.locator('body').innerText()).includes(draft.body))
   // The title, which WeChat shows when the page is forwarded, holds the sender's name only.
-  assert.equal(await b.title(), coverTitle(draft.from))
-  assert.equal(await b.getByRole('heading', { level: 1 }).textContent(), coverTitle(draft.from))
+  assert.equal(await b.title(), coverTitle(draft))
+  assert.equal(await b.getByRole('heading', { level: 1 }).textContent(), coverTitle(draft))
   assert.equal(await b.locator('.pack .from').textContent(), draft.to + ' 亲启')
   assert.deepEqual(await b.locator('.postmark span').allTextContents(), postmark(decodeGift(new URL(url).hash).meta))
   assert.equal(await b.locator('[data-go=swap],[data-go=share],[data-go=write]').count(), 0)
@@ -430,6 +430,8 @@ async function suite(browser, engine, width, height, path) {
   await b.getByText(/长按文字/).waitFor()
   await capture(b, '09-reply')
   await go(b, 'finish')
+  assert.deepEqual(await b.locator('.final [data-go^=write]').allTextContents(), ['我也记得一件，写给' + draft.from, '写给别人'])
+  await capture(b, '10-end')
   await go(b, 'read')
   await go(b, 'finish')
   assert.deepEqual(await b.context().storageState(), { cookies: [], origins: [] })
@@ -566,8 +568,8 @@ async function suite(browser, engine, width, height, path) {
     await previous.goto(
       base + '#gift1=' + Buffer.from(JSON.stringify(['lamp', '', '', '那盏灯。', ''])).toString('base64url'),
     )
-    await previous.getByRole('heading', { name: coverTitle('') }).waitFor()
-    assert.equal(await previous.title(), coverTitle(''))
+    await previous.getByRole('heading', { name: coverTitle({ from: '' }) }).waitFor()
+    assert.equal(await previous.title(), coverTitle({ from: '' }))
     assert.equal(await previous.locator('.pack .from').textContent(), '一封新年信')
     assert.equal(await previous.locator('.postmark').count(), 0)
     await previous.locator('#strip').press('Enter')
@@ -577,6 +579,9 @@ async function suite(browser, engine, width, height, path) {
     // No teasing line in an old letter, and none is made up.
     assert.equal(await previous.locator('.note .hook').count(), 0)
     assert.equal(await previous.locator('.by b').textContent(), '新年好')
+    // Without a sender's name there is no one to write back to by name.
+    assert.equal(await previous.locator('[data-go=writeBack]').count(), 0)
+    assert.equal(await previous.locator('.foot [data-go=write]').textContent(), '我也写一件')
     await previous.context().close()
     // #write opens straight on the question, nudges stock wishes and matches a cover.
     const writer = await client()
@@ -604,7 +609,7 @@ async function suite(browser, engine, width, height, path) {
     assert.equal(await writer.locator('#memory').inputValue(), '那天下大雨，你把伞都偏到我这边')
     await writer.locator('#from').fill('小川')
     await writer.locator('button[type=submit]').click()
-    await writer.getByRole('heading', { name: coverTitle('小川') }).waitFor()
+    await writer.getByRole('heading', { name: coverTitle({ from: '小川' }) }).waitFor()
     await go(writer, 'write')
     await writer.keyboard.press('Escape')
     await writer.locator('#strip').waitFor()

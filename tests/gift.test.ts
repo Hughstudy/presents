@@ -172,15 +172,21 @@ import {
 } from '../gift/words.js'
 
 test('the cover and chat line carry only the sender name, with a fallback for old unsigned links', () => {
-  assert.equal(coverTitle('阿宁'), '阿宁给你留了一件去年没说的小事')
+  assert.equal(coverTitle({ from: '阿宁' }), '阿宁给你留了一件去年没说的小事')
+  // A letter written back says so, on the cover, in the title and in the chat line.
+  assert.equal(coverTitle({ from: '小屿', meta: '02033r' }), '小屿也记得一件小事')
+  assert.equal(coverTitle({ from: '小屿', meta: 'r' }), '小屿也记得一件小事')
+  assert.equal(coverTitle({ from: '小屿', meta: '02033' }), '小屿给你留了一件去年没说的小事')
+  assert.equal(shareText({ from: '小屿', meta: '02033r' }, 'https://example.org/#g2=x'), '小屿也记得一件小事，点开拆：\nhttps://example.org/#g2=x')
   // Links made before the name was required still open, with a neutral sender.
   const old = decodeGift(tuple(['noodle', '', '', '那碗面。', '']))
   assert.deepEqual(old, { kind: 'noodle', to: '', from: '', memory: '那碗面。', body: '', hook: '', meta: '' })
-  assert.equal(coverTitle(old!.from), '有人给你留了一件去年没说的小事')
-  const url = linkFor({ ...gift, from: '阿宁' }, 'https://example.org/presents/')
-  const text = shareText({ ...gift, from: '阿宁' }, url)
+  assert.equal(coverTitle(old!), '有人给你留了一件去年没说的小事')
+  const first = { ...gift, from: '阿宁', meta: '12233' }
+  const url = linkFor(first, 'https://example.org/presents/')
+  const text = shareText(first, url)
   assert.equal(text, '阿宁给你留了一件去年没说的小事，点开拆：\n' + url)
-  for (const secret of [gift.to, gift.memory, gift.body]) assert.ok(!text.split('\n')[0].includes(secret))
+  for (const secret of [gift.to, gift.memory, gift.body, gift.hook]) assert.ok(!text.split('\n')[0].includes(secret))
 })
 
 test('a letter cuts into sentences that join back into exactly the same text', () => {

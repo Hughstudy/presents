@@ -603,6 +603,13 @@ figure {
   color: #675b51;
   font-size: 14px;
 }
+.write-back {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: 18px;
+}
 @media (min-width: 760px) {
   #app {
     max-width: 424px;
