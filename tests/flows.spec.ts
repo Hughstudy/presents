@@ -99,7 +99,12 @@ async function writeLetter(page: Page) {
   await page.locator('#strip').click()
   await page.getByRole('button', { name: '送出这件小事' }).click()
   await expect(page.getByText(/只发给 TA 一个人就好/)).toBeVisible()
-  await expect(page.getByText(/对方的称呼.*扫码就能拆开/)).toBeVisible()
+  // The cover picture is made on arrival; the link waits behind a fold.
+  await expect(page.getByAltText('封面图：小屿给你留了一件去年没说的小事')).toBeVisible()
+  await expect(page.getByText('长按图片，发给阿宁。扫码就能拆开。')).toBeVisible()
+  await expect(page.getByLabel('发到微信的话')).toBeHidden()
+  await page.getByText('或者发链接').click()
+  await expect(page.getByLabel('发到微信的话')).toBeVisible()
   return page.url()
 }
 
@@ -110,9 +115,9 @@ test('share is a separate sender history entry and a clean link still opens seal
   await page.goBack()
   await expect(page.locator('#memory')).toHaveValue('那天我还没走。')
   await page.goForward()
-  await expect(page.getByLabel('发到微信的话')).toBeVisible()
+  await expect(page.locator('#poster-png')).toBeVisible()
   await page.reload()
-  await expect(page.getByLabel('发到微信的话')).toBeVisible()
+  await expect(page.locator('#poster-png')).toBeVisible()
   await page.getByRole('button', { name: '修改内容' }).click()
   await expect(page).toHaveURL(/#write$/)
   await expect(page.locator('#memory')).toHaveValue('那天我还没走。')

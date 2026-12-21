@@ -415,13 +415,29 @@ function share(s) {
   return (
     bar(back) +
     '<main class="panel send">' +
-    '<img class="preview-thumb" alt="" src="' +
-    art[s.kind] +
-    '">' +
     '<h1 class="center" tabindex="-1">把这件小事送给' +
     name(s.to) +
     '</h1>' +
-    '<p class="small center">扫码或点链接都能读到整封信，只发给 TA 一个人就好。</p>' +
+    // The cover picture is the default way to send: it is made as soon as the page opens.
+    '<p role="status" class="status" id="poster-status">' +
+    (ready ? '' : '正在包好封面…') +
+    '</p><img class="shot" id="poster-png" alt="封面图：' +
+    esc(coverTitle(s.from)) +
+    '"' +
+    (ready ? ' src="' + poster.uri + '"' : ' hidden') +
+    '><p class="center poster-hint" id="poster-hint"' +
+    (ready ? '' : ' hidden') +
+    '>长按图片，发给' +
+    name(s.to) +
+    '。扫码就能拆开。</p>' +
+    '<a class="alt full" id="poster-dl" download="一件小事-封面.png"' +
+    (ready ? ' href="' + poster.uri + '"' : ' hidden') +
+    '>' +
+    icon('down') +
+    '下载封面图</a>' +
+    '<details class="covers by-link" id="by-link"><summary>或者发链接<span class="swap">' +
+    icon('more', 16) +
+    '</span></summary><div class="by-link-body">' +
     '<label for="share-text">发到微信的话</label><textarea id="share-text" class="share-link" readonly rows="4" spellcheck="false">' +
     esc(shareText(s, url)) +
     '</textarea>' +
@@ -429,21 +445,8 @@ function share(s) {
     '<div class="status" role="status" id="copy-status">粘贴到和 TA 的聊天里，链接要完整。</div>' +
     '<div class="center">' +
     button('copyLink', '只复制链接', '', 'text-link') +
-    '</div>' +
-    '<section class="poster" aria-labelledby="poster-title"><h2 id="poster-title">用封面图送信</h2>' +
-    '<p class="small">图上会显示你的署名' + (s.to ? '和对方的称呼' : '') + '，扫码就能拆开。</p>' +
-    (ready ? '' : button('poster', '生成封面图', 'image', 'alt full')) +
-    '<p role="status" class="status" id="poster-status">' +
-    (ready ? '长按图片，可以保存，或直接发给 TA。' : '') +
-    '</p><img class="shot" id="poster-png" alt="封面图：' +
-    esc(coverTitle(s.from)) +
-    '"' +
-    (ready ? ' src="' + poster.uri + '"' : ' hidden') +
-    '><a class="alt full" id="poster-dl" download="一件小事-封面.png"' +
-    (ready ? ' href="' + poster.uri + '"' : ' hidden') +
-    '>' +
-    icon('down') +
-    '下载封面图</a></section>' +
+    '</div></div></details>' +
+    '<p class="small center">图和链接里都装着这封信，只发给 TA 一个人就好。</p>' +
     '<div class="foot">' +
     button('cover', '看封面') +
     button('write', '修改内容') +
@@ -498,6 +501,7 @@ function show(key, initial = false) {
   app.innerHTML = { cover, read, finish: end, write, reply: response, save, share, invalid }[key](s)
   window.scrollTo(0, 0)
   if (!initial) app.querySelector('h1').focus({ preventScroll: true })
+  if (key === 'share') makePoster()
   if (key === 'save') {
     const status = document.querySelector('#rendering')
     makePrint(s, status).catch(() => {
@@ -665,10 +669,6 @@ app.addEventListener('click', async (e) => {
         ? '自动复制失败。请长按选中的链接，再复制。'
         : '自动复制失败。请长按上面的文字，全选后复制。',
     )
-    return
-  }
-  if (k === 'poster') {
-    makePoster(el)
     return
   }
   show(k === 'return' ? prior : k)
@@ -879,26 +879,24 @@ async function makePrint(s, status) {
   }
 }
 
-async function makePoster(btn) {
+async function makePoster() {
   const s = custom
   const url = linkFor(s, location.href)
   const status = app.querySelector('#poster-status')
-  btn.disabled = true
-  status.textContent = '正在生成封面图…'
+  if (poster?.url === url) return
   try {
     const uri = await drawCover(s, url)
     poster = { url, uri }
-    if (!btn.isConnected) return
+    if (!status.isConnected) return
     const image = app.querySelector('#poster-png'),
       download = app.querySelector('#poster-dl')
     image.src = download.href = uri
-    image.hidden = download.hidden = false
-    btn.remove()
-    status.textContent = '长按图片，可以保存，或直接发给 TA。'
+    image.hidden = download.hidden = app.querySelector('#poster-hint').hidden = false
+    status.textContent = ''
   } catch {
-    if (!btn.isConnected) return
-    btn.disabled = false
-    status.textContent = '暂时生成不了图片，直接发链接也一样。'
+    if (!status.isConnected) return
+    status.textContent = '暂时生成不了图片，发链接也一样。'
+    app.querySelector('#by-link').open = true
   }
 }
 

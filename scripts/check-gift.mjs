@@ -111,6 +111,15 @@ async function suite(browser, engine, width, height, path) {
     if (main) await page.screenshot({ path: output + '/' + name + '.png' })
   }
   const a = await client(true)
+  // Record every string drawn on a canvas, to prove the cover picture never carries the letter.
+  await a.addInitScript(() => {
+    const drawn = (window.__drawn = [])
+    const fill = CanvasRenderingContext2D.prototype.fillText
+    CanvasRenderingContext2D.prototype.fillText = function (text, ...rest) {
+      drawn.push(String(text))
+      return fill.call(this, text, ...rest)
+    }
+  })
   await a.goto(base)
   const entry = a.locator('.year-letters')
   await entry.waitFor()
@@ -183,7 +192,18 @@ async function suite(browser, engine, width, height, path) {
   assert.equal(await a.locator('[data-go=share]').count(), 0)
   await unfold(a)
   await go(a, 'share')
+  // The cover picture is the default: it appears without a tap, within two seconds.
+  await a.getByText('正在包好封面…').or(a.locator('#poster-png:not([hidden])')).waitFor()
+  await a.locator('#poster-png:not([hidden])').waitFor({ timeout: 2000 })
+  assert.equal(await a.locator('#poster-hint').textContent(), '长按图片，发给' + draft.to + '。扫码就能拆开。')
+  assert.equal(await a.locator('#poster-status').textContent(), '')
+  assert.equal(await a.locator('#share-text').isVisible(), false)
+  const drawn = (await a.evaluate(() => window.__drawn)).join('\n')
+  for (const secret of [...draft.memory.split('\n'), ...draft.body.split('\n')]) assert.ok(!drawn.includes(secret), secret)
   await capture(a, '04-share')
+  await a.locator('#by-link summary').click()
+  await a.locator('#share-text').waitFor()
+  await capture(a, '04-share-link')
   const url = await link(a)
   assert.ok(url.startsWith(base + '#g2='))
   assert.deepEqual(decodeGift(new URL(url).hash), { ...draft, hook: '', meta: '' })
@@ -224,7 +244,6 @@ async function suite(browser, engine, width, height, path) {
   assert.equal(await a.locator('#share-text').evaluate(selected), url)
   await capture(a, '05-copy-fallback')
   if (main || width === 320) {
-    await go(a, 'poster')
     const poster = a.locator('#poster-png:not([hidden])')
     await poster.waitFor()
     assert.deepEqual(await poster.evaluate((i) => [i.naturalWidth, i.naturalHeight]), [1080, 1440])
@@ -370,7 +389,13 @@ async function suite(browser, engine, width, height, path) {
     await p.locator('#memory').fill(special)
     await p.locator('button[type=submit]').click()
     await go(p, 'read')
+    // A browser that cannot export a canvas still sends by link.
+    await p.evaluate(() => (HTMLCanvasElement.prototype.toDataURL = () => 'data:,'))
     await go(p, 'share')
+    await p.getByText('暂时生成不了图片，发链接也一样。').waitFor()
+    assert.equal(await p.locator('#by-link').evaluate((el) => el.open), true)
+    await p.locator('#share-text').waitFor()
+    assert.equal(await p.locator('#poster-png').isVisible(), false)
     const custom = await link(p)
     assert.equal(decodeGift(new URL(custom).hash)?.kind, 'scarf')
     const recipient = await client()
@@ -414,8 +439,7 @@ async function suite(browser, engine, width, height, path) {
     await go(long, 'share')
     const longUrl = await link(long)
     assert.ok(longUrl.length > 500)
-    await go(long, 'poster')
-    await long.locator('#poster-png').evaluate((image) => image.decode())
+    await long.locator('#poster-png:not([hidden])').evaluate((image) => image.decode())
     if (jsQR) {
       // Rasterize at the displayed width on a 2x phone, not the source width.
       for (const image of [long.locator('#poster-png')]) {

@@ -1134,22 +1134,25 @@ nav a {
   text-decoration: underline;
   text-underline-offset: 4px;
 }
-.poster {
-  margin-top: 20px;
-  padding-top: 16px;
-  border-top: 1px dashed #d8cbb1;
-}
-.poster h2 {
-  font-size: 18px;
-  letter-spacing: 0;
-}
-.poster .shot {
+.send #poster-png {
   max-height: 72svh;
   margin: 14px auto 4px;
   border-radius: 8px;
 }
-.poster .status {
-  text-align: left;
+.poster-hint {
+  margin: 10px 0 0;
+  font-weight: 700;
+  color: #66381f;
+}
+.by-link {
+  margin-top: 18px;
+}
+.by-link summary {
+  font-weight: 700;
+  color: #66381f;
+}
+.by-link-body {
+  padding: 0 12px 12px;
 }
 .alt.full {
   display: flex;
