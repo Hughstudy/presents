@@ -8,23 +8,32 @@ const gift = {
   from: '阿禾',
   memory: '那天你说「别急」🍊\n我听到了',
   body: '多谢你\n<&>"#?%',
+  hook: '你管这叫一人一半？👀',
+  meta: '12233r',
 }
 const tuple = (value: unknown) => '#gift1=' + Buffer.from(JSON.stringify(value)).toString('base64url')
+// A #g2= fragment from raw text, for malformed cases encodeGift refuses to make.
+const g2 = (text: string) => '#g2=' + Buffer.from(text, 'utf16le').toString('base64url')
 
 test('gift links preserve unicode and line breaks, dropping credentials, search and old fragments', () => {
   const href = linkFor(gift, 'https://test:pass@example.org/preview/?access=discard#old')
-  assert.ok(href.startsWith('https://example.org/preview/#gift1='))
+  assert.ok(href.startsWith('https://example.org/preview/#g2='))
   const url = new URL(href)
-  assert.match(url.hash, /^#gift1=[\w-]+$/)
+  assert.match(url.hash, /^#g2=[\w-]+$/)
   assert.deepEqual(decodeGift(url.hash), gift)
   assert.equal(url.search, '')
   assert.equal(url.username, '')
   assert.equal(url.password, '')
+  // The emoji surrogate pairs and the line break survive as they are.
+  const plain = Buffer.from(url.hash.slice(4), 'base64url').toString('utf16le')
+  assert.equal(plain, ['b', '小满', '阿禾', gift.memory, gift.body, gift.hook, '12233r'].join('\t'))
 })
 
 test('both covers, just one memory, and field limits round-trip', () => {
-  const empty = { kind: 'noodle', to: '', from: '', memory: '一件事', body: '' }
+  const empty = { kind: 'noodle', to: '', from: '', memory: '一件事', body: '', hook: '', meta: '' }
   assert.deepEqual(decodeGift(encodeGift(empty)), empty)
+  // Fields left out are empty.
+  assert.deepEqual(decodeGift(encodeGift({ kind: 'noodle', memory: '一件事' })), empty)
   for (const [name, size] of Object.entries(limits)) {
     const value = { ...gift, [name]: '春'.repeat(size) }
     assert.deepEqual(decodeGift(encodeGift(value)), value)
@@ -33,20 +42,87 @@ test('both covers, just one memory, and field limits round-trip', () => {
   assert.throws(() => encodeGift({ ...gift, memory: '   ' }))
   assert.throws(() => encodeGift({ ...gift, body: '一\n'.repeat(6) + '七' }))
   assert.throws(() => encodeGift({ ...gift, to: '一\n二' }))
+  assert.throws(() => encodeGift({ ...gift, hook: '一\n二' }))
+  assert.throws(() => encodeGift({ ...gift, memory: '一\t二' }))
+  for (const meta of ['', 'r', '01010', '12313', '02283r']) {
+    assert.equal(decodeGift(encodeGift({ ...gift, meta }))?.meta, meta)
+  }
+  for (const meta of ['1223', '12234', 'rr', 'r12233', '1223a', ' 12233', '12233r ']) {
+    assert.throws(() => encodeGift({ ...gift, meta }), meta)
+  }
+})
+
+test('a full letter stays short enough for a QR code, and a usual one shorter', () => {
+  const full = { kind: 'noodle', to: '春'.repeat(8), from: '夏'.repeat(8), memory: '秋'.repeat(60),
+    body: '冬'.repeat(96), hook: '岁'.repeat(24), meta: '12313r' }
+  const longest = encodeGift(full)
+  assert.ok(longest.length <= 570, String(longest.length))
+  assert.deepEqual(decodeGift(longest), full)
+  // A 29-character memory and 39 characters across the other fields.
+  const usual = { kind: 'lamp', to: '小屿', from: '阿宁', memory: '那'.repeat(29), body: '谢'.repeat(25),
+    hook: '你'.repeat(10), meta: '01082' }
+  assert.equal([usual.to, usual.from, usual.body, usual.hook].join('').length, 39)
+  assert.ok(encodeGift(usual).length <= 240, String(encodeGift(usual).length))
+  // UTF-16LE is shorter than the old UTF-8 JSON for Chinese text.
+  const old = tuple(['noodle', full.to, full.from, full.memory, full.body])
+  assert.ok(encodeGift({ ...full, hook: '', meta: '' }).length < old.length * 0.75)
+})
+
+test('old #gift1= links still open with every field as before', () => {
+  const fields = ['lamp', '小屿', '阿宁', '那天你说「别急」🍊\n我听到了', '多谢你\n<&>"#?%']
+  const old = decodeGift(tuple(fields))
+  assert.deepEqual(old, { kind: 'lamp', to: '小屿', from: '阿宁', memory: fields[3], body: fields[4], hook: '', meta: '' })
+  // Re-sending an old letter makes a new link.
+  assert.ok(encodeGift(old!).startsWith('#g2='))
+  assert.deepEqual(decodeGift(encodeGift(old!)), old)
+  // The old format has no hook or meta: a sixth field is still an error there.
+  assert.equal(decodeGift(tuple([...fields, '钩子'])), null)
 })
 
 test('malformed, truncated, wrong-format, oversized and unsupported cards are rejected', () => {
   const hash = encodeGift(gift)
+  const plain = ['b', '', '', '事', '', '', ''].join('\t')
+  assert.ok(decodeGift(g2(plain)))
+  // The last character of an odd-length encoding has spare bits; only the zero form is canonical.
+  const short = encodeGift({ kind: 'noodle', memory: '事' })
+  assert.notEqual((short.length - 4) % 4, 0)
+  const last = short.at(-1)!
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'
+  const loose = short.slice(0, -1) + alphabet[alphabet.indexOf(last) + 1]
+  assert.deepEqual(Buffer.from(loose.slice(4), 'base64url'), Buffer.from(short.slice(4), 'base64url'))
   for (const h of [
     '',
     '#gift1=',
+    '#g2=',
     '#gift2=AA',
+    '#g3=AA',
     '#v1=AA',
     '#gift1=_w',
     '#gift1=AA==',
+    hash + '==',
     hash.slice(0, -3),
     hash + '?private',
+    '#g2=' + 'a'.repeat(1100),
     '#gift1=' + 'a'.repeat(2200),
+    loose,
+    // Odd number of bytes.
+    '#g2=' + Buffer.concat([Buffer.from(plain, 'utf16le'), Buffer.from([0x41])]).toString('base64url'),
+    // Wrong number of fields.
+    g2(['b', '', '', '事', '', ''].join('\t')),
+    g2(['b', '', '', '事', '', '', '', ''].join('\t')),
+    // Unknown, empty and multi-letter codes, or a kind in place of a code.
+    g2(['z', '', '', '事', '', '', ''].join('\t')),
+    g2(['', '', '', '事', '', '', ''].join('\t')),
+    g2(['ab', '', '', '事', '', '', ''].join('\t')),
+    g2(['noodle', '', '', '事', '', '', ''].join('\t')),
+    // A lone surrogate, too long, a broken hook or meta, padding spaces.
+    g2(['b', '', '', '\ud800', '', '', ''].join('\t')),
+    g2(['b', '', '', '事'.repeat(61), '', '', ''].join('\t')),
+    g2(['b', '', '', '事', '', '钩'.repeat(25), ''].join('\t')),
+    g2(['b', '', '', '事', '', '一\n二', ''].join('\t')),
+    g2(['b', '', '', '事', '', '', 'x'].join('\t')),
+    g2(['b', ' 小屿', '', '事', '', '', ''].join('\t')),
+    g2(['b', '', '', ' ', '', '', ''].join('\t')),
     tuple(null),
     tuple(gift),
     tuple(['lamp']),
@@ -56,28 +132,33 @@ test('malformed, truncated, wrong-format, oversized and unsupported cards are re
     tuple(['lamp', '', '', '\ud800', '']),
     tuple(['lamp', '', '', '事', '', 'extra']),
   ]) {
-    assert.equal(decodeGift(h), null)
+    assert.equal(decodeGift(h), null, h)
   }
 })
 
-import { stories } from '../gift/stories.js'
+import { byCode, stories } from '../gift/stories.js'
 import { readFileSync } from 'node:fs'
 
 test('15 distinct stories have real, unique art, prompts and stable round-trip IDs', () => {
   assert.equal(stories.length, 15)
   const images = new Set<string>()
   for (const story of stories) {
-    const { kind, to, from, memory, body } = story
+    const { kind, code, to, from, memory, body } = story
     const path = ['noodle', 'lamp'].includes(kind) ? kind + '.svg' : 'art/' + kind + '.webp'
     const bytes = readFileSync(new URL('../gift/' + path, import.meta.url))
     assert.ok(bytes.length > 4000)
     images.add(bytes.toString('base64'))
-    assert.deepEqual(decodeGift(encodeGift(story)), { kind, to, from, memory, body })
+    const letter = { kind, to, from, memory, body, hook: story.hook.join(''), meta: '' }
+    assert.deepEqual(decodeGift(encodeGift(letter)), letter)
+    assert.ok(encodeGift(letter).length < 400)
+    assert.equal(byCode.get(code), story)
     assert.ok(story.hook.every((line) => line.length <= 6))
     assert.ok(story.sign && story.prompt && story.body)
   }
   assert.equal(images.size, 15)
-  for (const field of ['title', 'kind', 'memory', 'body', 'prompt'] as const) {
+  // Codes are permanent: a to o in the original order.
+  assert.equal(stories.map((s) => s.code).join(''), 'abcdefghijklmno')
+  for (const field of ['title', 'kind', 'code', 'memory', 'body', 'prompt'] as const) {
     assert.equal(new Set(stories.map((s) => s[field])).size, 15)
   }
   for (const id of ['constructor', 'toString', '__proto__', 'unknown', '../ticket', null, ['ticket']]) {
@@ -93,7 +174,7 @@ test('the cover and chat line carry only the sender name, with a fallback for ol
   assert.equal(coverTitle('阿宁'), '阿宁给你留了一件去年没说的小事')
   // Links made before the name was required still open, with a neutral sender.
   const old = decodeGift(tuple(['noodle', '', '', '那碗面。', '']))
-  assert.deepEqual(old, { kind: 'noodle', to: '', from: '', memory: '那碗面。', body: '' })
+  assert.deepEqual(old, { kind: 'noodle', to: '', from: '', memory: '那碗面。', body: '', hook: '', meta: '' })
   assert.equal(coverTitle(old!.from), '有人给你留了一件去年没说的小事')
   const url = linkFor({ ...gift, from: '阿宁' }, 'https://example.org/presents/')
   const text = shareText({ ...gift, from: '阿宁' }, url)

@@ -185,8 +185,8 @@ async function suite(browser, engine, width, height, path) {
   await go(a, 'share')
   await capture(a, '04-share')
   const url = await link(a)
-  assert.ok(url.startsWith(base + '#gift1='))
-  assert.deepEqual(decodeGift(new URL(url).hash), draft)
+  assert.ok(url.startsWith(base + '#g2='))
+  assert.deepEqual(decodeGift(new URL(url).hash), { ...draft, hook: '', meta: '' })
   assert.equal(await a.locator('#share-text').inputValue(), shareText(draft, url))
   // WeChat's own "send to friend" menu forwards the address and title of this page.
   assert.equal(a.url(), url)
@@ -338,6 +338,8 @@ async function suite(browser, engine, width, height, path) {
     const p = await client()
     await p.goto(base + '#gift1=broken')
     await p.getByText('这份礼物没能打开').waitFor()
+    await p.goto(base + '#g2=broken')
+    await p.getByText('这份礼物没能打开').waitFor()
     await capture(p, '10-broken')
     await go(p, 'browse')
     await p.locator('[data-sample=noodle]').click()
@@ -411,7 +413,7 @@ async function suite(browser, engine, width, height, path) {
     await unfold(long)
     await go(long, 'share')
     const longUrl = await link(long)
-    assert.ok(longUrl.length > 700)
+    assert.ok(longUrl.length > 500)
     await go(long, 'poster')
     await long.locator('#poster-png').evaluate((image) => image.decode())
     if (jsQR) {
@@ -571,7 +573,7 @@ async function allStories(browser, engine) {
     await go(writer, 'share')
     const sent = await link(writer)
     assert.equal(decodeGift(new URL(sent).hash)?.kind, id)
-    assert.ok(sent.startsWith(base + '#gift1='))
+    assert.ok(sent.startsWith(base + '#g2='))
     const reader = await browser.newPage({
       viewport: { width: 320, height: 568 },
       hasTouch: true,

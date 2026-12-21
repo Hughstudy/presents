@@ -1,7 +1,10 @@
 // Stable kind IDs are part of shared links. Keep them independent of gallery order.
+// Each story also has a one-letter code used by #g2= links. A code is permanent:
+// never change one, and never reuse the code of a removed story.
 export const stories = [
   {
     kind: 'noodle',
+    code: 'a',
     title: '半碗面',
     tone: 'sun',
     prompt: '那顿饭，对方偷偷多给了你什么？',
@@ -14,6 +17,7 @@ export const stories = [
   },
   {
     kind: 'lamp',
+    code: 'b',
     title: '留灯',
     tone: 'lamp',
     prompt: '有哪次陪伴，是你后来才发现的？',
@@ -26,6 +30,7 @@ export const stories = [
   },
   {
     kind: 'dumplings',
+    code: 'c',
     title: '最后一个饺子',
     tone: 'peach',
     from: '圆圆',
@@ -38,6 +43,7 @@ export const stories = [
   },
   {
     kind: 'tangerine',
+    code: 'd',
     title: '剥好的橘子',
     tone: 'mint',
     from: '小七',
@@ -50,6 +56,7 @@ export const stories = [
   },
   {
     kind: 'umbrella',
+    code: 'e',
     title: '偏过来的伞',
     tone: 'sky',
     from: '小川',
@@ -62,6 +69,7 @@ export const stories = [
   },
   {
     kind: 'ticket',
+    code: 'f',
     title: '没扔的车票',
     tone: 'rose',
     from: '阿和',
@@ -74,6 +82,7 @@ export const stories = [
   },
   {
     kind: 'thermos',
+    code: 'g',
     title: '一杯温水',
     tone: 'butter',
     from: '晴晴',
@@ -86,6 +95,7 @@ export const stories = [
   },
   {
     kind: 'chair',
+    code: 'h',
     title: '给我留的座',
     tone: 'mint',
     from: '阿月',
@@ -98,6 +108,7 @@ export const stories = [
   },
   {
     kind: 'earbud',
+    code: 'i',
     title: '分我的耳机',
     tone: 'lilac',
     from: '大熊',
@@ -110,6 +121,7 @@ export const stories = [
   },
   {
     kind: 'key',
+    code: 'j',
     title: '备用钥匙',
     tone: 'peach',
     from: '小雨',
@@ -122,6 +134,7 @@ export const stories = [
   },
   {
     kind: 'scarf',
+    code: 'k',
     title: '忘还的围巾',
     tone: 'sky',
     from: '元宝',
@@ -134,6 +147,7 @@ export const stories = [
   },
   {
     kind: 'camera',
+    code: 'l',
     title: '拍糊的合照',
     tone: 'butter',
     from: '小树',
@@ -146,6 +160,7 @@ export const stories = [
   },
   {
     kind: 'snack',
+    code: 'm',
     title: '口袋里的糖',
     tone: 'rose',
     from: '阿松',
@@ -158,6 +173,7 @@ export const stories = [
   },
   {
     kind: 'note',
+    code: 'n',
     title: '冰箱上的字条',
     tone: 'mint',
     from: '冬冬',
@@ -170,6 +186,7 @@ export const stories = [
   },
   {
     kind: 'firework',
+    code: 'o',
     title: '楼下的仙女棒',
     tone: 'dusk',
     from: '南瓜',
@@ -182,3 +199,4 @@ export const stories = [
   },
 ]
 export const byKind = new Map(stories.map((story) => [story.kind, story]))
+export const byCode = new Map(stories.map((story) => [story.code, story]))

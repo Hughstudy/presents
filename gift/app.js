@@ -33,7 +33,7 @@ let received = null,
   // Only the destination of the pending Back action; no letter data.
   leavingShare = null,
   poster = null,
-  draft = { to: '', from: '', memory: '', body: '' }
+  draft = { to: '', from: '', memory: '', body: '', hook: '' }
 const app = document.querySelector('#app')
 const esc = (t) =>
   String(t).replace(
@@ -738,7 +738,7 @@ app.addEventListener('input', (e) => {
 app.addEventListener('submit', (e) => {
   e.preventDefault()
   const form = e.target
-  for (const key of fields) draft[key] = form.elements[key].value.trim()
+  for (const key of fields) draft[key] = (form.elements[key]?.value ?? draft[key]).trim()
   const warning = document.getElementById('warning')
   for (const [key, message] of [
     ['memory', '写下一件你记得的小事就好。'],
@@ -1074,7 +1074,7 @@ async function drawCover(s, url) {
 
 function route(initial = false) {
   const hash = location.hash
-  if (!/^#(?:little(?:=|$)|gift|write$)/.test(hash)) return
+  if (!/^#(?:little(?:=|$)|gift|g2=|write$)/.test(hash)) return
   const target = leavingShare
   leavingShare = null
   const letter = decodeGift(hash)

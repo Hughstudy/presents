@@ -7,7 +7,7 @@ if (location.hash === '#little') {
 // Load only the requested application and its styles, including on a direct chat link.
 // The original reader owns #v1= and device-local #book= links as before.
 // #write opens the little-thing letter straight on its writing page.
-const isGift = () => /^#(?:little=|gift|write$)/.test(location.hash)
+const isGift = () => /^#(?:little=|gift|g2=|write$)/.test(location.hash)
 const gift = isGift()
 window.addEventListener('hashchange', (event) => {
   if (location.hash === '#little' || isGift() !== gift) {
