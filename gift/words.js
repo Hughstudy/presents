@@ -1,0 +1,150 @@
+// Plain-text helpers for the little-thing letter. No DOM, storage or network,
+// so they run the same in the page and in `npm test`.
+import { stories } from './stories.js'
+
+const chars = (text) => Array.from(text)
+
+// Only the sender's name goes here: this line becomes the page title and the
+// line above the link in chat, so it must never carry the letter itself.
+export const coverTitle = (from) => (from || '有人') + '给你留了一件去年没说的小事'
+
+export const shareText = (gift, url) => coverTitle(gift.from) + '，点开拆：\n' + url
+
+const ends = '。！？!?…'
+const closers = '」』”’"\'）)】'
+
+// Sentence cards for "which line was written for you". A line that ends in a
+// comma is a soft wrap inside one sentence, so it is joined with the next one.
+export function sentences(text) {
+  const out = []
+  const joined = String(text || '').replace(/([，,、；;：:])[ \t]*\n\s*/g, '$1')
+  for (const line of joined.split('\n')) {
+    let current = ''
+    const list = chars(line)
+    for (let i = 0; i < list.length; i++) {
+      current += list[i]
+      if (!ends.includes(list[i])) continue
+      while (i + 1 < list.length && (ends + closers).includes(list[i + 1])) current += list[++i]
+      out.push(current)
+      current = ''
+    }
+    out.push(current)
+  }
+  return out
+    .map((s) => s.trim())
+    .filter((s) => /[\p{L}\p{N}]/u.test(s))
+}
+
+// Every sentence of the letter, memory first, without repeats.
+export function letterLines(gift, max = 8) {
+  const seen = new Set()
+  const lines = []
+  for (const [part, text] of [['memory', gift.memory], ['body', gift.body]]) {
+    for (const s of sentences(text)) {
+      if (seen.has(s) || lines.length >= max) continue
+      seen.add(s)
+      lines.push({ part, text: s })
+    }
+  }
+  return lines
+}
+
+// A short quote for the reply: the first clause if the sentence is long.
+export function quote(sentence, max = 14) {
+  const plain = sentence.replace(/[。！？!?]+$/u, '').trim()
+  if (chars(plain).length <= max) return plain
+  const clause = plain.split(/[，,；;：:]/)[0]
+  if (chars(clause).length >= 4 && chars(clause).length <= max) return clause + '…'
+  return chars(plain).slice(0, max - 2).join('') + '…'
+}
+
+export const remembered = '原来你还记得。'
+
+export function replyFor(line) {
+  const q = '“' + quote(line.text) + '”这句，'
+  return q + (line.part === 'memory' ? '原来你还记得。' : '我看了好几遍。')
+}
+
+// Stock New Year wishes and thank-you phrases. A memory made only of these
+// reads like a group message, so the writer gets a gentle nudge (never a block).
+const stock = [
+  '新年快乐', '新春快乐', '春节快乐', '节日快乐', '元宵快乐', '除夕快乐', '过年好', '新年好',
+  '身体健康', '健康快乐', '健健康康', '平安喜乐', '平平安安', '岁岁平安', '平安顺遂', '诸事顺遂',
+  '万事如意', '万事顺意', '万事胜意', '年年胜意', '心想事成', '美梦成真', '梦想成真',
+  '恭喜发财', '大吉大利', '吉祥如意', '年年有余', '岁岁有余', '财源广进', '财源滚滚', '招财进宝',
+  '阖家幸福', '合家幸福', '阖家欢乐', '合家欢乐', '阖家安康', '合家安康', '幸福美满', '金玉满堂',
+  '步步高升', '事业有成', '事业顺利', '工作顺利', '学业进步', '学业有成', '前程似锦', '蒸蒸日上',
+  '龙马精神', '笑口常开', '一帆风顺', '好运连连', '鸿运当头', '福如东海', '寿比南山', '长命百岁',
+  '一切顺利', '越来越好', '天天开心', '开开心心', '快快乐乐', '顺顺利利', '喜气洋洋', '早日脱单',
+  '所求皆所愿', '所行皆坦途', '新年新气象', '发大财', '暴富', '快乐', '开心', '幸福',
+  '一直以来', '感谢有你', '谢谢有你', '照顾', '陪伴', '支持', '关心', '帮助', '包容', '鼓励', '关照', '厚爱',
+].sort((a, b) => b.length - a.length)
+const zodiac = /[鼠牛虎兔龙蛇马羊猴鸡狗猪]年(?:大吉|快乐|行大运|吉祥)/gu
+// Set phrases that only look like a point in time.
+const loose = ['在新的一年里', '新的一年里', '新的一年', '新年里', '每一天', '每天', '天天', '今年', '明年', '永远']
+const filler = [
+  '祝福你', '祝福您', '希望你', '希望您', '祝你', '祝您', '愿你', '愿您', '感谢', '谢谢', '大家', '全家',
+  '一家', '家人', '一直', '继续', '多多', '真好', '很好', '祝', '愿', '也', '都', '更', '和', '与', '及',
+  '的', '了', '啊', '呀', '哦', '吧', '呢', '你', '您', '我', '们', '好',
+]
+// Signs that the writer is pointing at one real moment.
+const specific =
+  /那天|那次|那晚|那年|那回|那会|那时|上次|上回|上周|上个月|有次|有一次|有回|有一回|去年|前年|小时候|第一次|昨天|前天|记得|你说|我说|你问|你还|咱俩|咱们|一起|[0-9０-９]|[一两二三四五六七八九十半几][个碗杯次块张只口顿趟瓶包本条件晚号]/u
+
+export function needsDetail(text) {
+  let rest = String(text || '').replace(/[\s\p{P}\p{S}]/gu, '')
+  let hits = 0
+  rest = rest.replace(zodiac, () => {
+    hits++
+    return '\u0000'
+  })
+  for (const phrase of stock) {
+    const parts = rest.split(phrase)
+    hits += parts.length - 1
+    rest = parts.join('\u0000')
+  }
+  if (!hits) return false
+  for (const word of loose) rest = rest.split(word).join('')
+  rest = rest.split('\u0000').join('')
+  if (specific.test(rest)) return false
+  for (const word of filler) rest = rest.split(word).join('')
+  return chars(rest).length <= 4
+}
+
+export const detailHint = '加一个只有你们知道的细节？比如那天在哪、TA 说了什么。'
+
+// Pick a cover that fits the story; longer words count for more. Once the
+// writer chooses a cover themselves, this is no longer consulted.
+const coverWords = {
+  noodle: ['面', '碗', '饭', '蛋', '吃', '火锅', '夜宵', '食堂', '外卖', '烧烤'],
+  lamp: ['灯', '加班', '深夜', '熬夜', '办公室', '台灯', '值班'],
+  dumplings: ['饺子', '年夜饭', '馄饨', '姥姥', '奶奶', '外婆', '包饺'],
+  tangerine: ['橘', '橙', '柚', '水果', '剥'],
+  umbrella: ['伞', '雨', '淋'],
+  ticket: ['车票', '火车', '高铁', '车站', '机场', '航班', '站台', '登机'],
+  thermos: ['保温杯', '热水', '温水', '开水', '茶', '咖啡', '感冒', '发烧', '生病'],
+  chair: ['座', '位子', '椅', '聚会', '包间', '同学会', '入职'],
+  earbud: ['耳机', '歌', '音乐', '唱', '演唱会'],
+  key: ['钥匙', '搬家', '借住', '租房', '房间'],
+  scarf: ['围巾', '降温', '外套', '手套', '下雪', '好冷', '冻'],
+  camera: ['照片', '拍照', '合照', '相机', '自拍', '相册', '拍'],
+  snack: ['糖', '零食', '口袋', '巧克力', '饼干'],
+  note: ['纸条', '字条', '便利贴', '冰箱', '留言', '信'],
+  firework: ['烟花', '仙女棒', '跨年', '倒数', '倒计时', '零点', '除夕', '视频'],
+}
+
+export function pickCover(text, fallback = stories[0].kind) {
+  const plain = String(text || '')
+  const score = (kind) =>
+    (coverWords[kind] || []).reduce((sum, word) => sum + (plain.split(word).length - 1) * chars(word).length, 0)
+  let best = fallback
+  let top = 0
+  for (const { kind } of stories) {
+    if (score(kind) > top) {
+      best = kind
+      top = score(kind)
+    }
+  }
+  // A tie keeps the cover the writer already sees.
+  return top > 0 && score(fallback) === top ? fallback : best
+}

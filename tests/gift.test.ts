@@ -84,3 +84,74 @@ test('15 distinct stories have real, unique art, prompts and stable round-trip I
     assert.equal(decodeGift(tuple([id, '', '', '那天', ''])), null)
   }
 })
+
+import {
+  coverTitle, letterLines, needsDetail, pickCover, quote, remembered, replyFor, sentences, shareText,
+} from '../gift/words.js'
+
+test('the cover and chat line carry only the sender name, with a fallback for old unsigned links', () => {
+  assert.equal(coverTitle('阿宁'), '阿宁给你留了一件去年没说的小事')
+  // Links made before the name was required still open, with a neutral sender.
+  const old = decodeGift(tuple(['noodle', '', '', '那碗面。', '']))
+  assert.deepEqual(old, { kind: 'noodle', to: '', from: '', memory: '那碗面。', body: '' })
+  assert.equal(coverTitle(old!.from), '有人给你留了一件去年没说的小事')
+  const url = linkFor({ ...gift, from: '阿宁' }, 'https://example.org/presents/')
+  const text = shareText({ ...gift, from: '阿宁' }, url)
+  assert.equal(text, '阿宁给你留了一件去年没说的小事，点开拆：\n' + url)
+  for (const secret of [gift.to, gift.memory, gift.body]) assert.ok(!text.split('\n')[0].includes(secret))
+})
+
+test('letters split into sentence cards without breaking soft line wraps or quotes', () => {
+  assert.deepEqual(sentences('上次你说只吃一口，最后把我半碗面都吃完了。'), ['上次你说只吃一口，最后把我半碗面都吃完了。'])
+  assert.deepEqual(sentences('那天其实我心情很差。你没追问，就陪我吃完了。谢谢你。'), [
+    '那天其实我心情很差。', '你没追问，就陪我吃完了。', '谢谢你。',
+  ])
+  assert.deepEqual(sentences('面分了两碗，\n两半溏心蛋都在我这碗。'), ['面分了两碗，两半溏心蛋都在我这碗。'])
+  assert.deepEqual(sentences('那天你说别急\n我听到了'), ['那天你说别急', '我听到了'])
+  assert.deepEqual(sentences('我说「别急。」你就笑了'), ['我说「别急。」', '你就笑了'])
+  assert.deepEqual(sentences('哈哈哈！！真的吗？？等等……然后呢'), ['哈哈哈！！', '真的吗？？', '等等……', '然后呢'])
+  assert.deepEqual(sentences(''), [])
+  assert.deepEqual(sentences(' \n 。！\n'), [])
+  const lines = letterLines({ memory: '我记得。\n我记得。', body: '我记得。谢谢你！' })
+  assert.deepEqual(lines, [{ part: 'memory', text: '我记得。' }, { part: 'body', text: '谢谢你！' }])
+  assert.equal(letterLines({ memory: '一。二。三。四。五。', body: '六。七。八。九。十。' }).length, 8)
+  for (const story of stories) {
+    const all = letterLines(story)
+    assert.ok(all.length >= 2 && all[0].part === 'memory')
+    assert.ok(all.every(line => !line.text.includes('\n')))
+  }
+})
+
+test('a picked line becomes a short reply the reader can still edit', () => {
+  assert.equal(quote('上次你说只吃一口，最后把我半碗面都吃完了。'), '上次你说只吃一口…')
+  assert.equal(quote('那天其实我心情很差。'), '那天其实我心情很差')
+  assert.equal(quote('嗯，你说得对，可是我那天真的很想哭。'), '嗯，你说得对，可是我那天…')
+  assert.equal(replyFor({ part: 'memory', text: '上次你说只吃一口，最后把我半碗面都吃完了。' }),
+    '“上次你说只吃一口…”这句，原来你还记得。')
+  assert.equal(replyFor({ part: 'body', text: '谢谢你。' }), '“谢谢你”这句，我看了好几遍。')
+  assert.equal(remembered, '原来你还记得。')
+  for (const story of stories) for (const line of letterLines(story)) assert.ok(replyFor(line).length <= 160)
+})
+
+test('stock New Year wishes get a gentle nudge, a real moment does not', () => {
+  for (const generic of [
+    '新年快乐', '祝你新年快乐，身体健康，万事如意！', '阿宁，新年快乐', '谢谢你一直以来的照顾和陪伴',
+    '祝你在新的一年里事业有成，早日脱单', '祝外公外婆身体健康长命百岁', '愿你每一天都开心', '龙年快乐，恭喜发财',
+  ]) assert.equal(needsDetail(generic), true, generic)
+  for (const specific of [
+    '', '新年', '上次你说只吃一口，最后把我半碗面都吃完了。', '新年快乐！那天在火锅店你把最后一片毛肚让给我',
+    '感谢你帮我搬家', '谢谢你陪我去医院', '妈妈，新年快乐，少操心多休息', '那天你说别急',
+  ]) assert.equal(needsDetail(specific), false, specific)
+  for (const story of stories) assert.equal(needsDetail(story.memory), false, story.kind)
+})
+
+test('the cover follows the story until the writer picks one, and ties keep the current cover', () => {
+  assert.equal(pickCover('上次你说只吃一口，最后把我半碗面都吃完了。'), 'noodle')
+  assert.equal(pickCover('那天下大雨，你把伞都给了我'), 'umbrella')
+  assert.equal(pickCover('跨年那晚的烟花'), 'firework')
+  assert.equal(pickCover('你帮我搬家那天，钥匙落在你车上了'), 'key')
+  assert.equal(pickCover('', 'lamp'), 'lamp')
+  assert.equal(pickCover('那天的事', 'scarf'), 'scarf')
+  assert.equal(pickCover('雨', 'umbrella'), 'umbrella')
+  for (const story of stories) assert.ok(stories.some(s => s.kind === pickCover(story.memory + story.body)))
+})
