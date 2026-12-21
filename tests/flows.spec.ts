@@ -42,9 +42,49 @@ test('one calendar of illustrated examples opens directly without saving to a bo
   expect(await page.context().storageState()).toEqual(before)
 })
 
+test('the home page asks for one small thing, and the reader can say which line was theirs', async ({ page, visitor }) => {
+  const title = '阿宁给你留了一件去年没说的小事'
+  await expect(page.getByRole('button', { name: '还想做十五天祝福历？' })).toBeVisible()
+  await page.getByRole('button', { name: '写一件小事给 TA' }).click()
+  await expect(page).toHaveURL(/#write$/)
+  await expect(page.getByRole('heading', { name: '去年有没有一个很小的瞬间，你现在想起来还会笑？' })).toBeVisible()
+  const memory = page.getByLabel('那件小事')
+  await memory.fill('新年快乐，万事如意！')
+  await expect(page.locator('#nudge')).toHaveText('加一个只有你们知道的细节？比如那天在哪、TA 说了什么。')
+  await memory.fill('上次你说只吃一口，最后把我半碗面都吃完了。')
+  await expect(page.locator('#nudge')).toBeEmpty()
+  await page.getByLabel(/其实那天我/).fill('那天其实我心情很差。你没追问，就陪我吃完了。谢谢你。')
+  await page.getByRole('button', { name: /包好/ }).click()
+  await expect(page.getByRole('alert')).toHaveText('署个名吧，TA 会在封面上看到是谁记得这件事。')
+  await page.getByLabel('你的署名').fill('阿宁')
+  await page.getByLabel(/写给谁/).fill('小屿')
+  await page.getByRole('button', { name: /包好/ }).click()
+  await expect(page.getByRole('heading', { name: title })).toBeVisible()
+  await page.locator('#strip').click()
+  await page.getByRole('button', { name: '还有一句' }).click()
+  await page.getByRole('button', { name: '送出这件小事' }).click()
+  await expect(page).toHaveTitle(title)
+  const [line, link] = (await page.getByLabel('发到微信的话').inputValue()).split('\n')
+  expect(line).toBe(title + '，点开拆：')
+  await expect(page).toHaveURL(link)
+
+  await visitor.goto(link)
+  await expect(visitor).toHaveTitle(title)
+  await visitor.locator('#strip').click()
+  await expect(visitor.getByRole('heading', { name: /半碗面都吃完了/ })).toBeVisible()
+  await expect(visitor.getByText(/心情很差/)).toHaveCount(0)
+  await visitor.getByRole('button', { name: '还有一句' }).click()
+  await expect(visitor.getByText(/心情很差/)).toBeVisible()
+  await visitor.getByRole('button', { name: '回一句「原来你还记得」' }).click()
+  await expect(visitor.getByRole('heading', { name: '哪一句让你觉得，这是写给你的？' })).toBeVisible()
+  await visitor.getByRole('button', { name: /上次你说只吃一口/ }).click()
+  await expect(visitor.getByLabel('回给阿宁的话')).toHaveValue('“上次你说只吃一口…”这句，原来你还记得。')
+  expect(await visitor.context().storageState()).toEqual({ cookies: [], origins: [] })
+})
+
 test('a friend can reply and the creator can collect the envelope in a new tab', async ({ page, visitor }) => {
   const message = '山海有相逢，新年一起爬山吧！🧧'
-  await page.getByRole('button', { name: '创建祝福历' }).click()
+  await page.getByRole('button', { name: '还想做十五天祝福历？' }).click()
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel('我的昵称').fill('小明')
   const start = dialog.getByLabel('开始日期')
@@ -79,7 +119,7 @@ test('a friend can reply and the creator can collect the envelope in a new tab',
 })
 
 test('a gift filled by its maker and a helper reaches the recipient in one link', async ({ page, visitor }) => {
-  await page.getByRole('button', { name: '创建祝福历' }).click()
+  await page.getByRole('button', { name: '还想做十五天祝福历？' }).click()
   await page.getByRole('button', { name: /送给家人/ }).click()
   await page.getByLabel('收件人').fill('外婆')
   await page.getByLabel('你的署名').fill('小明')
@@ -201,7 +241,7 @@ test('a card opens directly from its URL in a different browser', async ({ page,
 })
 
 test('pasting future replies twice keeps them sealed once and shares only their occupied days', async ({ page, visitor }) => {
-  await page.getByRole('button', { name: '创建祝福历' }).click()
+  await page.getByRole('button', { name: '还想做十五天祝福历？' }).click()
   await page.getByLabel('我的昵称').fill('阿南')
   await page.getByLabel('开始日期').fill('2099-02-01')
   await page.getByRole('button', { name: '创建并邀请' }).click()

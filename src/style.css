@@ -69,6 +69,10 @@ nav { height: 78px; display: flex; align-items: center; gap: 26px; position: rel
 @keyframes turn { from { transform: translateY(-50%) rotate(-9deg); opacity: .5; } }
 .ornament { font-size: 16px; font-weight: 650; letter-spacing: .1em; color: var(--red); white-space: pre-wrap; }
 .hero h1 { margin: 14px 0 22px -.03em; font: 900 clamp(58px,7.8vw,96px)/1.14 var(--sans); letter-spacing: -.025em; }
+.hero h1.little { font-size: clamp(50px, 6.2vw, 80px); }
+.hero h1.little span { display: block; }
+.hero .more { display: flex; flex-wrap: wrap; gap: 0 18px; margin: 8px 0 0; }
+.hero .more .text-link { margin-top: 0; padding: 4px 2px; color: var(--muted); font-size: 15px; }
 .subtitle { font-size: clamp(16px,1.55vw,20px); line-height: 1.65; color: #454440; letter-spacing: .02em; }
 .actions { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; margin-top: 26px; }
 .primary, .secondary {
@@ -392,6 +396,9 @@ dialog.reveal { animation: none; background: transparent; box-shadow: none; }
   .fold { width: min(57vw, 285px); right: max(-15vw, -62px); top: min(27vw, 126px); }
   .hero h1 { font-size: min(13.3vw, 68px); margin: 10px 0 min(9vw, 42px) -.04em; line-height: 1.08; }
   .hero h1 span { display: block; }
+  /* Leave the fan its corner: the subtitle starts below it. */
+  .hero h1.little { font-size: min(10.6vw, 54px); line-height: 1.12; margin-bottom: min(20vw, 96px); }
+  .hero .more { justify-content: center; }
   .subtitle { font-size: clamp(14px, 3.85vw, 17px); }
   .actions { margin-top: 24px; }
   .actions button { min-height: 49px; }

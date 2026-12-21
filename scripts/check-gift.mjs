@@ -3,9 +3,26 @@ import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
 import { readFileSync, mkdirSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { chromium, webkit } from 'playwright'
 import { stories } from '../gift/stories.js'
 import { decodeGift } from '../gift/link.js'
+import { coverTitle, letterLines, replyFor, shareText } from '../gift/words.js'
+
+// Optional QR decoder for the cover picture, installed outside the project:
+// npm install --prefix .local/qr --no-save --ignore-scripts jsqr@1.4.0
+const require = createRequire(import.meta.url)
+let jsQR = null
+for (const id of ['jsqr', process.cwd() + '/.local/qr/node_modules/jsqr']) {
+  try {
+    jsQR = require(id)
+    break
+  } catch {
+    /* try the next location */
+  }
+}
+// GIFT_ENGINES=chromium skips WebKit where it is not installed.
+const engines = (process.env.GIFT_ENGINES || 'chromium,webkit').split(',')
 
 const output = process.argv[2] || '.local/gift-results'
 mkdirSync(output, { recursive: true })
@@ -50,6 +67,12 @@ const go = (p, target) =>
     .locator('[data-go="' + target + '"]')
     .first()
     .click()
+// The letter opens on its memory; the rest waits behind "还有一句".
+async function unfold(p) {
+  if (await p.locator('.more').count()) await go(p, 'more')
+  await p.locator('.rest').waitFor()
+}
+const link = async (p) => (await p.locator('#share-text').inputValue()).match(/https?:\/\/\S+$/)[0]
 const problems = []
 
 async function suite(browser, engine, width, height, path) {
@@ -80,7 +103,10 @@ async function suite(browser, engine, width, height, path) {
     return page
   }
   async function capture(page, name) {
-    await page.evaluate(() => Promise.all([...document.images].map((img) => img.decode())))
+    // A picture that is not made yet (no src) has nothing to decode.
+    await page.evaluate(() =>
+      Promise.all([...document.images].filter((img) => img.getAttribute('src')).map((img) => img.decode())),
+    )
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), name)
     if (main) await page.screenshot({ path: output + '/' + name + '.png' })
   }
@@ -94,6 +120,14 @@ async function suite(browser, engine, width, height, path) {
   assert.ok(await entry.evaluate((el) => el.getBoundingClientRect().top < innerHeight))
   await a.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished)))
   await capture(a, '00-home')
+  assert.equal(await a.title(), '岁岁有你 · 一件我还记得的小事')
+  await a.getByRole('button', { name: '写一件小事给 TA' }).click()
+  await a.getByRole('heading', { name: /去年有没有一个很小的瞬间/ }).waitFor()
+  assert.equal(new URL(a.url()).hash, '#write')
+  assert.equal(await a.locator('.cover-grid img').count(), 0)
+  await go(a, 'return')
+  await a.locator('.year-letters').waitFor()
+  assert.equal(a.url(), base)
   const tiles = await a.locator('[data-sample]').evaluateAll((cards) =>
     cards.map((card) => ({
       kind: card.dataset.sample,
@@ -128,27 +162,42 @@ async function suite(browser, engine, width, height, path) {
   await a.keyboard.press('Enter')
   await a.locator('.lift').waitFor({ state: 'detached' })
   assert.match(await a.locator('h1').textContent(), /耳机/)
+  assert.equal(await a.locator('[data-go=write]').count(), 0)
+  await unfold(a)
   await go(a, 'write')
+  assert.match(await a.locator('#covers summary').textContent(), /留灯/)
+  assert.equal(await a.locator('.panel .small').first().textContent(), '写一件就够，不用写成感谢信。')
   for (const k of ['memory', 'body', 'to', 'from']) await a.locator('#' + k).fill(draft[k])
+  assert.equal(await a.locator('#cover-line').textContent(), '封面上会写「阿宁给你留了一件去年没说的小事」')
   await capture(a, '02-write')
   await a.locator('button[type=submit]').click()
   await capture(a, '03-preview')
   assert.ok(!(await a.locator('.sheet').count()))
+  assert.equal(await a.locator('.pack h1').textContent(), coverTitle(draft.from))
   await go(a, 'read')
   assert.equal(await a.locator('h1').textContent(), draft.memory)
   await go(a, 'write')
   assert.equal(await a.locator('#body').inputValue(), draft.body)
   await a.locator('button[type=submit]').click()
   await go(a, 'read')
+  assert.equal(await a.locator('[data-go=share]').count(), 0)
+  await unfold(a)
   await go(a, 'share')
   await capture(a, '04-share')
-  const link = await a.locator('#link').inputValue()
-  assert.ok(link.startsWith(base + '#gift1='))
-  assert.deepEqual(decodeGift(new URL(link).hash), draft)
+  const url = await link(a)
+  assert.ok(url.startsWith(base + '#gift1='))
+  assert.deepEqual(decodeGift(new URL(url).hash), draft)
+  assert.equal(await a.locator('#share-text').inputValue(), shareText(draft, url))
+  // WeChat's own "send to friend" menu forwards the address and title of this page.
+  assert.equal(a.url(), url)
+  assert.equal(await a.title(), coverTitle(draft.from))
   if (engine === 'chromium') {
+    await go(a, 'copyText')
+    await a.getByText(/已复制。去微信里粘贴/).waitFor()
+    assert.equal(await a.evaluate(() => navigator.clipboard.readText()), shareText(draft, url))
     await go(a, 'copyLink')
     await a.getByText(/链接已复制/).waitFor()
-    assert.ok((await a.evaluate(() => navigator.clipboard.readText())) === link)
+    assert.ok((await a.evaluate(() => navigator.clipboard.readText())) === url)
   }
   await a.evaluate(() =>
     Object.defineProperty(navigator, 'clipboard', {
@@ -159,31 +208,85 @@ async function suite(browser, engine, width, height, path) {
       },
     }),
   )
+  // In-app browsers that refuse the Clipboard API may still copy a selection.
   await go(a, 'copyLink')
+  await a.getByText(/链接已复制/).waitFor()
+  const selected = (e) => e.value.slice(e.selectionStart, e.selectionEnd)
+  assert.equal(await a.locator('#share-text').evaluate(selected), url)
+  await a.evaluate(() => (document.execCommand = () => false))
+  await go(a, 'copyText')
   await a.getByText(/自动复制失败/).waitFor()
   assert.ok(
-    await a.locator('#link').evaluate((e) => e.selectionStart === 0 && e.selectionEnd === e.value.length),
+    await a.locator('#share-text').evaluate((e) => e.selectionStart === 0 && e.selectionEnd === e.value.length),
   )
+  await go(a, 'copyLink')
+  await a.getByText(/长按选中的链接/).waitFor()
+  assert.equal(await a.locator('#share-text').evaluate(selected), url)
   await capture(a, '05-copy-fallback')
+  if (main || width === 320) {
+    await go(a, 'poster')
+    const poster = a.locator('#poster-png:not([hidden])')
+    await poster.waitFor()
+    assert.deepEqual(await poster.evaluate((i) => [i.naturalWidth, i.naturalHeight]), [1080, 1440])
+    assert.equal(await poster.getAttribute('alt'), '封面图：' + coverTitle(draft.from))
+    await capture(a, '05-poster')
+    const saved = a.waitForEvent('download')
+    await a.locator('#poster-dl').click()
+    const file = await saved
+    assert.equal(await file.failure(), null)
+    if (main) await file.saveAs(output + '/cover-image.png')
+    if (jsQR) {
+      // Read the QR code back from the bottom-left corner of the picture.
+      const [w, h, b64] = await poster.evaluate((img) => {
+        const c = document.createElement('canvas')
+        c.width = c.height = 460
+        const ctx = c.getContext('2d')
+        ctx.drawImage(img, 40, 980, 460, 460, 0, 0, 460, 460)
+        const bytes = ctx.getImageData(0, 0, 460, 460).data
+        let text = ''
+        for (let i = 0; i < bytes.length; i += 32768) text += String.fromCharCode(...bytes.subarray(i, i + 32768))
+        return [460, 460, btoa(text)]
+      })
+      const code = jsQR(new Uint8ClampedArray(Buffer.from(b64, 'base64')), w, h)
+      assert.equal(code?.data, url)
+    }
+    // Leaving the share page restores the writing page's own address.
+    await go(a, 'cover')
+    assert.notEqual(a.url(), url)
+    await go(a, 'read')
+    await go(a, 'share')
+    assert.equal(await a.locator('#poster-png').getAttribute('src'), await poster.getAttribute('src'))
+  }
   await a.context().close()
 
   const b = await client(true)
   assert.deepEqual(await b.context().storageState(), { cookies: [], origins: [] })
-  await b.goto(link)
+  await b.goto(url)
   await b.locator('#strip').waitFor()
   await b.reload()
   await b.locator('#strip').waitFor()
   assert.ok(!(await b.locator('body').innerText()).includes(draft.body))
-  assert.ok(!(await b.title()).includes(draft.to))
-  assert.equal(await b.locator('[data-go=swap],[data-go=share]').count(), 0)
+  // The title, which WeChat shows when the page is forwarded, holds the sender's name only.
+  assert.equal(await b.title(), coverTitle(draft.from))
+  assert.equal(await b.getByRole('heading', { level: 1 }).textContent(), coverTitle(draft.from))
+  assert.equal(await b.locator('.pack .from').textContent(), '写给 ' + draft.to)
+  assert.equal(await b.locator('[data-go=swap],[data-go=share],[data-go=write]').count(), 0)
   await capture(b, '06-received')
   if (width < 600) await b.locator('#strip').tap()
   else await b.locator('#strip').press('Space')
   if (width !== 390) assert.equal(await b.locator('.lift').count(), 0)
   await b.locator('.lift').waitFor({ state: 'detached' })
   assert.equal(await b.locator('.note h1').textContent(), draft.memory)
+  // First the memory alone, then the rest after "还有一句".
+  assert.equal(await b.locator('.note p, .by, [data-go=reply]').count(), 0)
+  await capture(b, '07-memory')
+  await go(b, 'more')
+  await b.locator('.note p').waitFor()
   assert.equal(await b.locator('.note p').textContent(), draft.body)
   assert.ok((await b.locator('.by').textContent()).includes(draft.from))
+  assert.ok(await b.locator('.rest').evaluate((el) => el === document.activeElement))
+  await b.locator('[data-go=reply]').waitFor()
+  await b.waitForTimeout(700)
   await capture(b, '07-open')
   await go(b, 'save')
   await b.locator('#png[src]').waitFor()
@@ -195,7 +298,25 @@ async function suite(browser, engine, width, height, path) {
   assert.equal(await download.failure(), null)
   if (main) await download.saveAs(output + '/gift-print.png')
   await go(b, 'read')
+  // Back in the letter, nothing is folded again.
+  assert.equal(await b.locator('.more').count(), 0)
   await go(b, 'reply')
+  await b.getByRole('heading', { name: '哪一句让你觉得，这是写给你的？' }).waitFor()
+  const lines = letterLines(draft)
+  assert.deepEqual(await b.locator('[data-line]').allTextContents(), lines.map((line) => line.text))
+  await b.locator('[data-line="0"]').click()
+  assert.equal(await b.locator('#reply').inputValue(), replyFor(lines[0]))
+  assert.equal(await b.locator('[data-line="0"]').getAttribute('aria-pressed'), 'true')
+  await b.locator('[data-line="' + (lines.length - 1) + '"]').click()
+  assert.equal(await b.locator('#reply').inputValue(), replyFor(lines.at(-1)))
+  assert.equal(await b.locator('[aria-pressed=true]').count(), 1)
+  await b.locator('[data-quick=remember]').click()
+  assert.equal(await b.locator('#reply').inputValue(), '原来你还记得。')
+  await capture(b, '09-which-line')
+  await b.locator('[data-quick=none]').click()
+  assert.equal(await b.locator('#reply').inputValue(), '')
+  await go(b, 'copy')
+  await b.getByText(/先选一句/).waitFor()
   await b.locator('#reply').fill('我那天看见你啦！')
   if (engine === 'chromium') {
     await go(b, 'copy')
@@ -203,6 +324,7 @@ async function suite(browser, engine, width, height, path) {
     assert.ok((await b.evaluate(() => navigator.clipboard.readText())) === '我那天看见你啦！')
   }
   await b.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }))
+  await b.evaluate(() => (document.execCommand = () => false))
   await go(b, 'copy')
   await b.getByText(/长按文字/).waitFor()
   await capture(b, '09-reply')
@@ -221,8 +343,13 @@ async function suite(browser, engine, width, height, path) {
     await p.locator('[data-sample=noodle]').click()
     await go(p, 'write')
     await p.locator('#memory').fill('换图不换字')
-    await p.locator('#art-choice').selectOption('scarf')
+    await p.locator('#covers summary').click()
+    await p.locator('[data-cover=scarf]').click()
+    assert.match(await p.locator('#covers summary').textContent(), /忘还的围巾/)
     assert.equal(await p.locator('#memory').inputValue(), '换图不换字')
+    // A cover the writer picked stays, whatever the story mentions.
+    await p.locator('#memory').fill('那天下大雨，你把伞给了我')
+    assert.match(await p.locator('#covers summary').textContent(), /忘还的围巾/)
     await p.locator('#memory').fill('')
     await p.locator('#memory').evaluate((el) => {
       const event = new Event('paste', { bubbles: true, cancelable: true })
@@ -232,12 +359,18 @@ async function suite(browser, engine, width, height, path) {
     await p.getByText(/没有粘贴/).waitFor()
     await p.locator('#memory').fill('一\n二\n三\n四\n五\n六\n七')
     await p.locator('button[type=submit]').click()
+    // The name is asked for first: the cover says who remembered.
+    await p.getByText(/署个名吧/).waitFor()
+    assert.ok(await p.locator('#from').evaluate((el) => el === document.activeElement))
+    await p.locator('#from').fill('元宝')
+    await p.locator('button[type=submit]').click()
     await p.getByText(/最多 6 行/).waitFor()
     await p.locator('#memory').fill(special)
     await p.locator('button[type=submit]').click()
     await go(p, 'read')
     await go(p, 'share')
-    const custom = await p.locator('#link').inputValue()
+    const custom = await link(p)
+    assert.equal(decodeGift(new URL(custom).hash)?.kind, 'scarf')
     const recipient = await client()
     await recipient.goto(custom)
     await recipient.locator('#strip').click()
@@ -273,7 +406,56 @@ async function suite(browser, engine, width, height, path) {
     await previous.goto(base + oldLink)
     await previous.locator('#strip').press('Enter')
     await previous.getByRole('heading', { name: '那盏灯。' }).waitFor()
+    // Links made before the name was required open with a neutral sender.
+    await previous.goto(
+      base + '#gift1=' + Buffer.from(JSON.stringify(['lamp', '', '', '那盏灯。', ''])).toString('base64url'),
+    )
+    await previous.getByRole('heading', { name: coverTitle('') }).waitFor()
+    assert.equal(await previous.title(), coverTitle(''))
+    assert.equal(await previous.locator('.pack .from').textContent(), '一封新年信')
+    await previous.locator('#strip').press('Enter')
+    assert.equal(await previous.locator('.more').count(), 0)
+    assert.equal(await previous.locator('.by b').textContent(), '新年好')
     await previous.context().close()
+    // #write opens straight on the question, nudges stock wishes and matches a cover.
+    const writer = await client()
+    await writer.goto(base + '#write')
+    await writer.getByRole('heading', { name: /去年有没有一个很小的瞬间/ }).waitFor()
+    assert.equal(await writer.locator('#nudge').textContent(), '')
+    await writer.locator('#memory').fill('祝你新年快乐，身体健康，万事如意！')
+    await writer.getByText('加一个只有你们知道的细节？比如那天在哪、TA 说了什么。').waitFor()
+    await capture(writer, '11-nudge')
+    await writer.locator('#memory').fill('那天下大雨，你把伞都偏到我这边')
+    assert.equal(await writer.locator('#nudge').textContent(), '')
+    assert.match(await writer.locator('#covers summary').textContent(), /偏过来的伞/)
+    // Leaving reloads the home page, so an unsent draft asks first.
+    let asked = ''
+    writer.once('dialog', (dialog) => {
+      asked = dialog.message()
+      dialog.dismiss()
+    })
+    await go(writer, 'return')
+    assert.match(asked, /还没包好/)
+    assert.equal(await writer.locator('#memory').inputValue(), '那天下大雨，你把伞都偏到我这边')
+    await writer.locator('#covers summary').click()
+    await writer.keyboard.press('Escape')
+    assert.equal(await writer.locator('#covers').evaluate((el) => el.open), false)
+    assert.equal(await writer.locator('#memory').inputValue(), '那天下大雨，你把伞都偏到我这边')
+    await writer.locator('#from').fill('小川')
+    await writer.locator('button[type=submit]').click()
+    await writer.getByRole('heading', { name: coverTitle('小川') }).waitFor()
+    await go(writer, 'write')
+    await writer.keyboard.press('Escape')
+    await writer.locator('#strip').waitFor()
+    await go(writer, 'write')
+    await go(writer, 'cover')
+    await go(writer, 'read')
+    await go(writer, 'share')
+    assert.equal(decodeGift(new URL(await link(writer)).hash)?.kind, 'umbrella')
+    await go(writer, 'home')
+    await writer.locator('.year-letters').waitFor()
+    assert.equal(writer.url(), base)
+    await writer.context().close()
     const legacy = await client()
     await legacy.goto(base + old)
     await legacy.getByRole('button', { name: '拆开贺卡' }).click()
@@ -289,8 +471,10 @@ async function suite(browser, engine, width, height, path) {
     engine,
     width,
     path,
-    engine === 'chromium' ? 'clipboard link and reply' : 'manual copy',
-    'write, preview, link, copy fallback, clean reader, reload, PNG, reply, close',
+    engine === 'chromium' ? 'clipboard text, link and reply' : 'manual copy',
+    'home entry, write, preview, share address and title, copy fallbacks,',
+    main || width === 320 ? 'cover picture' + (jsQR ? ' with decoded QR,' : ' (QR decode skipped: no jsqr),') : '',
+    'clean reader, reload, two-step reading, PNG, which-line reply, close',
     width === 390
       ? 'special characters, invalid, paste limit, optional fields, legacy v1/book'
       : 'reduced motion',
@@ -327,6 +511,8 @@ async function allStories(browser, engine) {
     if (engine === 'chromium') await writer.screenshot({ path: output + '/cover-' + id + '.png' })
     await writer.locator('#strip').tap()
     assert.equal(await writer.locator('.note h1').textContent(), story.memory)
+    assert.equal(await writer.locator('.note p').count(), 0)
+    await unfold(writer)
     assert.equal(await writer.locator('.note p').first().textContent(), story.body)
     assert.equal(await writer.locator('.note p').last().textContent(), story.sign)
     if (engine === 'chromium') {
@@ -340,7 +526,7 @@ async function allStories(browser, engine) {
       await go(writer, 'read')
     }
     await go(writer, 'write')
-    assert.match(await writer.locator('.chosen').textContent(), new RegExp(story.title))
+    assert.match(await writer.locator('#covers summary').textContent(), new RegExp(story.title))
     const memory = '那天，' + story.memory
     await writer.locator('#memory').fill(memory)
     await writer.locator('#from').fill(story.from)
@@ -348,9 +534,9 @@ async function allStories(browser, engine) {
     await writer.locator('button[type=submit]').click()
     await go(writer, 'read')
     await go(writer, 'share')
-    const link = await writer.locator('#link').inputValue()
-    assert.equal(decodeGift(new URL(link).hash)?.kind, id)
-    assert.ok(link.startsWith(base + '#gift1='))
+    const sent = await link(writer)
+    assert.equal(decodeGift(new URL(sent).hash)?.kind, id)
+    assert.ok(sent.startsWith(base + '#gift1='))
     const reader = await browser.newPage({
       viewport: { width: 320, height: 568 },
       hasTouch: true,
@@ -365,7 +551,7 @@ async function allStories(browser, engine) {
       if (!req.url().startsWith(base) || req.url().includes('?')) problems.push('unexpected URL')
       if (/\.(svg|webp)$/.test(req.url())) images.add(req.url())
     })
-    await reader.goto(link)
+    await reader.goto(sent)
     await reader.locator('.stage img').evaluate((el) => el.decode())
     assert.deepEqual([...images], [image])
     assert.equal(await reader.locator('.note,.shelf').count(), 0)
@@ -417,6 +603,10 @@ try {
     ['chromium', chromium, process.env.PLAYWRIGHT_EXECUTABLE_PATH],
     ['webkit', webkit, process.env.WEBKIT_EXECUTABLE_PATH],
   ]) {
+    if (!engines.includes(engine)) {
+      console.log('SKIP', engine, '(not in GIFT_ENGINES)')
+      continue
+    }
     const browser = await type.launch({ executablePath })
     try {
       for (const args of [

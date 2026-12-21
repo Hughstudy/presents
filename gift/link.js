@@ -1,6 +1,8 @@
 import { byKind } from './stories.js'
 // This format is readable by anyone who gets the URL. Never place the tuple
-// in page metadata, request parameters, a title, a log or persisted storage.
+// in page metadata, request parameters, a log or persisted storage. The only
+// field allowed in the page title is the sender's name (see coverTitle).
+// The sender's name is optional here so that older links keep opening.
 const prefix = '#gift1='
 export const limits = { to: 8, from: 8, memory: 60, body: 96 }
 const fields = Object.keys(limits)

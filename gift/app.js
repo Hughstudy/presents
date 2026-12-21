@@ -2,15 +2,37 @@ import './style.css'
 import { art } from './art.js'
 import { encodeGift, decodeGift, linkFor, limits } from './link.js'
 import { byKind, stories } from './stories.js'
+import {
+  coverTitle,
+  detailHint,
+  letterLines,
+  needsDetail,
+  pickCover,
+  remembered,
+  replyFor,
+  shareText,
+} from './words.js'
 
-const wrapGift = (data) => ({ ...data, hook: ['有件小事，', '我一直记得。'], sign: '' })
+const brandTitle = '岁岁有你 · 一件我还记得的小事'
+const fields = Object.keys(limits)
 let received = null,
   sample = stories[0],
   custom = null,
   writing = 'noodle',
+  // The writer chose this cover; stop matching it to what they type.
+  picked = false,
+  // Opened from the home page's write button (or #write), not from a letter.
+  writeOnly = false,
   page = 'cover',
   pending = null,
   reply = '',
+  // The sentence or quick answer the reader tapped on the reply page.
+  chosen = null,
+  // The second half of the letter has been unfolded.
+  revealed = false,
+  // The address to put back after the share page showed the gift link.
+  shareFrom = null,
+  poster = null,
   draft = { to: '', from: '', memory: '', body: '' }
 const app = document.querySelector('#app')
 const esc = (t) =>
@@ -34,6 +56,8 @@ const icon = (name, size = 19) =>
     down: 'M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4',
     copy: 'M9 9h12v12H9zM14 5V3H3v11h2',
     right: 'M3 12h18m-7-7 7 7-7 7',
+    more: 'M5 9l7 7 7-7',
+    image: 'M3 4h18v16H3zM3 16l5-5 5 5 3-3 5 5M15.5 8.5h.01',
   }[name] +
   '"/></svg>'
 const brand =
@@ -43,8 +67,24 @@ const brand =
     (_, i) => '<ellipse cx="20" cy="10" rx="5.7" ry="9" transform="rotate(' + 45 * i + ' 20 20)"/>',
   ).join('') +
   '</g><rect x="15.7" y="15.7" width="8.6" height="8.6" rx="1" fill="#ffce4e" transform="rotate(45 20 20)"/></svg>岁岁有你</span>'
+const sparkPaths = [
+  [
+    'currentColor',
+    'M45 22q1 22 17 24-16 2-17 24-2-22-18-24 16-2 18-24M310 185q1 14 13 16-12 1-13 16-2-15-12-16 10-2 12-16M83 202q0 13 10 14-10 1-10 14-2-13-11-14 10-2 11-14',
+  ],
+  [
+    '#fff9ce',
+    'M80 40q1 15 11 17-11 1-11 15-2-13-11-15 9-2 11-17M310 61q1 25 18 27-17 1-18 26-2-25-19-26 17-2 19-27M36 155q1 14 11 15-10 1-11 15-1-14-10-15 9-1 10-15',
+  ],
+]
+const sparkStroke = 'M42 122l-16-11m26-4-6-14m229 134 12 14m-25-6 4 11'
 const spark =
-  '<svg aria-hidden="true" class="spark" viewBox="0 0 352 278"><path fill="currentColor" d="M45 22q1 22 17 24-16 2-17 24-2-22-18-24 16-2 18-24M310 185q1 14 13 16-12 1-13 16-2-15-12-16 10-2 12-16M83 202q0 13 10 14-10 1-10 14-2-13-11-14 10-2 11-14"/><path fill="#fff9ce" d="M80 40q1 15 11 17-11 1-11 15-2-13-11-15 9-2 11-17M310 61q1 25 18 27-17 1-18 26-2-25-19-26 17-2 19-27M36 155q1 14 11 15-10 1-11 15-1-14-10-15 9-1 10-15"/><path d="M42 122l-16-11m26-4-6-14m229 134 12 14m-25-6 4 11" stroke="currentColor" stroke-linecap="round" stroke-width="4" fill="none"/></svg>'
+  '<svg aria-hidden="true" class="spark" viewBox="0 0 352 278">' +
+  sparkPaths.map(([fill, d]) => '<path fill="' + fill + '" d="' + d + '"/>').join('') +
+  '<path d="' +
+  sparkStroke +
+  '" stroke="currentColor" stroke-linecap="round" stroke-width="4" fill="none"/></svg>'
+const swoosh = 'M4 13 Q40 5 117 8 T198 5 Q157 15 104 13 T4 18Z'
 const arrow =
   '<svg aria-hidden="true" width="43" height="20" viewBox="0 0 43 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M1 10H40M31 2l10 8-10 8"/></svg>'
 const pic = (kind, alt = '') => '<img draggable="false" alt="' + alt + '" src="' + art[kind] + '">'
@@ -59,7 +99,8 @@ const button = (action, label, ic, css = '') =>
   '</button>'
 const current = () => custom || received || sample
 const browse = () => button('browse', '回到年信', 'back')
-const home = '<a href="' + esc(location.pathname) + '" class="home-link">' + icon('back') + '祝福历首页</a>'
+const homeButton = () => button('home', '回到首页', 'back')
+const home = '<a href="' + esc(location.pathname) + '" class="home-link">' + icon('back') + '首页</a>'
 const bar = (btn) =>
   '<nav><a aria-label="岁岁有你 首页" href="' +
   esc(location.pathname) +
@@ -68,6 +109,9 @@ const bar = (btn) =>
   '</a>' +
   btn +
   '</nav>'
+const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+// A name, or "TA" with the spaces it needs between Chinese characters.
+const name = (n) => (n ? esc(n) : ' TA ')
 
 // A direct link has no originating list entry. Return to the matching day
 // without exposing the previous page or saving any of the gift's text.
@@ -80,36 +124,92 @@ function backToLetters() {
   history.replaceState({ letterKind: story?.kind, showLetters: true }, '', location.pathname)
   location.reload()
 }
+// The write page opened from the home page goes back to the top of it.
+function goHome() {
+  if (history.state?.fromLetters) {
+    history.back()
+    return
+  }
+  history.replaceState(null, '', location.pathname)
+  location.reload()
+}
+// Going home reloads the page, so a draft that was never wrapped would be lost.
+function leaveWriting() {
+  if (fields.some((key) => draft[key].trim()) && !confirm('写的内容还没包好，回首页就没有了。确定离开吗？')) return
+  goHome()
+}
 const back = button('read', '回到信里', 'back')
 const sign = (s) => (s.from ? '—— ' + s.from : '新年好')
 const greeting = (s) => (s.to ? s.to + '，' : '') + '过年好！'
 function cover(s) {
-  const dedication = (s.from ? s.from + ' 给 ' : '送给 ') + (s.to || '你') + ' 的新春小礼'
+  const note = s.to ? '写给 ' + s.to : '一封新年信'
   return (
     bar(custom ? button('write', '修改内容', 'write') : received ? home : browse()) +
     '<main class="pack"><div class="body" data-go="tear"><div class="from">' +
-    esc(dedication) +
+    esc(note) +
     '</div>' +
-    '<h1 tabindex="-1">' +
-    esc(s.hook[0]) +
-    '<br><span>' +
-    esc(s.hook[1]) +
-    '<svg viewBox="0 0 200 20" preserveAspectRatio="none" aria-hidden="true"><path d="M4 13 Q40 5 117 8 T198 5 Q157 15 104 13 T4 18Z" fill="currentColor"/></svg></span></h1>' +
+    // One sentence for screen readers, three lines on screen.
+    '<h1 tabindex="-1" aria-label="' +
+    esc(coverTitle(s.from)) +
+    '"><span class="lead">' +
+    esc((s.from || '有人') + '给你留了') +
+    '</span>一件去年<br><span class="hl">没说的小事<svg viewBox="0 0 200 20" preserveAspectRatio="none" aria-hidden="true"><path d="' +
+    swoosh +
+    '" fill="currentColor"/></svg></span></h1>' +
     '<div class="stage">' +
     spark +
     pic(s.kind, byKind.get(s.kind).title) +
     '</div></div>' +
-    '<button id="strip" class="strip" data-go="tear" aria-label="拆开新春小礼，点一下或向右撕开">拆开看看' +
+    '<button id="strip" class="strip" data-go="tear" aria-label="拆开这件小事，点一下或向右撕开">拆开看看' +
     arrow +
     '</button></main>' +
-    '<div class="foot">' +
+    // A received letter offers nothing else before it is opened.
+    (received && !custom
+      ? ''
+      : '<div class="foot">' +
+        (custom ? button('read', '预览正文', 'right') : button('write', '用这张图写一件', 'write')) +
+        '</div>')
+  )
+}
+function rest(s) {
+  return (
+    (s.body ? '<p>' + esc(s.body) + '</p>' : '') +
+    (s.sign ? '<p>' + esc(s.sign) + '</p>' : '') +
+    '<div class="by"><b>' +
+    esc(sign(s)) +
+    '</b><span class="stamp">春</span></div>'
+  )
+}
+function choices(s, later = false) {
+  return (
+    '<div class="choices' +
+    (later ? ' later' : '') +
+    '">' +
     (custom
-      ? button('read', '预览正文', 'right')
-      : button('write', received ? '我也写一份' : '用这张图写一份', 'write')) +
+      ? button('share', '送出这件小事', 'right', 'action') + button('write', '修改内容', 'write', 'alt')
+      : received
+        ? button('reply', '回一句「原来你还记得」', 'reply', 'action wide')
+        : button('save', '留张小签', 'keep', 'action') + button('write', '用这张图写一件', 'write', 'alt')) +
+    '</div>'
+  )
+}
+function readFoot(folded) {
+  const save = folded ? '' : button('save', '留张小签', 'keep')
+  return (
+    '<div class="foot quiet">' +
+    (custom
+      ? folded
+        ? button('write', '修改内容', 'write')
+        : save
+      : received
+        ? save + button('finish', '就读到这里')
+        : button('finish', '就读到这里')) +
     '</div>'
   )
 }
 function read(s) {
+  // The memory comes first; the rest waits behind a fold until the reader asks.
+  const folded = !!s.body && !revealed
   return (
     bar(
       custom
@@ -127,23 +227,43 @@ function read(s) {
     '<h1 tabindex="-1">' +
     esc(s.memory) +
     '</h1>' +
-    (s.body ? '<p>' + esc(s.body) + '</p>' : '') +
-    (s.sign ? '<p>' + esc(s.sign) + '</p>' : '') +
-    '<div class="by"><b>' +
-    esc(sign(s)) +
-    '</b><span class="stamp">春</span></div></div></article>' +
-    '<div class="choices">' +
-    (custom
-      ? button('share', '分享这份礼物', 'right', 'action') + button('write', '修改内容', 'write', 'alt')
-      : button('save', '留张小签', 'keep', 'action') +
-        (received
-          ? button('reply', '回一句', 'reply', 'alt')
-          : button('write', '用这张图写', 'write', 'alt'))) +
-    '</div></main>' +
-    '<div class="foot quiet">' +
-    (custom ? button('save', '留张小签', 'keep') : button('finish', '就读到这里')) +
-    '</div>'
+    (folded
+      ? '<button type="button" class="more" data-go="more">还有一句' + icon('more', 18) + '</button>'
+      : '<div class="rest" tabindex="-1">' + rest(s) + '</div>') +
+    '</div></article>' +
+    (folded ? '' : choices(s)) +
+    '</main>' +
+    readFoot(folded)
   )
+}
+function unfold() {
+  const fold = app.querySelector('.more')
+  if (!fold || revealed) return
+  revealed = true
+  const s = current()
+  const part = document.createElement('div')
+  part.className = 'rest'
+  part.tabIndex = -1
+  part.innerHTML = rest(s)
+  app.querySelector('.letter').insertAdjacentHTML('beforeend', choices(s, true))
+  app.querySelector('.foot.quiet').outerHTML = readFoot(false)
+  if (reduced()) {
+    fold.replaceWith(part)
+    part.focus({ preventScroll: true })
+    return
+  }
+  const wrap = document.createElement('div')
+  wrap.className = 'rest-wrap closed'
+  wrap.append(part)
+  fold.replaceWith(wrap)
+  part.focus({ preventScroll: true })
+  // Let the folded state paint once, so the sheet grows instead of jumping.
+  void wrap.offsetHeight
+  wrap.classList.remove('closed')
+  setTimeout(() => {
+    wrap.classList.add('open')
+    if (part.isConnected) part.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+  }, 600)
 }
 function end(s) {
   return (
@@ -154,63 +274,125 @@ function end(s) {
     (s.to ? esc(s.to) + '，' : '') +
     '新年快乐。</h1><p class="small">合上这页就好。</p><div class="foot">' +
     button('read', '再读一遍', 'back') +
-    button('write', custom ? '接着改' : '我也写一份', 'write') +
+    button('write', custom ? '接着改' : '我也写一件', 'write') +
     '</div></main>'
+  )
+}
+const coverLine = () => '封面上会写「' + (draft.from.trim() || '你的名字') + '给你留了一件去年没说的小事」'
+function coverSummary() {
+  return (
+    '<img alt="" src="' +
+    art[writing] +
+    '"><span>封面 · <b>' +
+    esc(byKind.get(writing).title) +
+    '</b></span><span class="swap">换一张' +
+    icon('more', 16) +
+    '</span>'
   )
 }
 function write() {
   return (
     bar(button(custom ? 'cover' : 'return', '返回', 'back')) +
-    '<main class="panel"><h1 tabindex="-1">有件小事，我还记得。</h1><p class="small">' +
-    esc(byKind.get(writing).prompt) +
-    '</p>' +
-    '<form id="compose" autocomplete="off"><label for="memory">你记得的小事<span class="counter" id="memory-count">' +
+    '<main class="panel compose"><h1 tabindex="-1" class="phrased">去年有没有一个<wbr>很小的瞬间，<wbr>你现在想起来还会笑？</h1>' +
+    '<p class="small">写一件就够，不用写成感谢信。</p>' +
+    '<form id="compose" autocomplete="off" novalidate><label for="memory">那件小事<span class="counter" id="memory-count">' +
     draft.memory.length +
     ' / 60</span></label>' +
-    '<textarea id="memory" name="memory" rows="2" required maxlength="60" placeholder="那天，你……">' +
+    '<textarea id="memory" name="memory" rows="3" maxlength="60" aria-describedby="nudge" placeholder="哪天、在哪、TA 说了句什么……&#10;比如：上次你说只吃一口，最后把我半碗面都吃完了。">' +
     esc(draft.memory) +
     '</textarea>' +
-    '<label for="body">想说的话 <em>选填</em><span class="counter" id="body-count">' +
+    '<p class="nudge" id="nudge" aria-live="polite">' +
+    (needsDetail(draft.memory) ? detailHint : '') +
+    '</p>' +
+    '<label for="body">其实那天我… <em>选填</em><span class="counter" id="body-count">' +
     draft.body.length +
     ' / 96</span></label>' +
-    '<textarea id="body" name="body" rows="2" maxlength="96" placeholder="其实我当时……">' +
+    '<textarea id="body" name="body" rows="2" maxlength="96" placeholder="那天其实我心情很差。你没追问，就陪我吃完了。谢谢你。">' +
     esc(draft.body) +
     '</textarea>' +
-    '<div class="fields"><div><label for="to">写给谁 <em>选填</em></label><input name="to" id="to" autocomplete="off" maxlength="8" placeholder="称呼" value="' +
-    esc(draft.to) +
-    '"></div>' +
-    '<div><label for="from">你是谁 <em>选填</em></label><input id="from" name="from" autocomplete="off" maxlength="8" placeholder="署名" value="' +
+    '<div class="fields"><div><label for="from">你的署名</label><input id="from" name="from" autocomplete="off" maxlength="8" aria-required="true" aria-describedby="cover-line" placeholder="TA 平时怎么叫你" value="' +
     esc(draft.from) +
+    '"></div>' +
+    '<div><label for="to">写给谁 <em>选填</em></label><input name="to" id="to" autocomplete="off" maxlength="8" placeholder="称呼" value="' +
+    esc(draft.to) +
     '"></div></div>' +
-    '<label class="chosen">' +
-    pic(writing) +
-    '<span>封面</span><select id="art-choice" aria-label="换封面">' +
-    stories
-      .map(
-        ({ kind, title }) =>
-          '<option value="' + kind + '"' + (kind === writing ? ' selected' : '') + '>' + title + '</option>',
-      )
-      .join('') +
-    '</select></label>' +
-    '<div id="warning" role="alert"></div><button type="submit" class="action full">预览这份礼物' +
+    '<p class="small cover-line" id="cover-line">' +
+    esc(coverLine()) +
+    '</p>' +
+    '<details class="covers" id="covers"><summary>' +
+    coverSummary() +
+    '</summary><div class="cover-grid" role="group" aria-label="选一张封面"></div></details>' +
+    '<div id="warning" role="alert"></div><button type="submit" class="action full">包好，看看 TA 收到的样子' +
     icon('right') +
-    '</button><p class="small center">请用虚构内容试写。预览不会发送或保存。</p></form></main>'
+    '</button></form></main>'
   )
+}
+function setCover(kind) {
+  writing = kind
+  const summary = app.querySelector('#covers summary')
+  if (summary) summary.innerHTML = coverSummary()
+  for (const el of app.querySelectorAll('[data-cover]')) el.setAttribute('aria-pressed', el.dataset.cover === kind)
+}
+// Until the writer picks one, the cover follows the words in the letter.
+function matchCover() {
+  if (picked) return
+  const next = pickCover(draft.memory + '\n' + draft.body, writing)
+  if (next !== writing) setCover(next)
 }
 function response(s) {
   return (
     bar(back) +
-    '<main class="panel"><h1 tabindex="-1">给' +
-    esc(s.from || '对方') +
-    '回一句</h1><p class="small">想说什么就写什么。也可以什么都不回。</p>' +
-    '<label for="reply">你的话</label><textarea id="reply" maxlength="160" rows="4" placeholder="我还记得……">' +
+    '<main class="panel ask"><h1 tabindex="-1">哪一句让你觉得，这是写给你的？</h1><p class="small">点一句就能回给' +
+    (s.from ? esc(s.from) : ' TA') +
+    '，不回也没关系。</p>' +
+    '<div class="lines" role="group" aria-label="信里的句子">' +
+    letterLines(s)
+      .map(
+        (line, i) =>
+          '<button type="button" class="line" data-line="' +
+          i +
+          '" aria-pressed="' +
+          (chosen === i) +
+          '">' +
+          esc(line.text) +
+          '</button>',
+      )
+      .join('') +
+    '</div><div class="quick">' +
+    '<button type="button" class="chip" data-quick="remember" aria-pressed="' +
+    (chosen === 'remember') +
+    '">原来你还记得</button>' +
+    '<button type="button" class="chip" data-quick="none" aria-pressed="' +
+    (chosen === 'none') +
+    '">都不是</button></div>' +
+    '<label for="reply">回给' +
+    name(s.from) +
+    '的话</label><textarea id="reply" maxlength="160" rows="3" placeholder="点上面一句，或者自己写">' +
     esc(reply) +
     '</textarea>' +
     button('copy', '复制这句话', 'copy', 'action full') +
-    '<div role="status" class="status">复制后自己粘贴到聊天里，这里不会发送。</div></main><div class="foot">' +
+    '<div role="status" class="status" id="reply-status">复制后自己粘贴到聊天里，这里不会发送。</div></main><div class="foot">' +
     button('finish', '先不回了') +
     '</div>'
   )
+}
+function answer(choice) {
+  const field = app.querySelector('#reply')
+  const status = app.querySelector('#reply-status')
+  chosen = choice
+  if (typeof choice === 'number') reply = replyFor(letterLines(current())[choice])
+  else reply = choice === 'remember' ? remembered : ''
+  field.value = reply
+  for (const el of app.querySelectorAll('[data-line],[data-quick]'))
+    el.setAttribute('aria-pressed', (el.dataset.line ?? el.dataset.quick) === String(choice))
+  status.textContent =
+    choice === 'none' ? '没关系，想说什么就写什么，也可以直接合上。' : '可以再改改，然后复制到聊天里。'
+  if (reply) {
+    field.classList.remove('filled')
+    void field.offsetWidth
+    field.classList.add('filled')
+    field.scrollIntoView({ block: 'nearest', behavior: reduced() ? 'auto' : 'smooth' })
+  }
 }
 function save() {
   return (
@@ -221,26 +403,46 @@ function save() {
   )
 }
 function share(s) {
-  const url = linkFor(s, location.href)
+  const url = linkFor(s, shareFrom || location.href)
+  const ready = poster?.url === url
   return (
     bar(back) +
-    '<main class="panel">' +
+    '<main class="panel send">' +
     '<img class="preview-thumb" alt="" src="' +
     art[s.kind] +
     '">' +
-    '<h1 class="center" tabindex="-1">把这件小事送给 TA</h1>' +
-    '<div class="share-note"><strong>在私密预览中，只有获准访问的人能打开网页。</strong>链接本身包含可读的称呼和祝福，没有加密。任何拿到链接的人都能提取内容或转发，发出后无法撤回。</div>' +
-    '<label for="link">分享链接</label><textarea id="link" class="share-link" readonly rows="2" spellcheck="false">' +
-    esc(url) +
+    '<h1 class="center" tabindex="-1">把这件小事送给' +
+    name(s.to) +
+    '</h1>' +
+    '<p class="small center">链接里装着这封信，只发给 TA 一个人就好。</p>' +
+    '<label for="share-text">发到微信的话</label><textarea id="share-text" class="share-link" readonly rows="4" spellcheck="false">' +
+    esc(shareText(s, url)) +
     '</textarea>' +
-    button('copyLink', '复制分享链接', 'copy', 'action full') +
-    '<div class="status" role="status">复制后发给对方，请保留完整链接。</div>' +
+    button('copyText', '复制文案和链接', 'copy', 'action full') +
+    '<div class="status" role="status" id="copy-status">粘贴到和 TA 的聊天里，链接要完整。</div>' +
+    '<div class="center">' +
+    button('copyLink', '只复制链接', '', 'text-link') +
+    '</div>' +
+    '<section class="poster" aria-labelledby="poster-title"><h2 id="poster-title">想先发一张封面图？</h2>' +
+    '<p class="small">图上只有你的署名和一个二维码，不露信里的内容。先发图，再发链接，TA 会更想拆。</p>' +
+    (ready ? '' : button('poster', '生成封面图', 'image', 'alt full')) +
+    '<p role="status" class="status" id="poster-status">' +
+    (ready ? '长按图片，可以保存，或直接发给 TA。' : '') +
+    '</p><img class="shot" id="poster-png" alt="封面图：' +
+    esc(coverTitle(s.from)) +
+    '"' +
+    (ready ? ' src="' + poster.uri + '"' : ' hidden') +
+    '><a class="alt full" id="poster-dl" download="一件小事-封面.png"' +
+    (ready ? ' href="' + poster.uri + '"' : ' hidden') +
+    '>' +
+    icon('down') +
+    '下载封面图</a></section>' +
     '<div class="foot">' +
     button('cover', '看封面') +
     button('write', '修改内容') +
     '</div></main>' +
     '<div class="foot">' +
-    (received ? button('reset', '回到来信', 'back') : browse()) +
+    (received ? button('reset', '回到来信', 'back') : writeOnly ? homeButton() : browse()) +
     '</div>'
   )
 }
@@ -255,6 +457,21 @@ function invalid() {
   )
 }
 
+// While the writer is on the share page, the address bar holds the gift link,
+// so WeChat's own "send to friend" menu forwards the letter instead of this page.
+function address(key) {
+  if (key === 'share' && custom) {
+    if (!shareFrom) shareFrom = location.href
+    history.replaceState(history.state, '', linkFor(custom, shareFrom))
+  } else if (shareFrom) {
+    history.replaceState(history.state, '', shareFrom)
+    shareFrom = null
+  }
+  // Only the sender's name may reach the title, never the letter itself.
+  document.title =
+    key === 'share' && custom ? coverTitle(custom.from) : received ? coverTitle(received.from) : brandTitle
+}
+
 let prior = 'cover'
 function show(key, initial = false) {
   if (pending) {
@@ -264,6 +481,7 @@ function show(key, initial = false) {
   const s = current()
   if (key === 'write' && !custom) prior = page
   page = key
+  address(key)
   document.body.className = byKind.get(s.kind).tone
   app.innerHTML = { cover, read, finish: end, write, reply: response, save, share, invalid }[key](s)
   window.scrollTo(0, 0)
@@ -278,7 +496,7 @@ function show(key, initial = false) {
 function tear() {
   const front = document.querySelector('.pack')
   if (!front || pending) return
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  if (reduced()) {
     show('read')
     return
   }
@@ -303,6 +521,29 @@ function tear() {
   })
   pending = setTimeout(stop, 545)
 }
+// Try the Clipboard API, then a selected field (some in-app browsers only allow
+// that), and finally leave the text selected for a long press.
+async function copy(text, field, status, done, manual) {
+  try {
+    await navigator.clipboard.writeText(text)
+    status.textContent = done
+    return
+  } catch {
+    /* fall back to the selection below */
+  }
+  const start = Math.max(0, field.value.indexOf(text))
+  field.focus()
+  field.select()
+  field.setSelectionRange(start, start + text.length)
+  let copied = false
+  try {
+    copied = document.execCommand('copy')
+  } catch {
+    copied = false
+  }
+  status.textContent = copied ? done : manual
+  if (!copied) field.scrollIntoView({ block: 'center' })
+}
 let drag = null
 app.addEventListener('pointerdown', (e) => {
   const el = e.target.closest('#strip')
@@ -314,7 +555,7 @@ app.addEventListener('pointerdown', (e) => {
 app.addEventListener('pointermove', (e) => {
   if (!drag || e.pointerId !== drag.id) return
   const d = Math.max(0, e.clientX - drag.x)
-  if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
+  if (!reduced())
     drag.el.style.transform =
       'translateX(' + Math.min(d, 55) * 0.28 + 'px) rotate(' + -Math.min(d, 55) * 0.05 + 'deg)'
 })
@@ -339,11 +580,37 @@ app.addEventListener('click', async (e) => {
     ignoreClick = false
     return
   }
+  const pick = e.target.closest('[data-cover]')
+  if (pick && byKind.has(pick.dataset.cover)) {
+    picked = true
+    setCover(pick.dataset.cover)
+    const details = app.querySelector('#covers')
+    details.open = false
+    details.querySelector('summary').focus()
+    return
+  }
+  const line = e.target.closest('[data-line],[data-quick]')
+  if (line) {
+    answer(line.dataset.line ? Number(line.dataset.line) : line.dataset.quick)
+    return
+  }
   const el = e.target.closest('[data-go]')
   if (!el) return
   const k = el.dataset.go
   if (k === 'tear') {
     tear()
+    return
+  }
+  if (k === 'more') {
+    unfold()
+    return
+  }
+  if (k === 'home') {
+    goHome()
+    return
+  }
+  if (k === 'return' && writeOnly && !custom) {
+    leaveWriting()
     return
   }
   if (k === 'browse' || (k === 'finish' && !received)) {
@@ -353,39 +620,76 @@ app.addEventListener('click', async (e) => {
   if (k === 'reset') {
     custom = null
     reply = ''
+    chosen = null
     show('cover')
     return
   }
   if (k === 'write') {
-    if (!custom) writing = current().kind
+    if (!custom) {
+      writing = current().kind
+      // "用这张图写" keeps the sample's picture; a reply to a letter starts from it.
+      picked = !received && !writeOnly
+    }
     show('write')
     return
   }
-  if (k === 'copy' || k === 'copyLink') {
-    const isLink = k === 'copyLink'
-    const field = document.querySelector(isLink ? '#link' : '#reply')
-    const status = app.querySelector('[role=status]')
+  if (k === 'copy') {
+    const field = app.querySelector('#reply')
+    const status = app.querySelector('#reply-status')
     if (!field.value.trim()) {
-      status.textContent = '先写一句，或直接合上。'
+      status.textContent = '先选一句，或者自己写一句。也可以直接合上。'
       field.focus()
       return
     }
-    try {
-      await navigator.clipboard.writeText(field.value)
-      status.textContent = isLink ? '链接已复制。请确认对方有预览权限。' : '已复制。可以粘贴到聊天里了。'
-    } catch {
-      status.textContent = isLink
-        ? '自动复制失败。请长按上面的链接，全选后复制。'
-        : '请长按文字，全选后复制。'
-      field.focus()
-      field.select()
-      field.setSelectionRange(0, field.value.length)
-      field.scrollIntoView({ block: 'center' })
-    }
+    await copy(field.value, field, status, '已复制。可以粘贴到聊天里了。', '请长按文字，全选后复制。')
+    return
+  }
+  if (k === 'copyText' || k === 'copyLink') {
+    const field = app.querySelector('#share-text')
+    const url = linkFor(custom, shareFrom || location.href)
+    await copy(
+      k === 'copyLink' ? url : field.value,
+      field,
+      app.querySelector('#copy-status'),
+      k === 'copyLink' ? '链接已复制，去微信里粘贴给 TA。' : '已复制。去微信里粘贴给 TA 吧。',
+      k === 'copyLink'
+        ? '自动复制失败。请长按选中的链接，再复制。'
+        : '自动复制失败。请长按上面的文字，全选后复制。',
+    )
+    return
+  }
+  if (k === 'poster') {
+    makePoster(el)
     return
   }
   show(k === 'return' ? prior : k)
 })
+// The cover pictures load only when the writer opens the picker.
+app.addEventListener(
+  'toggle',
+  (e) => {
+    if (e.target.id !== 'covers' || !e.target.open) return
+    const grid = e.target.querySelector('.cover-grid')
+    if (grid.childElementCount) return
+    grid.innerHTML = stories
+      .map(
+        ({ kind, title }) =>
+          '<button type="button" data-cover="' +
+          kind +
+          '" aria-pressed="' +
+          (kind === writing) +
+          '" aria-label="' +
+          esc(title) +
+          '" title="' +
+          esc(title) +
+          '"><img alt="" src="' +
+          art[kind] +
+          '"></button>',
+      )
+      .join('')
+  },
+  true,
+)
 // Do not let native maxlength silently drop the end of a pasted story.
 app.addEventListener('paste', (e) => {
   const field = e.target
@@ -394,50 +698,61 @@ app.addEventListener('paste', (e) => {
   const total = field.value.length - (field.selectionEnd - field.selectionStart) + pasted.length
   if (total <= field.maxLength) return
   e.preventDefault()
-  const warning = document.querySelector(field.id === 'reply' ? '[role=status]' : '#warning')
+  const warning = document.querySelector(field.id === 'reply' ? '#reply-status' : '#warning')
   warning.textContent = '这段话太长了，没有粘贴。这一栏最多 ' + field.maxLength + ' 字，请缩短后再试。'
   warning.scrollIntoView({ block: 'nearest' })
 })
-app.addEventListener('change', (e) => {
-  if (e.target.id !== 'art-choice' || !byKind.has(e.target.value)) return
-  writing = e.target.value
-  app.querySelector('.chosen img').src = art[writing]
-  app.querySelector('.panel .small').textContent = byKind.get(writing).prompt
-})
 app.addEventListener('input', (e) => {
-  if (e.target.id === 'reply')
-    app.querySelector('[role=status]').textContent = '复制后自己粘贴到聊天里，这里不会发送。'
-  if (e.target.id === 'reply') reply = e.target.value
-  if (e.target.name) {
-    const { name, value } = e.target
-    draft[name] = value
-    const counter = document.getElementById(name + '-count')
-    if (counter) counter.textContent = value.length + ' / ' + limits[name]
-    document.getElementById('warning').textContent = ''
-    e.target.setCustomValidity('')
+  const field = e.target
+  if (field.id === 'reply') {
+    reply = field.value
+    app.querySelector('#reply-status').textContent = '复制后自己粘贴到聊天里，这里不会发送。'
+    return
   }
+  if (!fields.includes(field.name)) return
+  const { name: key, value } = field
+  draft[key] = value
+  const counter = document.getElementById(key + '-count')
+  if (counter) counter.textContent = value.length + ' / ' + limits[key]
+  document.getElementById('warning').textContent = ''
+  field.setCustomValidity('')
+  if (key === 'memory') {
+    const nudge = document.getElementById('nudge')
+    const text = needsDetail(value) ? detailHint : ''
+    if (nudge.textContent !== text) nudge.textContent = text
+  }
+  if (key === 'memory' || key === 'body') matchCover()
+  if (key === 'from') document.getElementById('cover-line').textContent = coverLine()
 })
 app.addEventListener('submit', (e) => {
   e.preventDefault()
-  const fields = Object.fromEntries(new FormData(e.target))
-  for (const key of Object.keys(fields)) draft[key] = fields[key].trim()
-  if (!draft.memory) {
-    const f = e.target.elements.memory
-    f.setCustomValidity('写下一件你记得的小事就好。')
-    f.reportValidity()
+  const form = e.target
+  for (const key of fields) draft[key] = form.elements[key].value.trim()
+  const warning = document.getElementById('warning')
+  for (const [key, message] of [
+    ['memory', '写下一件你记得的小事就好。'],
+    ['from', '署个名吧，TA 会在封面上看到是谁记得这件事。'],
+  ]) {
+    if (draft[key]) continue
+    const field = form.elements[key]
+    field.setCustomValidity(message)
+    field.reportValidity()
+    warning.textContent = message
+    field.focus()
     return
   }
-  const gift = wrapGift({ ...draft, kind: writing })
+  const gift = { ...draft, kind: writing }
   try {
     encodeGift(gift)
   } catch (error) {
-    document.getElementById('warning').textContent =
+    warning.textContent =
       error.message === 'lines'
         ? '小事和想说的话各最多 6 行，删掉几处换行再试试。'
         : '请检查输入内容，称呼和署名各限 8 字，小事限 60 字，想说的话限 96 字。'
     return
   }
   custom = gift
+  revealed = false
   show('cover')
 })
 document.addEventListener('keydown', (e) => {
@@ -449,20 +764,36 @@ document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return
   if (pending) show('read')
   else if (page === 'save' || page === 'reply' || page === 'share') show('read')
-  else if (page === 'write') show(custom ? 'cover' : prior)
+  else if (page === 'write' && app.querySelector('#covers[open]')) {
+    app.querySelector('#covers').open = false
+    app.querySelector('#covers summary').focus()
+  } else if (page === 'write') custom ? show('cover') : writeOnly ? leaveWriting() : show(prior)
   else if (!received && !custom) backToLetters()
   else if (page === 'read') show(custom ? 'cover' : 'finish')
   else if (custom && page === 'cover') show('write')
 })
 
-async function makePrint(s, status) {
+const loaded = (src) => {
   const img = new Image()
-  img.src = art[s.kind]
-  await img.decode()
+  img.src = src
+  return img.decode().then(() => img)
+}
+function rounded(ctx, x, y, w, h, r) {
+  ctx.beginPath()
+  ctx.moveTo(x + r, y)
+  ctx.arcTo(x + w, y, x + w, y + h, r)
+  ctx.arcTo(x + w, y + h, x, y + h, r)
+  ctx.arcTo(x, y + h, x, y, r)
+  ctx.arcTo(x, y, x + w, y, r)
+  ctx.closePath()
+}
+const font = (n, w) => w + ' ' + n + 'px "PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif'
+
+async function makePrint(s, status) {
+  const img = await loaded(art[s.kind])
   const c = document.createElement('canvas')
   c.width = 1080
   const ctx = c.getContext('2d')
-  const font = (n, w) => w + ' ' + n + 'px "PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif'
   function lines(str, n, w = 500) {
     ctx.font = font(n, w)
     const rows = []
@@ -535,15 +866,212 @@ async function makePrint(s, status) {
     status.hidden = true
   }
 }
+
+async function makePoster(btn) {
+  const s = custom
+  const url = linkFor(s, shareFrom || location.href)
+  const status = app.querySelector('#poster-status')
+  btn.disabled = true
+  status.textContent = '正在生成封面图…'
+  try {
+    const uri = await drawCover(s, url)
+    poster = { url, uri }
+    if (!btn.isConnected) return
+    const image = app.querySelector('#poster-png'),
+      download = app.querySelector('#poster-dl')
+    image.src = download.href = uri
+    image.hidden = download.hidden = false
+    btn.remove()
+    status.textContent = '长按图片，可以保存，或直接发给 TA。'
+  } catch {
+    if (!btn.isConnected) return
+    btn.disabled = false
+    status.textContent = '暂时生成不了图片，直接发链接也一样。'
+  }
+}
+
+// A portrait cover for the chat: the sender's name, the picture and a QR code
+// for the same link. The letter's words never go on it.
+async function drawCover(s, url) {
+  const [{ default: qrcode }, img] = await Promise.all([import('qrcode-generator'), loaded(art[s.kind])])
+  const W = 1080,
+    H = 1440,
+    L = 54,
+    R = W - 54,
+    T = 54,
+    B = H - 54,
+    seam = 1010
+  const c = document.createElement('canvas')
+  c.width = W
+  c.height = H
+  const ctx = c.getContext('2d')
+  const css = getComputedStyle(document.body)
+  const v = (key) => css.getPropertyValue(key).trim()
+  const tone = byKind.get(s.kind).tone
+  const night = tone === 'lamp' || tone === 'dusk'
+  const ink = v('--front')
+  const strip = tone === 'sun' ? '#d83418' : night ? '#ffce58' : v('--border')
+  const stripInk = night ? '#182652' : '#fff9df'
+  const page = '#fbf2dd'
+  ctx.fillStyle = page
+  ctx.fillRect(0, 0, W, H)
+  ctx.save()
+  rounded(ctx, L, T, R - L, B - T, 18)
+  ctx.clip()
+  if (tone === 'lamp') {
+    const g = ctx.createLinearGradient(L, T, R, seam)
+    g.addColorStop(0, '#5b70b8')
+    g.addColorStop(1, '#303d77')
+    ctx.fillStyle = g
+  } else ctx.fillStyle = v('--sun')
+  ctx.fillRect(L, T, R - L, seam - T)
+  const sheen = ctx.createLinearGradient(L, T, R, seam)
+  sheen.addColorStop(0, 'rgba(255,246,217,.32)')
+  sheen.addColorStop(0.58, 'rgba(255,246,217,0)')
+  sheen.addColorStop(1, 'rgba(167,91,23,.12)')
+  ctx.fillStyle = sheen
+  ctx.fillRect(L, T, R - L, seam - T)
+  // The crimped top edge of the paper packet.
+  ctx.fillStyle = 'rgba(97,74,22,.09)'
+  for (let x = L + 4; x < R; x += 13) ctx.fillRect(x, T, 3, 36)
+  ctx.fillStyle = 'rgba(146,90,35,.16)'
+  ctx.fillRect(L, T + 36, R - L, 2)
+  ctx.fillStyle = strip
+  ctx.fillRect(L, seam, R - L, B - seam)
+  ctx.restore()
+  ctx.fillStyle = page
+  for (const x of [L, R]) {
+    ctx.beginPath()
+    ctx.arc(x, seam, 24, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  ctx.strokeStyle = night ? 'rgba(58,67,119,.6)' : 'rgba(255,245,187,.82)'
+  ctx.lineWidth = 4
+  ctx.setLineDash([18, 12])
+  ctx.beginPath()
+  ctx.moveTo(L + 44, seam + 3)
+  ctx.lineTo(R - 44, seam + 3)
+  ctx.stroke()
+  ctx.setLineDash([])
+
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'alphabetic'
+  ctx.fillStyle = ink
+  const note = s.to ? '写给 ' + s.to : '一封新年信'
+  ctx.font = font(38, 650)
+  ctx.fillText(note, W / 2, 170, 700)
+  const noteWidth = Math.min(ctx.measureText(note).width, 700)
+  ctx.globalAlpha = 0.65
+  ctx.fillRect(W / 2 - noteWidth / 2 - 66, 156, 42, 3)
+  ctx.fillRect(W / 2 + noteWidth / 2 + 24, 156, 42, 3)
+  ctx.globalAlpha = 1
+  ctx.font = font(60, 800)
+  ctx.fillText((s.from || '有人') + '给你留了', W / 2, 284, 900)
+  const title = '一件去年没说的小事'
+  ctx.font = font(88, 900)
+  const titleWidth = Math.min(ctx.measureText(title).width, 900)
+  const top = 450,
+    bottom = 975
+  const scale = Math.min((R - L - 40) / 352, (bottom - top) / 278)
+  // The underline and sparkles are decoration: a browser without SVG paths
+  // in canvas still gets the title, picture and QR code.
+  try {
+    ctx.save()
+    ctx.translate(W / 2 - titleWidth * 0.44, 408)
+    ctx.scale((titleWidth * 0.88) / 200, 1.2)
+    ctx.fillStyle = v('--wild')
+    ctx.fill(new Path2D(swoosh))
+    ctx.restore()
+    ctx.save()
+    ctx.translate(W / 2 - (352 * scale) / 2, top + (bottom - top - 278 * scale) / 2)
+    ctx.scale(scale, scale)
+    for (const [fill, d] of sparkPaths) {
+      ctx.fillStyle = fill === 'currentColor' ? v('--wild') : fill
+      ctx.fill(new Path2D(d))
+    }
+    ctx.strokeStyle = v('--wild')
+    ctx.lineWidth = 4
+    ctx.lineCap = 'round'
+    ctx.stroke(new Path2D(sparkStroke))
+  } catch {
+    /* draw without decoration */
+  } finally {
+    ctx.restore()
+  }
+  ctx.fillStyle = ink
+  ctx.fillText(title, W / 2, 404, 900)
+  const height = bottom - top - 30
+  const width = Math.min((height * img.naturalWidth) / img.naturalHeight, R - L - 120)
+  const drawn = (width * img.naturalHeight) / img.naturalWidth
+  ctx.drawImage(img, W / 2 - width / 2, top + 15 + (height - drawn) / 2, width, drawn)
+
+  // White square with the QR code, and the call to action beside it.
+  const box = 300,
+    bx = L + 58,
+    by = seam + (B - seam - box) / 2 + 4
+  ctx.fillStyle = '#fffdf6'
+  rounded(ctx, bx, by, box, box, 20)
+  ctx.fill()
+  const qr = qrcode(0, url.length > 500 ? 'L' : 'M')
+  qr.addData(url)
+  qr.make()
+  const n = qr.getModuleCount()
+  const inner = box - 32
+  const cell = inner / n
+  ctx.fillStyle = '#16181d'
+  for (let r = 0; r < n; r++) {
+    for (let col = 0; col < n; col++) {
+      if (!qr.isDark(r, col)) continue
+      const x0 = Math.round(bx + 16 + col * cell),
+        y0 = Math.round(by + 16 + r * cell)
+      ctx.fillRect(x0, y0, Math.round(bx + 16 + (col + 1) * cell) - x0, Math.round(by + 16 + (r + 1) * cell) - y0)
+    }
+  }
+  const tx = bx + box + 52
+  ctx.textAlign = 'left'
+  ctx.fillStyle = stripInk
+  ctx.font = font(62, 850)
+  ctx.fillText('长按识别，', tx, by + 104)
+  ctx.fillText('拆开看看', tx, by + 190)
+  const after = tx + ctx.measureText('拆开看看').width + 22
+  ctx.strokeStyle = stripInk
+  ctx.lineWidth = 6
+  ctx.lineCap = 'round'
+  ctx.lineJoin = 'round'
+  ctx.beginPath()
+  ctx.moveTo(after, by + 168)
+  ctx.lineTo(after + 74, by + 168)
+  ctx.moveTo(after + 52, by + 150)
+  ctx.lineTo(after + 74, by + 168)
+  ctx.lineTo(after + 52, by + 186)
+  ctx.stroke()
+  ctx.globalAlpha = 0.82
+  ctx.font = font(30, 600)
+  ctx.fillText('岁岁有你 · 一件我还记得的小事', tx, by + 270, R - tx - 30)
+  ctx.globalAlpha = 1
+  const uri = c.toDataURL('image/png')
+  if (!uri.startsWith('data:image/png')) throw Error('canvas')
+  return uri
+}
+
 function route(initial = false) {
   const hash = location.hash
-  if (!/^#(?:little(?:=|$)|gift)/.test(hash)) return
-  const gift = decodeGift(hash)
-  received = gift && wrapGift(gift)
+  if (!/^#(?:little(?:=|$)|gift|write$)/.test(hash)) return
+  received = decodeGift(hash)
   custom = null
   reply = ''
+  chosen = null
+  revealed = false
+  shareFrom = null
+  writeOnly = hash === '#write'
   const story = hash.startsWith('#little=') && byKind.get(hash.slice(8))
   if (story) sample = story
+  if (writeOnly) {
+    writing = stories[0].kind
+    picked = false
+    show('write', initial)
+    return
+  }
   show(received || story ? 'cover' : 'invalid', initial)
 }
 window.addEventListener('hashchange', () => route())
