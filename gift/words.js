@@ -8,6 +8,10 @@ const chars = (text) => Array.from(text)
 // line above the link in chat, so it must never carry the letter itself.
 export const coverTitle = (from) => (from || '有人') + '给你留了一件去年没说的小事'
 
+// The optional line the writer would tease the reader with face to face.
+// Examples keep theirs as two cover lines; a letter has one.
+export const hookText = (s) => (Array.isArray(s.hook) ? s.hook.join('') : s.hook || '')
+
 export const shareText = (gift, url) => coverTitle(gift.from) + '，点开拆：\n' + url
 
 const ends = '。！？!?…'

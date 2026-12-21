@@ -167,7 +167,7 @@ test('15 distinct stories have real, unique art, prompts and stable round-trip I
 })
 
 import {
-  coverTitle, letterLines, needsDetail, pickCover, quote, remembered, replyFor, sentences, shareText,
+  coverTitle, hookText, letterLines, needsDetail, pickCover, quote, remembered, replyFor, sentences, shareText,
 } from '../gift/words.js'
 
 test('the cover and chat line carry only the sender name, with a fallback for old unsigned links', () => {
@@ -235,4 +235,12 @@ test('the cover follows the story until the writer picks one, and ties keep the 
   assert.equal(pickCover('那天的事', 'scarf'), 'scarf')
   assert.equal(pickCover('雨', 'umbrella'), 'umbrella')
   for (const story of stories) assert.ok(stories.some(s => s.kind === pickCover(story.memory + story.body)))
+})
+
+test('an example joins its two cover lines into one teasing line; a letter keeps its own or none', () => {
+  assert.equal(hookText(stories[0]), '你管这叫一人一半？')
+  assert.equal(hookText({ hook: '那天你在吗？' }), '那天你在吗？')
+  assert.equal(hookText({ hook: '' }), '')
+  assert.equal(hookText({}), '')
+  for (const story of stories) assert.ok(hookText(story).length <= limits.hook)
 })

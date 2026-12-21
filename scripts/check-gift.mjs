@@ -56,6 +56,7 @@ const draft = {
   from: '阿宁',
   memory: '我走到楼下才发现，\n你还在窗口冲我挥手。',
   body: '那天真的特别冷。\n谢谢你，等我上了车才走。',
+  hook: '挥手那么用力，怕我看不见？',
 }
 const special = '“别急” 🍊\n<img src=x>#?&+ / 100%'
 const oldMessage = '过年一起去看海。'
@@ -175,8 +176,15 @@ async function suite(browser, engine, width, height, path) {
   await unfold(a)
   await go(a, 'write')
   assert.match(await a.locator('#covers summary').textContent(), /留灯/)
-  assert.equal(await a.locator('.panel .small').first().textContent(), '写一件就够，不用写成感谢信。')
-  for (const k of ['memory', 'body', 'to', 'from']) await a.locator('#' + k).fill(draft[k])
+  assert.equal(await a.locator('.panel .small').first().textContent(), '写一件就够。TA 在意的是你记得，不是文笔。')
+  assert.equal(await a.locator('#hook').getAttribute('placeholder'), '你管这叫一人一半？')
+  for (const k of ['memory', 'body', 'hook', 'to', 'from']) await a.locator('#' + k).fill(draft[k])
+  assert.equal(await a.locator('#hook-count').textContent(), draft.hook.length + ' / 24')
+  // The teasing line takes no part in the stock-wish nudge or the cover match.
+  await a.locator('#hook').fill('新年快乐，万事如意！下雨了吗')
+  assert.equal(await a.locator('#nudge').textContent(), '')
+  assert.match(await a.locator('#covers summary').textContent(), /留灯/)
+  await a.locator('#hook').fill(draft.hook)
   assert.equal(await a.locator('#cover-line').textContent(), '封面上会写「阿宁给你留了一件去年没说的小事」')
   await capture(a, '02-write')
   await a.locator('button[type=submit]').click()
@@ -199,14 +207,15 @@ async function suite(browser, engine, width, height, path) {
   assert.equal(await a.locator('#poster-status').textContent(), '')
   assert.equal(await a.locator('#share-text').isVisible(), false)
   const drawn = (await a.evaluate(() => window.__drawn)).join('\n')
-  for (const secret of [...draft.memory.split('\n'), ...draft.body.split('\n')]) assert.ok(!drawn.includes(secret), secret)
+  for (const secret of [...draft.memory.split('\n'), ...draft.body.split('\n'), draft.hook])
+    assert.ok(!drawn.includes(secret), secret)
   await capture(a, '04-share')
   await a.locator('#by-link summary').click()
   await a.locator('#share-text').waitFor()
   await capture(a, '04-share-link')
   const url = await link(a)
   assert.ok(url.startsWith(base + '#g2='))
-  assert.deepEqual(decodeGift(new URL(url).hash), { ...draft, hook: '', meta: '' })
+  assert.deepEqual(decodeGift(new URL(url).hash), { ...draft, meta: '' })
   assert.equal(await a.locator('#share-text').inputValue(), shareText(draft, url))
   // WeChat's own "send to friend" menu forwards the address and title of this page.
   assert.equal(a.url(), url)
@@ -296,6 +305,7 @@ async function suite(browser, engine, width, height, path) {
   if (width !== 390) assert.equal(await b.locator('.lift').count(), 0)
   await b.locator('.lift').waitFor({ state: 'detached' })
   assert.equal(await b.locator('.note h1').textContent(), draft.memory)
+  assert.equal(await b.locator('.note .hook').textContent(), draft.hook)
   // First the memory alone, then the rest after "还有一句".
   assert.equal(await b.locator('.note p, .by, [data-go=reply]').count(), 0)
   await capture(b, '07-memory')
@@ -432,13 +442,14 @@ async function suite(browser, engine, width, height, path) {
       from: '一年四季一年四季', to: '春夏秋冬春夏秋冬',
       memory: '那次下雨回家你把伞往我这边挪了挪。'.repeat(4).slice(0, 60),
       body: '谢谢你，这些细节我一直记得。'.repeat(8).slice(0, 96),
+      hook: '你还记得那把伞吗？'.repeat(3).slice(0, 24),
     })) await long.locator('#' + field).fill(value)
     await long.locator('button[type=submit]').click()
     await go(long, 'read')
     await unfold(long)
     await go(long, 'share')
     const longUrl = await link(long)
-    assert.ok(longUrl.length > 500)
+    assert.ok(longUrl.length > 560)
     await long.locator('#poster-png:not([hidden])').evaluate((image) => image.decode())
     if (jsQR) {
       // Rasterize at the displayed width on a 2x phone, not the source width.
@@ -475,6 +486,8 @@ async function suite(browser, engine, width, height, path) {
     assert.equal(await previous.locator('.pack .from').textContent(), '一封新年信')
     await previous.locator('#strip').press('Enter')
     assert.equal(await previous.locator('.more').count(), 0)
+    // No teasing line in an old letter, and none is made up.
+    assert.equal(await previous.locator('.note .hook').count(), 0)
     assert.equal(await previous.locator('.by b').textContent(), '新年好')
     await previous.context().close()
     // #write opens straight on the question, nudges stock wishes and matches a cover.
@@ -572,6 +585,7 @@ async function allStories(browser, engine) {
     if (engine === 'chromium') await writer.screenshot({ path: output + '/cover-' + id + '.png' })
     await writer.locator('#strip').tap()
     assert.equal(await writer.locator('.note h1').textContent(), story.memory)
+    assert.equal(await writer.locator('.note .hook').textContent(), story.hook.join(''))
     assert.equal(await writer.locator('.note p').count(), 0)
     await unfold(writer)
     assert.equal(await writer.locator('.note p').first().textContent(), story.body)

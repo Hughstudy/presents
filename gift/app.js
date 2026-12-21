@@ -5,6 +5,7 @@ import { byKind, stories } from './stories.js'
 import {
   coverTitle,
   detailHint,
+  hookText,
   letterLines,
   needsDetail,
   pickCover,
@@ -226,6 +227,7 @@ function read(s) {
     '</div><div class="note"><div class="to">' +
     esc(greeting(s)) +
     '</div>' +
+    (hookText(s) ? '<div class="hook">' + esc(hookText(s)) + '</div>' : '') +
     '<h1 tabindex="-1">' +
     esc(s.memory) +
     '</h1>' +
@@ -296,7 +298,7 @@ function write() {
   return (
     bar(button(custom ? 'cover' : 'return', '返回', 'back')) +
     '<main class="panel compose"><h1 tabindex="-1" class="phrased">去年有没有一个<wbr>很小的瞬间，<wbr>你现在想起来还会笑？</h1>' +
-    '<p class="small">写一件就够，不用写成感谢信。</p>' +
+    '<p class="small">写一件就够。TA 在意的是你记得，不是文笔。</p>' +
     '<form id="compose" autocomplete="off" novalidate><label for="memory">那件小事<span class="counter" id="memory-count">' +
     draft.memory.length +
     ' / 60</span></label>' +
@@ -312,6 +314,12 @@ function write() {
     '<textarea id="body" name="body" rows="2" maxlength="96" placeholder="那天其实我心情很差。你没追问，就陪我吃完了。谢谢你。">' +
     esc(draft.body) +
     '</textarea>' +
+    '<label for="hook">当面提起，你会怎么逗 TA 一句？ <em>选填</em><span class="counter" id="hook-count">' +
+    draft.hook.length +
+    ' / 24</span></label>' +
+    '<input id="hook" name="hook" autocomplete="off" maxlength="24" placeholder="你管这叫一人一半？" value="' +
+    esc(draft.hook) +
+    '">' +
     '<div class="fields"><div><label for="from">你的署名</label><input id="from" name="from" autocomplete="off" maxlength="8" aria-required="true" aria-describedby="cover-line" placeholder="TA 平时怎么叫你" value="' +
     esc(draft.from) +
     '"></div>' +
@@ -759,7 +767,7 @@ app.addEventListener('submit', (e) => {
     warning.textContent =
       error.message === 'lines'
         ? '小事和想说的话各最多 6 行，删掉几处换行再试试。'
-        : '请检查输入内容，称呼和署名各限 8 字，小事限 60 字，想说的话限 96 字。'
+        : '请检查输入内容，称呼和署名各限 8 字，小事限 60 字，想说的话限 96 字，逗 TA 的一句限 24 字。'
     return
   }
   custom = gift
@@ -822,6 +830,7 @@ async function makePrint(s, status) {
     }
     return rows
   }
+  const hook = hookText(s) ? lines(hookText(s), 45, 650) : []
   const parts = [
     [s.memory, 60, 850, 86],
     [s.body, 45, 450, 74],
@@ -832,7 +841,8 @@ async function makePrint(s, status) {
   const palette = getComputedStyle(document.body)
   const paper = palette.getPropertyValue('--sun').trim()
   const border = palette.getPropertyValue('--border').trim()
-  c.height = 941 + parts.reduce((a, p) => a + p[0].length * p[3] + 35, 0)
+  const hookHeight = hook.length ? hook.length * 64 + 22 : 0
+  c.height = 941 + hookHeight + parts.reduce((a, p) => a + p[0].length * p[3] + 35, 0)
   ctx.fillStyle = border
   ctx.fillRect(0, 0, 1080, c.height)
   ctx.fillStyle = '#fffaf0'
@@ -850,8 +860,11 @@ async function makePrint(s, status) {
   ctx.fillStyle = '#ae341b'
   ctx.font = font(43, 650)
   ctx.fillText(greeting(s), 106, 634, 858)
+  // The teasing line, in the greeting's red, before the memory.
+  ctx.font = font(45, 650)
+  hook.forEach((row, i) => ctx.fillText(row, 106, 716 + i * 64))
   ctx.fillStyle = '#192649'
-  let y = 730
+  let y = 730 + hookHeight
   for (const [rows, n, w, h] of parts) {
     ctx.font = font(n, w)
     for (const l of rows) {
