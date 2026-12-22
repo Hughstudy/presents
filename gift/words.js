@@ -90,7 +90,7 @@ export function quote(sentence, max = 14) {
 
 export const remembered = '原来你还记得。'
 
-// For a reader who could not guess the moment and underlined nothing.
+// Offered on the reply page to a reader who had forgotten the moment.
 export const forgot = '我都忘了，你居然还记得。'
 
 export function replyFor(line) {

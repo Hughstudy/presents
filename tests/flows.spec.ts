@@ -11,16 +11,10 @@ const test = base.extend<{ visitor: Page }>({
   },
 })
 
-// After the seal, the reader answers "did you guess which moment?" before the memory unfolds.
-// A tap while a fold is opening only finishes it, so wait for that too.
-async function guess(page: Page, answer = '猜到了') {
-  await page.getByRole('button', { name: answer, exact: true }).click()
-  await expect(page.locator('.folding')).toHaveCount(0)
-}
-
-async function more(page: Page) {
-  await page.getByRole('button', { name: '还有一句' }).click()
-  await expect(page.locator('.folding')).toHaveCount(0)
+// After the seal the whole letter unfolds by itself. Wait until it lies flat.
+async function opened(page: Page) {
+  await expect(page.locator('.note h1')).toBeVisible()
+  await expect(page.locator('.lift,.folding')).toHaveCount(0)
 }
 
 async function shareLink(page: Page) {
@@ -50,7 +44,7 @@ test('one calendar of illustrated examples opens directly without saving to a bo
   await expect(page.locator('#strip')).toBeVisible()
   await expect(page.locator('.note,.shelf,.calendar')).toHaveCount(0)
   await page.locator('#strip').click()
-  await guess(page)
+  await opened(page)
   await expect(page.getByRole('heading',{name:/两半溏心蛋/})).toBeVisible()
   await page.getByRole('button',{name:'就读到这里'}).click()
   await expect(packets.first()).toBeFocused()
@@ -139,8 +133,7 @@ test('the home page asks for one small thing, and the reader can say which line 
   await page.getByRole('button', { name: /包好/ }).click()
   await expect(page.getByRole('heading', { name: title })).toBeVisible()
   await page.locator('#strip').click()
-  await guess(page)
-  await more(page)
+  await opened(page)
   await page.getByRole('button', { name: '送出这件小事' }).click()
   await expect(page).toHaveTitle(title)
   const [line, link] = (await page.getByLabel('发到微信的话').inputValue()).split('\n')
@@ -151,11 +144,10 @@ test('the home page asks for one small thing, and the reader can say which line 
   await expect(visitor).toHaveTitle(title)
   await visitor.locator('#strip').click()
   await expect(visitor.getByRole('heading', { name: /半碗面都吃完了/ })).toHaveCount(0)
-  await guess(visitor)
+  await opened(visitor)
   await expect(visitor.getByRole('heading', { name: /半碗面都吃完了/ })).toBeVisible()
   await expect(visitor.getByText('看看是不是这一件：')).toBeVisible()
   await expect(visitor.getByText(/心情很差/)).toHaveCount(0)
-  await more(visitor)
   await expect(visitor.getByText(/心情很差/)).toBeVisible()
   // The reader underlines one sentence in the letter itself.
   await expect(visitor.getByText('哪一句让你觉得，这是写给你的？点一下那句。')).toBeVisible()
@@ -190,7 +182,7 @@ async function writeLetter(page: Page) {
   await page.locator('#to').fill('阿宁')
   await page.getByRole('button', { name: /包好/ }).click()
   await page.locator('#strip').click()
-  await guess(page)
+  await opened(page)
   await page.getByRole('button', { name: '送出这件小事' }).click()
   await expect(page.getByText(/只发给 TA 一个人就好/)).toBeVisible()
   // The cover picture is made on arrival; the link waits behind a fold.
@@ -219,7 +211,7 @@ test('share is a separate sender history entry and a clean link still opens seal
   await expect(visitor.locator('#strip')).toBeVisible()
   await expect(visitor.locator('#share-text,.note')).toHaveCount(0)
   await visitor.locator('#strip').click()
-  await guess(visitor)
+  await opened(visitor)
   // Writing back is two optional links, in the open letter and on the last page.
   await expect(visitor.getByRole('button', { name: '我也记得一件，写给小屿' })).toBeVisible()
   await visitor.getByRole('button', { name: '收好啦' }).click()
@@ -236,7 +228,7 @@ test('share is a separate sender history entry and a clean link still opens seal
   await expect(visitor.getByRole('heading', { name: '阿宁也记得一件小事' })).toBeVisible()
   await expect(visitor.locator('.pack .from')).toHaveText('小屿 亲启')
   await visitor.locator('#strip').click()
-  await guess(visitor)
+  await opened(visitor)
   await visitor.getByRole('button', { name: '送出这件小事' }).click()
   expect(await visitor.evaluate(() => history.state)).toEqual({ giftShare: 'received', desk: expect.any(String) })
   await expect(visitor).toHaveTitle('阿宁也记得一件小事')
@@ -253,8 +245,7 @@ test('share is a separate sender history entry and a clean link still opens seal
   await visitor.getByRole('button', { name: '回到来信' }).click()
   await expect(visitor).toHaveURL(outgoing)
   await visitor.locator('#strip').click()
-  await guess(visitor, '没想起来')
-  await expect(visitor.getByText('是这一件：', { exact: true })).toBeVisible()
+  await opened(visitor)
   await expect(visitor.locator('.note h1')).toHaveText('那天我还没走。')
   expect(await visitor.context().storageState()).toEqual({ cookies: [], origins: [] })
 })
@@ -265,11 +256,11 @@ test('a letter to someone else and one back to the sender never share their word
   await page.locator('#from').fill('阿宁')
   await page.getByRole('button', { name: /包好/ }).click()
   await page.locator('#strip').click()
-  await guess(page)
+  await opened(page)
   await page.getByRole('button', { name: '送出这件小事' }).click()
   await visitor.goto(page.url())
   await visitor.locator('#strip').click()
-  await guess(visitor)
+  await opened(visitor)
   const toOther = visitor.getByRole('button', { name: '写给别人' })
   const toSender = visitor.getByRole('button', { name: '我也记得一件，写给阿宁' })
   const back = visitor.getByRole('button', { name: '返回' })
@@ -303,14 +294,14 @@ test('a letter to someone else and one back to the sender never share their word
   expect(await value('memory')).toBe('那天的橘子是你剥的。')
   await visitor.getByRole('button', { name: /包好/ }).click()
   await visitor.locator('#strip').click()
-  await guess(visitor)
+  await opened(visitor)
   await visitor.getByRole('button', { name: '送出这件小事' }).click()
   await expect(visitor.locator('#poster-png')).toBeVisible()
   const sent = decodeGift(new URL(visitor.url()).hash)
   expect(sent).toMatchObject({ to: '阿宁', from: '小屿', memory: '那天的橘子是你剥的。', body: '', hook: '' })
   await visitor.getByRole('button', { name: '回到来信' }).click()
   await visitor.locator('#strip').click()
-  await guess(visitor)
+  await opened(visitor)
   await toOther.click()
   expect(await value('memory')).toBe('只给阿白看的一句。')
   expect(await visitor.context().storageState()).toEqual({ cookies: [], origins: [] })
@@ -325,7 +316,7 @@ test('words stay with the letter they answer when several letters pass through o
   const value = (id: string) => page.locator('#' + id).inputValue()
   const open = async () => {
     await page.locator('#strip').click()
-    await guess(page)
+    await opened(page)
   }
   const arrive = async (hash: string) => {
     await page.evaluate(next => { location.hash = next }, hash)
@@ -396,7 +387,7 @@ test('back and forward bring up the unsent words of the page they reach, and onl
   const send = async () => {
     await page.getByRole('button', { name: /包好/ }).click()
     await strip.click()
-    await guess(page)
+    await opened(page)
     await page.getByRole('button', { name: '送出这件小事' }).click()
     await expect(page.locator('#poster-png')).toBeVisible()
     return decodeGift(new URL(page.url()).hash)
@@ -437,7 +428,7 @@ test('back and forward bring up the unsent words of the page they reach, and onl
   const received = encodeGift({ kind: 'lamp', to: '小屿', from: '阿宁', memory: '那天你还没走。', body: '', hook: '', meta: '' })
   await page.evaluate(next => { location.hash = next }, received)
   await strip.click()
-  await guess(page)
+  await opened(page)
   await page.getByRole('button', { name: '我也记得一件，写给阿宁' }).click()
   await page.locator('#memory').fill('回给阿宁的一句。')
   expect(await send()).toMatchObject({ to: '阿宁', memory: '回给阿宁的一句。' })
@@ -463,7 +454,7 @@ test('an edit begun after a refresh is kept, and going home never drops unsent w
   const send = async () => {
     await page.getByRole('button', { name: /包好/ }).click()
     await page.locator('#strip').click()
-    await guess(page)
+    await opened(page)
     await page.getByRole('button', { name: '送出这件小事' }).click()
     await expect(page.locator('#poster-png')).toBeVisible()
     return decodeGift(new URL(page.url()).hash)
@@ -500,6 +491,49 @@ test('an edit begun after a refresh is kept, and going home never drops unsent w
   await home.click()
   await expect(page.getByRole('heading', { name: '你也记得一件这样的小事吧' })).toBeVisible()
   expect(asked).toHaveLength(1)
+})
+
+test('sharing an earlier envelope does not count newer words in the form as wrapped', async ({ page }) => {
+  let asked = 0
+  page.on('dialog', dialog => { asked++; return dialog.dismiss() })
+  const memory = page.locator('#memory')
+  const site = page.getByRole('link', { name: '岁岁有你 首页' })
+  const payload = () => decodeGift(new URL(page.url()).hash)
+  const sendOpened = async () => {
+    await page.locator('#strip').click()
+    await opened(page)
+    await page.getByRole('button', { name: '送出这件小事' }).click()
+    await expect(page.locator('#poster-png')).toBeVisible()
+  }
+  await page.goto('./#write')
+  await memory.fill('那条红围巾我还留着。')
+  await page.locator('#from').fill('小屿')
+  await page.getByRole('button', { name: /包好/ }).click()
+  await page.locator('#strip').click()
+  await opened(page)
+  await page.getByRole('button', { name: '修改内容' }).click()
+  await memory.fill('有花的那张卡片我也留着。')
+  await page.getByRole('button', { name: '返回' }).click()
+  await sendOpened()
+  expect(payload()).toMatchObject({ memory: '那条红围巾我还留着。' })
+
+  await page.goBack()
+  await expect(memory).toHaveValue('有花的那张卡片我也留着。')
+  await site.click()
+  expect(asked).toBe(1)
+  await page.getByRole('button', { name: '返回' }).click()
+  expect(asked).toBe(2)
+  await expect(memory).toHaveValue('有花的那张卡片我也留着。')
+  await page.getByRole('button', { name: /包好/ }).click()
+  await sendOpened()
+  expect(payload()).toMatchObject({ memory: '有花的那张卡片我也留着。' })
+
+  // Wrapped as it stands: both ways out agree that nothing would be lost.
+  await page.goBack()
+  await expect(memory).toHaveValue('有花的那张卡片我也留着。')
+  await page.getByRole('button', { name: '返回' }).click()
+  await expect(page.getByRole('heading', { name: '你也记得一件这样的小事吧' })).toBeVisible()
+  expect(asked).toBe(2)
 })
 
 test('leaving a sample or tapping the site name asks first only when words are unsent', async ({ page }) => {
@@ -575,7 +609,7 @@ test('one suggestion at a time, and the first is about the picture the writer ch
 test('a name or picture chosen before any words is kept', async ({ page }) => {
   await page.goto('./' + encodeGift({ kind: 'lamp', to: '小屿', from: '阿宁', memory: '那天你还没走。', body: '', hook: '', meta: '' }))
   await page.locator('#strip').click()
-  await guess(page)
+  await opened(page)
   const answer = page.getByRole('button', { name: '我也记得一件，写给阿宁' })
   await answer.click()
   await page.locator('#from').fill('屿哥')
@@ -899,7 +933,7 @@ test('a public letter never opens or modifies the corresponding future personal 
   await page.goto('./#little')
   await page.locator('[data-sample=firework]').click()
   await page.locator('#strip').click()
-  await guess(page)
+  await opened(page)
   await expect(page.getByRole('heading', { name: /一小簇金色的光/ })).toBeVisible()
   await page.getByRole('button', { name: '回到年信' }).click()
   await expect(page.locator('[data-sample=firework]')).toBeFocused()
@@ -924,50 +958,51 @@ test('keyboard users return to the same date and scroll position with motion red
   await page.keyboard.press('Tab')
   await expect(page.locator('#strip')).toBeFocused()
   await page.keyboard.press('Space')
-  // With motion reduced every step is still there, only without animation.
-  await expect(page.locator('.lift')).toHaveCount(0)
-  await expect(page.locator('.guess h1')).toBeFocused()
+  // With motion reduced the letter is simply open, and focus is on the memory.
+  await expect(page.locator('.lift,.folding')).toHaveCount(0)
+  await expect(page.locator('.note h1')).toBeFocused()
+  await expect(page.locator('.rest')).toBeVisible()
   await page.keyboard.press('Tab')
-  await expect(page.getByRole('button', { name: '猜到了' })).toBeFocused()
-  await page.keyboard.press('Enter')
-  await expect(page.locator('.folding')).toHaveCount(0)
-  await expect(page.locator('.memory h1')).toBeFocused()
-  await page.keyboard.press('Tab')
-  await expect(page.getByRole('button', { name: '还有一句' })).toBeFocused()
-  await page.keyboard.press('Enter')
-  await expect(page.locator('.rest')).toBeFocused()
-  await expect(page.locator('.folding')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: '留张小签' })).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(packet).toBeFocused()
   await expect.poll(async()=>Math.abs(await packet.evaluate(el=>el.getBoundingClientRect().top)-top)).toBeLessThan(3)
 })
 
-test('a tap while a fold opens finishes it, and the reader who forgot still reads the whole letter', async ({ page }) => {
+test('one tear opens the whole letter, and a tap on the way finishes it', async ({ page }) => {
   await page.goto('./#little=lamp')
   await page.locator('#strip').click()
-  await expect(page.locator('.lift')).toHaveCount(0)
-  await expect(page.getByText('看到这幅画，你猜到是哪件事了吗？')).toBeVisible()
-  await expect(page.locator('.note h1')).toHaveText('看到这幅画，你猜到是哪件事了吗？')
-  await page.getByRole('button', { name: '没想起来' }).click()
-  await expect(page.locator('.memory.folding')).toHaveCount(1)
+  await expect(page.locator('.fold.folding')).toHaveCount(1)
+  await expect(page.locator('.note h1')).toBeFocused()
   // Only transform and opacity move while it opens.
-  const moved = await page.locator('.memory.folding').evaluate((el) =>
+  const moved = await page.locator('.fold.folding').evaluate((el) =>
     el.getAnimations().flatMap((a) => (a.effect as KeyframeEffect).getKeyframes().flatMap((k) => Object.keys(k))))
   expect(new Set(moved.filter((k) => !['offset', 'easing', 'composite', 'computedOffset'].includes(k)))).toEqual(new Set(['transform', 'opacity']))
-  await page.locator('.sheet').click({ position: { x: 10, y: 10 } })
-  await expect(page.locator('.folding')).toHaveCount(0)
-  await expect(page.getByText('是这一件：', { exact: true })).toBeVisible()
-  await expect(page.locator('.memory h1')).toHaveText(/耳机/)
-  await page.getByRole('button', { name: '还有一句' }).click()
-  await expect(page.locator('.rest.folding')).toHaveCount(1)
-  await page.locator('.sheet').click({ position: { x: 10, y: 10 } })
-  await expect(page.locator('.folding')).toHaveCount(0)
+  await page.locator('.lift').dispatchEvent('click')
+  await expect(page.locator('.lift,.folding,.later')).toHaveCount(0)
+  // Nothing to answer and nothing left to open.
+  await expect(page.locator('.note h1')).toHaveText(/耳机/)
   await expect(page.locator('.rest')).toContainText('巧了，我也还没忙完')
-  // Going back to the letter from another page keeps it open.
-  await page.getByRole('button', { name: '留张小签' }).first().click()
+  await expect(page.locator('.note button')).toHaveCount(0)
+  await expect(page.locator('.note h1')).toBeFocused()
+
+  // Left alone it finishes by itself, and tabbing on before it does keeps the reader's place.
+  await page.reload()
+  await page.locator('#strip').press('Enter')
+  await page.keyboard.press('Tab')
+  const save = page.getByRole('button', { name: '留张小签' })
+  await expect(save).toBeFocused()
+  await expect(page.locator('.lift,.folding')).toHaveCount(0)
+  await page.waitForTimeout(1300)
+  await expect(save).toBeFocused()
+  await page.reload()
+  await page.locator('#strip').click()
+  await expect(page.locator('.lift,.folding')).toHaveCount(0)
+  // Coming back from another page shows it open at once.
+  await save.click()
   await page.getByRole('button', { name: '回到信里' }).click()
   await expect(page.locator('.rest')).toBeVisible()
-  await expect(page.locator('[data-guess],.more')).toHaveCount(0)
+  await expect(page.locator('.folding')).toHaveCount(0)
 })
 
 test('a reader underlines one sentence by keyboard, and the reply starts from what they did', async ({ page, visitor }) => {
@@ -978,23 +1013,20 @@ test('a reader underlines one sentence by keyboard, and the reply starts from wh
   await page.locator('#from').fill('阿宁')
   await page.getByRole('button', { name: /包好/ }).click()
   await page.locator('#strip').click()
-  await guess(page)
+  await opened(page)
   // The writer's own preview offers nothing to underline.
-  await more(page)
   await expect(page.locator('.pick')).toHaveCount(0)
   await page.getByRole('button', { name: '送出这件小事' }).click()
   const link = page.url()
 
-  for (const [answer, mark, prefill] of [
-    ['猜到了', null, ''],
-    ['没想起来', null, '我都忘了，你居然还记得。'],
-    ['没想起来', '后来每次着急都想起那句话。', '“后来每次着急都想起那句话”这句，我看了好几遍。'],
+  for (const [mark, prefill] of [
+    [null, ''],
+    ['后来每次着急都想起那句话。', '“后来每次着急都想起那句话”这句，我看了好几遍。'],
   ] as const) {
     await visitor.goto('about:blank')
     await visitor.goto(link)
     await visitor.locator('#strip').click()
-    await guess(visitor, answer)
-    await more(visitor)
+    await opened(visitor)
     await expect(visitor.getByRole('button', { name: '谢谢你。' })).toHaveCount(0)
     if (mark) {
       const line = visitor.getByRole('button', { name: mark })
@@ -1023,6 +1055,10 @@ test('a reader underlines one sentence by keyboard, and the reply starts from wh
       await visitor.getByRole('button', { name: '回一句「原来你还记得」' }).click()
     }
     await expect(visitor.getByLabel('回给阿宁的话')).toHaveValue(prefill)
+    if (mark) continue
+    // Having forgotten is said only when the reader chooses to.
+    await visitor.getByRole('button', { name: '我都忘了' }).click()
+    await expect(visitor.getByLabel('回给阿宁的话')).toHaveValue('我都忘了，你居然还记得。')
   }
   expect(await visitor.context().storageState()).toEqual({ cookies: [], origins: [] })
 })

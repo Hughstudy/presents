@@ -42,12 +42,6 @@ let received = null,
   // The one sentence the reader underlined, as 'part:index' (see letterLines).
   // Kept on this page only, never stored or put in a link.
   mark = null,
-  // How far the letter is unfolded: 0 the picture, greeting and a guess;
-  // 1 the memory too; 2 everything.
-  stage = 0,
-  // The reader's answer to "did you guess which moment?": null, 'yes' or 'no'.
-  // Kept on this page only, never stored or put in a link.
-  guess = null,
   // Only the destination of the pending Back action; no letter data.
   leavingShare = null,
   poster = null,
@@ -185,10 +179,12 @@ function keepDesk() {
 // Words that only this page holds. Wrapped ones live on in their own link; names alone don't count.
 const wordsOf = (one) => ['memory', 'body', 'hook'].map((field) => (one === desk ? draft : one.draft)[field].trim())
 const unsent = (one) => wordsOf(one).some(Boolean) && one.wrapped !== wordsOf(one).join('\n\n')
-const confirmLeave = () => confirm('写的内容还没包好，回首页就没有了。确定离开吗？')
-const mayLeave = () => ![...desks.values(), desk].some(unsent) || confirmLeave()
+const mayLeave = () =>
+  ![...desks.values(), desk].some(unsent) || confirm('写的内容还没包好，回首页就没有了。确定离开吗？')
 // A letter that was sent is finished: the next one from the same place starts blank.
+// Words changed since then are not, and stay.
 function clearDesk() {
+  if (unsent(desk)) return
   for (const [place, one] of desks) if (one === desk) desks.delete(place)
 }
 // The share page of a letter wrapped earlier in this tab, or of one from before a reload.
@@ -200,10 +196,11 @@ function deskOf(letter) {
   }
   return { ...newDesk(), re: isReply(letter) }
 }
-const markWrapped = () => (desk.wrapped = wordsOf(desk).join('\n\n'))
+// What went into the link is wrapped; the form may already hold newer words.
+const markWrapped = () => (desk.wrapped = ['memory', 'body', 'hook'].map((field) => custom[field]).join('\n\n'))
 // Going home reloads the page, so a draft that was never wrapped would be lost.
 function leaveWriting() {
-  if (fields.some((key) => draft[key].trim()) ? confirmLeave() : mayLeave()) goHome()
+  if (mayLeave()) goHome()
 }
 const back = button('read', '回到信里', 'back')
 const sign = (s) => (s.from ? '—— ' + s.from : '新年好')
@@ -262,7 +259,7 @@ function cover(s) {
   )
 }
 // A received, fully open letter lets the reader underline one sentence.
-const picking = () => !custom && !!received && stage === 2
+const picking = () => !custom && !!received
 // One part of the letter, with each sentence the reader may underline as a button.
 function words(s, part) {
   const text = part === 'hook' ? hookText(s) : s[part]
@@ -297,17 +294,14 @@ function rest(s) {
   )
 }
 const from = (s) => (s.from ? esc(s.from) : ' TA')
-function choices(s, later = false) {
+function choices(s) {
   return (
-    (picking() ? '<p class="small pick-hint">哪一句让你觉得，这是写给你的？点一下那句。</p>' : '') +
-    choiceRow(s, later)
+    (picking() ? '<p class="small pick-hint">哪一句让你觉得，这是写给你的？点一下那句。</p>' : '') + choiceRow(s)
   )
 }
-function choiceRow(s, later = false) {
+function choiceRow(s) {
   return (
-    '<div class="choices' +
-    (later ? ' later' : '') +
-    '">' +
+    '<div class="choices">' +
     (custom
       ? button('share', '送出这件小事', 'right', 'action') + button('write', '修改内容', 'write', 'alt')
       : received
@@ -328,39 +322,20 @@ function writeLinks(s) {
     '</span>'
   )
 }
-function readFoot(folded) {
-  const save = folded ? '' : button('save', '留张小签', 'keep')
+function readFoot() {
+  const save = button('save', '留张小签', 'keep')
   return (
     '<div class="foot quiet">' +
     (custom
-      ? folded
-        ? button('write', '修改内容', 'write')
-        : save
+      ? save
       : received
-        ? save + button('finish', '就读到这里') + (folded ? '' : writeLinks(current()))
+        ? save + button('finish', '就读到这里') + writeLinks(current())
         : button('finish', '就读到这里')) +
     '</div>'
   )
 }
-const said = { yes: '看看是不是这一件：', no: '是这一件：' }
-// The memory fold, then either "还有一句" or the rest of the letter.
-function memoryFold(s, folding = false) {
-  return (
-    '<div class="fold memory' +
-    (folding ? ' folding' : '') +
-    '">' +
-    (guess ? '<div class="said">' + said[guess] + '</div>' : '') +
-    '<h1 tabindex="-1">' +
-    words(s, 'memory') +
-    '</h1>' +
-    (stage < 2 ? '<button type="button" class="more" data-go="more">还有一句' + icon('more', 18) + '</button>' : restFold(s)) +
-    '</div>'
-  )
-}
-const restFold = (s, folding = false) =>
-  '<div class="fold rest' + (folding ? ' folding' : '') + '" tabindex="-1">' + rest(s) + '</div>'
 function read(s) {
-  // The picture and a guess come first; the memory and the rest wait behind folds.
+  // The memory in large type, the writer's own words right after it.
   return (
     bar(
       custom
@@ -376,56 +351,25 @@ function read(s) {
     esc(greeting(s)) +
     '</div>' +
     (hookText(s) ? '<div class="hook">' + words(s, 'hook') + '</div>' : '') +
-    (stage
-      ? memoryFold(s)
-      : '<div class="guess"><h1 tabindex="-1">看到这幅画，你猜到是哪件事了吗？</h1><div class="choices">' +
-        '<button type="button" class="action" data-guess="yes">猜到了</button>' +
-        '<button type="button" class="alt" data-guess="no">没想起来</button></div></div>') +
-    '</div></article>' +
-    (stage < 2 ? '' : choices(s)) +
+    '<div class="fold"><h1 tabindex="-1">' +
+    words(s, 'memory') +
+    '</h1><div class="rest">' +
+    rest(s) +
+    '</div></div></div></article>' +
+    choices(s) +
     '</main>' +
-    readFoot(stage < 2)
+    readFoot()
   )
 }
-// Swap in the next fold without redrawing the page, so it can open from its top edge.
-function openFold(old, html, focus) {
-  const animate = !reduced()
-  old.outerHTML = html
-  const fold = app.querySelector('.fold.folding')
-  if (!animate) fold.classList.remove('folding')
-  else fold.addEventListener('animationend', settle, { once: true })
-  if (stage === 2) {
-    app.querySelector('.letter').insertAdjacentHTML('beforeend', choices(current(), animate))
-    app.querySelector('.foot.quiet').outerHTML = readFoot(false)
-  }
-  const target = app.querySelector(focus)
-  target.focus({ preventScroll: true })
-  target.scrollIntoView({ block: 'nearest', behavior: animate ? 'smooth' : 'auto' })
+// After the seal the letter unfolds once, by itself. A tap finishes it at once.
+function openFold() {
+  const fold = app.querySelector('.fold')
+  fold.classList.add('folding')
+  fold.addEventListener('animationend', (e) => e.animationName === 'fold-open' && settle())
+  for (const el of app.querySelectorAll('.pick-hint, .choices, .foot.quiet')) el.classList.add('later')
 }
-// A tap while a fold is opening finishes it at once.
 function settle() {
-  for (const el of app.querySelectorAll('.folding')) el.classList.remove('folding')
-}
-function guessed(answer) {
-  const box = app.querySelector('.guess')
-  if (!box || stage) return
-  guess = answer
-  const s = current()
-  stage = s.body ? 1 : 2
-  openFold(box, memoryFold(s, true), '.memory h1')
-}
-function unfold() {
-  const fold = app.querySelector('.more')
-  if (!fold || stage !== 1) return
-  stage = 2
-  const s = current()
-  // The parts already shown become underlinable too.
-  if (picking()) {
-    app.querySelector('.memory h1').innerHTML = words(s, 'memory')
-    const hook = app.querySelector('.note .hook')
-    if (hook) hook.innerHTML = words(s, 'hook')
-  }
-  openFold(fold, restFold(s, true), '.rest')
+  for (const el of app.querySelectorAll('.folding, .later')) el.classList.remove('folding', 'later')
 }
 // Underline one sentence, or take the line away again. Only one at a time.
 function underline(key) {
@@ -565,6 +509,9 @@ function response(s) {
     '<button type="button" class="chip" data-quick="remember" aria-pressed="' +
     (chosen === 'remember') +
     '">原来你还记得</button>' +
+    '<button type="button" class="chip" data-quick="forgot" aria-pressed="' +
+    (chosen === 'forgot') +
+    '">我都忘了</button>' +
     '<button type="button" class="chip" data-quick="none" aria-pressed="' +
     (chosen === 'none') +
     '">都不是</button></div>' +
@@ -588,7 +535,7 @@ function answer(choice) {
     return
   }
   chosen = choice
-  reply = choice === 'remember' ? remembered : ''
+  reply = { remember: remembered, forgot }[choice] || ''
   field.value = reply
   for (const el of app.querySelectorAll('[data-quick]'))
     el.setAttribute('aria-pressed', el.dataset.quick === String(choice))
@@ -702,10 +649,10 @@ function show(key, initial = false) {
   page = key
   address(key)
   document.body.className = byKind.get(s.kind).tone
-  // The reply starts from the underlined sentence, or from having forgotten.
+  // The reply starts from the underlined sentence.
   if (key === 'reply' && !reply && chosen === null) {
     const line = markedLine(s)
-    reply = line ? replyFor(line) : guess === 'no' ? forgot : ''
+    reply = line ? replyFor(line) : ''
     if (reply) chosen = 'prefill'
   }
   app.innerHTML = { cover, read, finish: end, write, reply: response, save, marked, share, invalid }[key](s)
@@ -735,6 +682,7 @@ function tear() {
   front.querySelector('.strip').tabIndex = -1
   layer.append(front)
   show('read')
+  openFold()
   app.append(layer)
   function stop() {
     layer.remove()
@@ -744,6 +692,7 @@ function tear() {
   layer.addEventListener('click', (e) => {
     e.stopPropagation()
     stop()
+    settle()
   })
   pending = setTimeout(stop, 905)
 }
@@ -828,11 +777,6 @@ app.addEventListener('click', async (e) => {
     suggest()
     return
   }
-  const guessing = e.target.closest('[data-guess]')
-  if (guessing) {
-    guessed(guessing.dataset.guess)
-    return
-  }
   const sentence = e.target.closest('[data-pick]')
   if (sentence) {
     underline(sentence.dataset.pick)
@@ -848,10 +792,6 @@ app.addEventListener('click', async (e) => {
   const k = el.dataset.go
   if (k === 'tear') {
     tear()
-    return
-  }
-  if (k === 'more') {
-    unfold()
     return
   }
   if (page === 'share' && ['read', 'write', 'cover', 'reset', 'home', 'browse'].includes(k)) {
@@ -1021,8 +961,6 @@ app.addEventListener('submit', (e) => {
     return
   }
   custom = gift
-  stage = 0
-  guess = null
   show('cover')
 })
 document.addEventListener('keydown', (e) => {
@@ -1035,6 +973,7 @@ document.addEventListener('keydown', (e) => {
     document.querySelector('.lift')?.remove()
     clearTimeout(pending)
     pending = null
+    settle()
   }
   if (e.key !== 'Escape') return
   if (pending) show('read')
@@ -1422,7 +1361,6 @@ function route(initial = false) {
     for (const field of fields) draft[field] = letter[field]
     markWrapped()
     picked = true
-    stage = 2
     writeOnly = history.state.giftShare === 'write'
     show('share', initial)
     return
@@ -1442,8 +1380,6 @@ function route(initial = false) {
   reply = ''
   chosen = null
   mark = null
-  stage = 0
-  guess = null
   if (writeOnly) {
     // Going back or forward to the write page brings up its own unsent words, never the
     // letter on the page just left. Only "修改内容" (target, above) edits that letter.
