@@ -1,0 +1,12 @@
+390 site {"overflow":0,"height":1385,"h1":201,"cta":360}
+390 a-seal {"overflow":0,"height":2074,"h1":223,"cta":658}
+390 b-line {"overflow":0,"height":2075,"h1":247,"cta":642}
+390 c-half {"overflow":0,"height":2058,"h1":245,"cta":633}
+320 site {"overflow":0,"height":1248,"h1":184,"cta":332}
+320 a-seal {"overflow":0,"height":2074,"h1":223,"cta":658}
+320 b-line {"overflow":0,"height":2017,"h1":223,"cta":584}
+320 c-half {"overflow":0,"height":2058,"h1":244,"cta":633}
+1280 site {"overflow":0,"height":1530,"h1":348,"cta":481}
+1280 a-seal {"overflow":0,"height":2049,"h1":223,"cta":633}
+1280 b-line {"overflow":0,"height":2104,"h1":219,"cta":671}
+1280 c-half {"overflow":0,"height":2033,"h1":209,"cta":608}
