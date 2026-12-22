@@ -506,8 +506,6 @@ test('leaving a sample or tapping the site name asks first only when words are u
   const asked: string[] = []
   page.on('dialog', dialog => { asked.push(dialog.type()); return dialog.dismiss() })
   await page.goto('./#little=lamp')
-  await page.locator('#strip').click()
-  await guess(page)
   await page.getByRole('button', { name: '用这张图写一件' }).click()
   await page.locator('#from').fill('小屿')
   const memory = page.locator('#memory')
