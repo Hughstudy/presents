@@ -2,9 +2,9 @@
 
 [打开 GitHub Pages 试用版](https://hughstudy.github.io/presents/)
 
-首页主入口是「写一件小事给 TA」：只回答一个问题，写一件去年的小事，把链接（或带二维码的封面图）发给 TA。对方点开就能拆，不用注册，读完可以回一句「原来你还记得」。详见[小事信说明](docs/LITTLE-THINGS.md)和[微信真机测试清单](docs/WECHAT-TEST.md)。
+首页先给人看一句具体的记忆，再请他写自己的。主入口是「写一件小事给 TA」：只回答一个问题，写一件去年的小事，把链接（或带二维码的封面图）发给 TA。对方点开就能拆，不用注册，读完可以回一句「原来你还记得」。详见[小事信说明](docs/LITTLE-THINGS.md)和[微信真机测试清单](docs/WECHAT-TEST.md)。
 
-十五天祝福历放在第二层：从正月初一到元宵，每天拆开一份祝福。默认日期为 [2027 年 2 月 6 日到 20 日](https://www.hko.gov.hk/en/gts/time/calendar/pdf/files/2027e.pdf)。首页的十五个红包都可以试拆。
+十五天祝福历放在第二层：从正月初一到元宵，每天拆开一份祝福。默认日期为 [2027 年 2 月 6 日到 20 日](https://www.hko.gov.hk/en/gts/time/calendar/pdf/files/2027e.pdf)。首页的十五封示例信都可以试拆。
 
 ## 微信小程序原型
 

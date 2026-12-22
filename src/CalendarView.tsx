@@ -1,8 +1,5 @@
 import { prints } from '../mini/shared/prints.js'
-import { stories } from '../gift/stories.js'
-import { art } from '../gift/art.js'
 import fan from '../mini/art/fan.png'
-import { useLayoutEffect, useRef } from 'react'
 import {
   Check, ChevronRight, Gift, ImageIcon, Pointer, LockKeyhole, MailOpen, MailPlus, PenLine, Plus, Share2,
 } from 'lucide-react'
@@ -34,12 +31,9 @@ function Name({ name }: { name: string }) {
   return <bdi>{name}</bdi>
 }
 
-export function CalendarView({ book, invite, onWrite, onCreate, onCompose, onInvite, onImport, onGive, onKeepsake, onOwn, onDay, currentDay }: {
+export function CalendarView({ book, invite, onCompose, onInvite, onImport, onGive, onKeepsake, onOwn, onDay, currentDay }: {
   book?: Calendar
   invite?: Invite
-  /** Opens the little-thing letter on its writing page. */
-  onWrite: () => void
-  onCreate: () => void
   onCompose: () => void
   onInvite: () => void
   onImport: () => void
@@ -51,7 +45,6 @@ export function CalendarView({ book, invite, onWrite, onCreate, onCompose, onInv
   currentDay: string
 }) {
   const calendar = book || invite
-  const demo = !calendar
   const start = calendar?.start || festival
   const theme: Theme = calendar?.theme || 'plum'
   const pattern = themes[theme].pattern
@@ -60,20 +53,10 @@ export function CalendarView({ book, invite, onWrite, onCreate, onCompose, onInv
   const draft = !!book?.maker
   const openedCount = book?.entries.filter(e => e.opened).length ?? 0
   return <main>
-    <section className={'hero' + (calendar ? ' personal' : ' stories')}>
+    <section className="hero personal">
       <img className="fold" src={fan} width="800" height="800" alt="" />
       <Ornament>{start === festival ? '2027   /   丁未羊年' : '十五日  ·  祝福相伴'}</Ornament>
-      {demo ? <h1 className="little"><span>有件小事，</span><span>我还记得</span></h1> : <h1><span>新春</span>祝福历</h1>}
-      {demo && <>
-        <p className="subtitle">把记得的那一刻，写成一封新年信。TA 点开就能拆，不用注册。</p>
-        <div className="actions">
-          <button className="primary" onClick={onWrite}><PenLine />写一件小事给 TA</button>
-        </div>
-        <p className="more">
-          <button className="text-link" onClick={onCreate}>还想做十五天祝福历？</button>
-          <button className="text-link" onClick={onCompose}>写张贺卡</button>
-        </p>
-      </>}
+      <h1><span>新春</span>祝福历</h1>
       {book && draft && <>
         <p className="subtitle">送给 <Name name={book.recipient} /> 的祝福历，已写好 {count} / 15 封</p>
         <div className="actions">
@@ -98,7 +81,7 @@ export function CalendarView({ book, invite, onWrite, onCreate, onCompose, onInv
         {onOwn && <button className="text-link" onClick={onOwn}>这是你创建的祝福历，点这里打开</button>}
       </>}
     </section>
-    {demo ? <YearLetters /> : <section className="calendar" aria-label="祝福历">
+    <section className="calendar" aria-label="祝福历">
       <div className="calendar-heading">
         <h2>{start === festival ? '新春十五日' : '祝福十五日'}</h2>
         <span className="date-range">{dateRange(start)}</span>
@@ -142,52 +125,6 @@ export function CalendarView({ book, invite, onWrite, onCreate, onCompose, onInv
         {openedCount > 0 && <div className="actions"><button className="secondary" onClick={onKeepsake}><ImageIcon />生成新春纪念图</button></div>}
         <p className="note">按北京时间开启 · 祝福历保存在当前浏览器中</p>
       </>}
-    </section>}
+    </section>
   </main>
-}
-
-// Public letters are examples only. They never call the book-opening logic.
-function YearLetters() {
-  const section = useRef<HTMLElement>(null)
-  useLayoutEffect(() => {
-    const { letterKind, letterTop, showLetters } = history.state ?? {}
-    if (!letterKind && !showLetters) return
-    const target = Array.from(section.current!.querySelectorAll('button')).find(b => b.dataset.sample === letterKind)
-    if (target) {
-      if (Number.isFinite(letterTop)) window.scrollBy(0, target.getBoundingClientRect().top - letterTop)
-      else target.scrollIntoView({ block: 'center' })
-      target.focus({ preventScroll: true })
-    } else {
-      section.current!.scrollIntoView()
-      section.current!.focus({ preventScroll: true })
-    }
-    history.replaceState(null, '', location.href)
-  }, [])
-
-  function open(kind: string, button: HTMLButtonElement) {
-    history.replaceState({ letterKind: kind, letterTop: button.getBoundingClientRect().top }, '', location.href)
-    history.pushState({ fromLetters: true }, '', location.pathname + '#little=' + kind)
-    location.reload()
-  }
-
-  return <section className="calendar year-letters" aria-labelledby="year-title" tabIndex={-1} ref={section}>
-    <div className="calendar-heading">
-      <h2 id="year-title">十五封新年信</h2>
-      <span className="hint"><Pointer />示例 · 随时拆</span>
-    </div>
-    <p>这些小事，写信的人一直记得。</p>
-    <div className="grid">
-      {stories.map(({ kind, title, tone }, index) => {
-        const day = index + 1
-        const date = dayDate(festival, day)
-        const label = day === 15 ? '元宵' : dayLabel(festival, day)
-        return <button type="button" key={kind} className={'year-letter ' + tone}
-          data-sample={kind} aria-label={label + ' ' + date + ' ' + title + '，打开示例'}
-          onClick={event => open(kind, event.currentTarget)}>
-          <span><strong>{label}</strong><time dateTime={date}>{date.slice(5).replace('-', '.')}</time></span>
-          <img src={art[kind]} alt="" loading={day > 6 ? 'lazy' : 'eager'} width="150" height="140" />
-        </button>
-      })}
-    </div>
-  </section>
 }

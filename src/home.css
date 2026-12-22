@@ -1,0 +1,65 @@
+/* The home page: one remembered line on a flat colour, then plain white. */
+.at-home { --mint: #bfe6cf; --ink: #182a58; --soft: #52607f; background: #fff; color: var(--ink); }
+.on-mint { background: #bfe6cf; color: #182a58; }
+.on-mint nav { height: 56px; }
+.on-mint .brand { font-size: 17px; font-weight: 700; min-height: 44px; }
+.on-mint .my-books { font-size: 14px; }
+main.home:not(.single) { width: 100%; }
+.home > section, .said { width: min(88%, 1080px); margin-inline: auto; }
+
+.line { margin: 0; background: var(--mint); overflow: hidden; }
+.said { padding-top: clamp(6px, 2svh, 20px); }
+.line figcaption { font-size: 15px; font-weight: 600; }
+.line figcaption span { margin-left: 10px; padding: 2px 7px; border: 1px solid #182a5866; border-radius: 4px; font-size: 12px; font-weight: 500; }
+.line blockquote { margin: 8px 0 0; font-size: min(9.4vw, 46px); font-weight: 700; line-height: 1.34; letter-spacing: -.01em; }
+.line blockquote span { display: block; white-space: nowrap; }
+.said p { margin-top: 6px; font-size: 15px; font-weight: 600; }
+/* On a phone the picture is drawn larger than its frame: the desk runs off the
+   right and bottom edges. A wide screen shows all of it. */
+.line { --frame: clamp(104px, 23svh, 184px); }
+.line img { display: block; width: auto; min-width: 100%; max-width: none; height: calc(var(--frame) * 1.36); object-fit: cover; object-position: 0 0; margin: 0 0 calc(var(--frame) * -.36); }
+
+.home .ask { padding-top: clamp(16px, 3svh, 26px); }
+.ask h1 { font-size: clamp(19px, 5.7vw, 26px); font-weight: 700; line-height: 1.4; }
+.go { display: grid; margin-top: 14px; }
+.home .primary { min-height: 52px; border-radius: 12px; background: var(--ink); }
+.look { min-height: 48px; font-size: 16px; font-weight: 600; text-decoration: underline; text-decoration-color: #182a5855; text-underline-offset: 5px; }
+
+.home .year-letters { padding-top: 40px; outline-offset: 8px; }
+.year-letters h2 { font-size: 20px; font-weight: 700; }
+.year-letters > p { margin: 4px 0 8px; font-size: 14px; color: var(--soft); }
+.year-letters ol { margin: 0; padding: 0; list-style: none; }
+.year-letters li { border-top: 1px solid #182a581f; }
+.year-letters ol button { width: 100%; min-height: 70px; justify-content: flex-start; gap: 14px; text-align: left; }
+.year-letters ol img { flex: none; object-fit: contain; }
+.year-letters ol button > span { flex: 1; min-width: 0; }
+.year-letters strong { display: block; font-size: 16px; font-weight: 600; line-height: 1.45; }
+.year-letters small, .year-letters time, .others span { font-size: 13px; color: var(--soft); }
+
+.year-letters .all { width: 100%; min-height: 50px; border-top: 1px solid #182a581f; font-size: 15px; font-weight: 600; }
+
+.home .others { margin-top: 24px; padding-top: 14px; border-top: 1px solid #182a581f; }
+.others p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; padding: 4px 0; }
+.others button { min-height: 44px; font-size: 16px; font-weight: 600; text-decoration: underline; text-decoration-color: #182a5855; text-underline-offset: 5px; }
+
+.at-home footer { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 20px; padding: 30px 0 24px; color: var(--soft); letter-spacing: 0; }
+.at-home footer button { min-height: 44px; }
+.at-home footer .audio-alert { position: static; }
+.at-home footer .music { width: auto; font-size: 14px; font-weight: 400; border-radius: 8px; padding: 0 8px; }
+
+@media (hover: hover) {
+  .home .primary:not(:disabled):hover { background: #0e1b3d; }
+  .year-letters ol button:hover strong { text-decoration: underline; text-underline-offset: 4px; }
+}
+@media (min-width: 760px) {
+  .on-mint nav { height: 72px; }
+  .line { position: relative; min-height: 380px; }
+  .said { padding: 54px 0 96px; }
+  .line blockquote { margin-top: 14px; font-size: clamp(40px, 4.6vw, 54px); }
+  .said p { margin-top: 14px; }
+  .line img { position: absolute; bottom: 0; left: 52%; width: max(48%, 560px); min-width: 0; height: auto; margin: 0; }
+  .home .ask { display: flex; align-items: center; justify-content: space-between; gap: 32px; padding-top: 34px; }
+  .go { margin: 0; flex: none; width: 300px; }
+  .home .year-letters { padding-top: 56px; }
+  .year-letters ol { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 0 32px; }
+}
