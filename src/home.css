@@ -21,7 +21,7 @@ main.home:not(.single) { width: 100%; }
 
 .home .ask { padding-top: clamp(16px, 3svh, 26px); }
 .ask h1 { font-size: clamp(19px, 5.7vw, 26px); font-weight: 700; line-height: 1.4; }
-.ask p { margin-top: 4px; font-size: 15px; line-height: 1.6; color: var(--soft); text-wrap: pretty; }
+.ask p { margin-top: 4px; font-size: 15px; line-height: 1.6; color: var(--soft); word-break: keep-all; overflow-wrap: anywhere; }
 .go { display: grid; margin-top: 14px; }
 .home .primary { min-height: 52px; border-radius: 12px; background: var(--ink); }
 .look { min-height: 46px; font-size: 15px; font-weight: 600; }

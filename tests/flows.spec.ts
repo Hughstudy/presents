@@ -95,6 +95,20 @@ test('the first screen shows one remembered line and the way to write your own',
   await expect(page.getByRole('dialog')).toBeVisible()
 })
 
+test('music started at the foot of the home page is still shown as playing inside a book', async ({ page }) => {
+  const music = page.getByRole('button', { name: '背景音乐' })
+  await music.click()
+  await expect(music).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: '做一本十五天祝福历' }).click()
+  await page.getByLabel('我的昵称').fill('阿南')
+  await page.getByRole('button', { name: '创建并邀请' }).click()
+  await page.getByRole('button', { name: '查看我的祝福历' }).click()
+  await expect(music).toHaveCount(1)
+  await expect(music).toHaveAttribute('aria-pressed', 'true')
+  await music.click()
+  await expect(music).toHaveAttribute('aria-pressed', 'false')
+})
+
 test('the home page asks for one small thing, and the reader can say which line was theirs', async ({ page, visitor }) => {
   const title = '阿宁给你留了一件去年没说的小事'
   await expect(page.getByRole('button', { name: '做一本十五天祝福历' })).toBeVisible()

@@ -43,7 +43,8 @@ function Modal({ children, close, motif }: { children: ReactNode, close: () => v
   </dialog>
 }
 
-function Music({ label }: { label?: boolean }) {
+// The button sits in the header or at the foot of the home page; what is playing outlives both.
+function useMusic() {
   const [music, setMusic] = useState(false)
   const [failed, setFailed] = useState(false)
   async function toggleMusic() {
@@ -56,19 +57,19 @@ function Music({ label }: { label?: boolean }) {
       setFailed(!playing)
     }
   }
-  return <>
+  return (label = '') => <>
     <button className={'music' + (music ? ' playing' : '')} onClick={toggleMusic}
-      title={music ? '关闭音乐' : '开启音乐'} aria-label="背景音乐" aria-pressed={music}><Music2 />{label && '背景音乐'}</button>
+      title={music ? '关闭音乐' : '开启音乐'} aria-label="背景音乐" aria-pressed={music}><Music2 />{label}</button>
     {failed && <span className="audio-alert" role="alert">浏览器无法播放音乐</span>}
   </>
 }
 
 // The home page keeps only the name and the reader's own books up here; music and help move to its foot.
-function Header({ atHome, home, help, books }: { atHome: boolean, home: () => void, help: () => void, books: () => void }) {
+function Header({ atHome, music, home, help, books }: { atHome: boolean, music: ReactNode, home: () => void, help: () => void, books: () => void }) {
   return <header className={atHome ? 'on-mint' : undefined}><nav aria-label="主菜单">
     <button className="brand" onClick={home} aria-label="岁岁有你 首页">{!atHome && <img src={fan} alt="" />}岁岁有你</button>
     {!atHome && <>
-      <Music />
+      {music}
       <button className="how" onClick={help} aria-label="玩法说明"><CircleHelp /><span>玩法说明</span></button>
     </>}
     <button className="my-books" onClick={books}>{!atHome && <BookHeart />}我的祝福历</button>
@@ -80,6 +81,7 @@ function App() {
   const [panel, show] = useState<Panel | null>(null)
   const [books, setBooks] = useState(library)
   const [now, setNow] = useState(today)
+  const music = useMusic()
   const payload = fromHash(hash)
   const invite = payload?.kind === 'invite' ? payload : undefined
   const reply = payload?.kind === 'reply' ? payload : undefined
@@ -246,7 +248,7 @@ function App() {
 
   const atHome = !payload && !book && !hash
   return <>
-    <Header atHome={atHome} home={home} help={() => show({ kind: 'help' })} books={() => show({ kind: 'library' })} />
+    <Header atHome={atHome} music={!atHome && music()} home={home} help={() => show({ kind: 'help' })} books={() => show({ kind: 'library' })} />
     {payload?.kind === 'card' ? <Greeting key={hash} card={payload} now={now} onCompose={compose} share={() => ready(payload)} />
       : reply ? <Receive book={find(reply.calendarId) ?? blankFor(reply)} lost={!find(reply.calendarId)} reply={reply}
         collect={() => keep(() => collect([reply]), '#book=' + reply.calendarId)} home={home} />
@@ -263,7 +265,7 @@ function App() {
         onKeepsake={() => show({ kind: 'keepsake' })} onOwn={find(invite?.id) && (() => visit(invite!.id))}
         onDay={openDay} currentDay={now} />}
     <footer>{atHome
-      ? <><button onClick={() => show({ kind: 'help' })}>玩法说明</button><Music label /></>
+      ? <><button onClick={() => show({ kind: 'help' })}>玩法说明</button>{music('背景音乐')}</>
       : <span>岁岁有你</span>}</footer>
     {panel && <Modal key={panel.kind} close={close} motif={panel.kind === 'letter' ? panel.motif : undefined}>{dialog()}</Modal>}
   </>
