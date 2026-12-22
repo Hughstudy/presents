@@ -24,6 +24,7 @@ jobs:
           - GIFT_ENGINES=webkit npm run test:gift
           - node docs/prototypes/shots.mjs chromium
           - node docs/prototypes/shots.mjs webkit
+          - node docs/prototypes/open-check.mjs
     steps:
       - uses: actions/checkout@v6
         with:
