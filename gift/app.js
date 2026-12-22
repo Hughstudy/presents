@@ -23,6 +23,7 @@ import {
 
 const brandTitle = '岁岁有你 · 一件我还记得的小事'
 const fields = Object.keys(limits)
+const blank = () => Object.fromEntries(fields.map((field) => [field, '']))
 let received = null,
   sample = stories[0],
   custom = null,
@@ -50,7 +51,10 @@ let received = null,
   // Only the destination of the pending Back action; no letter data.
   leavingShare = null,
   poster = null,
-  draft = { to: '', from: '', memory: '', body: '', hook: '' }
+  draft = blank(),
+  // The draft that is not on screen: a letter back to the sender and one to someone
+  // else are kept apart, so neither person can be sent the other's words.
+  aside = null
 const app = document.querySelector('#app')
 const esc = (t) =>
   String(t).replace(
@@ -149,6 +153,16 @@ function goHome() {
   }
   history.replaceState(null, '', location.pathname)
   location.reload()
+}
+const hasWords = () => ['memory', 'body', 'hook'].some((key) => draft[key].trim())
+// Turn to the draft for the sender (true) or for someone else (false).
+function turnTo(sender) {
+  if (re === sender) return
+  const next = aside
+  aside = { draft, writing, picked }
+  draft = next?.draft ?? blank()
+  if (next) ({ writing, picked } = next)
+  re = sender
 }
 // Going home reloads the page, so a draft that was never wrapped would be lost.
 function leaveWriting() {
@@ -797,21 +811,24 @@ app.addEventListener('click', async (e) => {
   }
   if (k === 'writeBack' && received && !custom) {
     // Back to the sender: the names swap and the picture stays.
-    re = true
-    draft.to = received.from
-    draft.from = received.to
-    writing = received.kind
-    picked = true
+    turnTo(true)
+    if (!hasWords()) {
+      draft.to = received.from
+      draft.from = received.to
+      writing = received.kind
+      picked = true
+    }
     show('write')
     return
   }
   if (k === 'write') {
     if (!custom) {
-      if (re) draft.to = draft.from = ''
-      re = false
-      writing = current().kind
+      turnTo(false)
       // "用这张图写" keeps the sample's picture; a reply to a letter starts from it.
-      picked = !received && !writeOnly
+      if (!hasWords()) {
+        writing = current().kind
+        picked = !received && !writeOnly
+      }
     }
     show('write')
     return
@@ -877,7 +894,7 @@ app.addEventListener('paste', (e) => {
   const total = field.value.length - (field.selectionEnd - field.selectionStart) + pasted.length
   if (total <= field.maxLength) return
   e.preventDefault()
-  const warning = document.querySelector(field.id === 'reply' ? '#reply-status' : '#warning')
+  const warning = field.id === 'reply' ? document.querySelector('#reply-status') : warningBy(field)
   warning.textContent = '这段话太长了，没有粘贴。这一栏最多 ' + field.maxLength + ' 字，请缩短后再试。'
   warning.scrollIntoView({ block: 'nearest' })
 })
@@ -897,6 +914,7 @@ app.addEventListener('input', (e) => {
   if (counter) counter.textContent = value.length + ' / ' + limits[key]
   document.getElementById('warning').textContent = ''
   field.setCustomValidity('')
+  field.removeAttribute('aria-invalid')
   if (key === 'memory') {
     const nudge = document.getElementById('nudge')
     const text = needsDetail(value) ? detailHint : ''
@@ -905,34 +923,39 @@ app.addEventListener('input', (e) => {
   if (key === 'memory' || key === 'body') matchCover()
   if (key === 'from' || key === 'to') document.getElementById('cover-line').textContent = coverLine()
 })
+// The one warning line moves to the field it is about.
+function warningBy(field) {
+  const warning = document.getElementById('warning')
+  ;(field.closest('.sign-row') || field).after(warning)
+  return warning
+}
 app.addEventListener('submit', (e) => {
   e.preventDefault()
   const form = e.target
   for (const key of fields) draft[key] = (form.elements[key]?.value ?? draft[key]).trim()
-  const warning = document.getElementById('warning')
-  for (const [key, message] of [
-    ['memory', '写下一件你记得的小事就好。'],
-    ['from', '署个名吧，TA 会在封面上看到是谁记得这件事。'],
-  ]) {
-    if (draft[key]) continue
+  const stop = (key, message) => {
     const field = form.elements[key]
+    const fold = field.closest('#extras')
+    if (fold) fold.open = true
     field.setCustomValidity(message)
-    field.reportValidity()
-    warning.textContent = message
+    field.setAttribute('aria-invalid', 'true')
+    warningBy(field).textContent = message
     field.focus()
-    return
+    field.reportValidity()
+  }
+  if (!draft.memory) return stop('memory', '写下一件你记得的小事就好。')
+  if (!draft.from) return stop('from', '署个名吧，TA 会在封面上看到是谁记得这件事。')
+  for (const key of fields) {
+    if (draft[key].split('\n').length > 6) return stop(key, '最多 6 行，删掉几处换行再试试。')
+    if (draft[key].length > limits[key]) return stop(key, '这一栏最多 ' + limits[key] + ' 字，请缩短一点。')
   }
   // Wrapping again restamps it with the local date and time of day.
   const gift = { ...draft, kind: writing, meta: metaFor(new Date(), re) }
   try {
     encodeGift(gift)
-  } catch (error) {
-    // The field to fix may be an optional one that was folded away.
-    app.querySelector('#extras').open = true
-    warning.textContent =
-      error.message === 'lines'
-        ? '小事和想说的话各最多 6 行，删掉几处换行再试试。'
-        : '请检查输入内容，称呼和署名各限 8 字，小事限 60 字，想说的话限 96 字，逗 TA 的一句限 24 字。'
+  } catch {
+    // Only characters that a link cannot carry are left, such as half of an emoji.
+    warningBy(form.elements.memory).textContent = '有些字符没法放进信里，换个写法再试试。'
     return
   }
   custom = gift
@@ -1332,15 +1355,18 @@ function route(initial = false) {
     // Refresh or Forward in this tab. Rebuild the sender view from the existing
     // URL only. Back will supply the original address, even after a refresh.
     custom = letter
+    turnTo(isReply(letter))
     writing = letter.kind
     for (const field of fields) draft[field] = letter[field]
     picked = true
     stage = 2
-    re = isReply(letter)
     writeOnly = history.state.giftShare === 'write'
     show('share', initial)
     return
   }
+  // Back from sending one of the two letters: the other, unsent one is still there.
+  const kept = page === 'share' && received && letter && encodeGift(letter) === encodeGift(received) ? aside : null
+  const sentToSender = re
   received = letter
   writeOnly = hash === '#write'
   const story = hash.startsWith('#little=') && byKind.get(hash.slice(8))
@@ -1358,7 +1384,10 @@ function route(initial = false) {
   stage = 0
   guess = null
   if (resumeDraft) return show('write')
-  for (const field of fields) draft[field] = ''
+  draft = blank()
+  aside = null
+  if (kept && sentToSender) ({ draft, writing, picked } = kept)
+  else aside = kept
   if (writeOnly) {
     writing = stories[0].kind
     picked = false

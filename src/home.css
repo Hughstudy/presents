@@ -45,6 +45,7 @@ main.home:not(.single) { width: 100%; }
 
 .at-home footer { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 20px; padding: 30px 0 24px; color: var(--soft); letter-spacing: 0; }
 .at-home footer button { min-height: 44px; }
+.at-home footer .audio-alert { position: static; }
 .at-home footer .music { width: auto; font-size: 14px; font-weight: 400; border-radius: 8px; padding: 0 8px; }
 
 @media (hover: hover) {

@@ -848,10 +848,11 @@ figure {
   word-break: break-all;
   resize: none;
 }
-.status:empty {
+.status:empty,
+[role='alert']:empty {
   margin: 0;
 }
-[role='alert'] {
+[role='alert']:not(:empty) {
   color: #9d301b;
   margin-top: 8px;
   font-size: 14px;
@@ -1039,6 +1040,9 @@ nav a {
 .panel .center {
   text-wrap: balance;
 }
+#compose [aria-invalid='true'] {
+  border-color: #b62915;
+}
 .nudge {
   margin: 8px 0 0;
   padding: 8px 11px;
@@ -1111,7 +1115,7 @@ nav a {
 .extras > label:first-of-type {
   margin-top: 4px;
 }
-.extras + #warning + .full {
+.extras ~ .full {
   margin-top: 2px;
 }
 .cover-line {

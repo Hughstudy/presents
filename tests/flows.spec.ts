@@ -1,5 +1,6 @@
 import { test as base, expect, type Page } from '@playwright/test'
 import { fromHash, makeGift, newId, toHash } from '../src/data'
+import { decodeGift } from '../gift/link.js'
 
 // Use a fresh browser context for someone receiving a link in another browser.
 const test = base.extend<{ visitor: Page }>({
@@ -249,6 +250,88 @@ test('share is a separate sender history entry and a clean link still opens seal
   await expect(visitor.getByText('是这一件：', { exact: true })).toBeVisible()
   await expect(visitor.locator('.note h1')).toHaveText('那天我还没走。')
   expect(await visitor.context().storageState()).toEqual({ cookies: [], origins: [] })
+})
+
+test('a letter to someone else and one back to the sender never share their words', async ({ page, visitor }) => {
+  await page.getByRole('button', { name: '写一件小事给 TA' }).click()
+  await page.locator('#memory').fill('那天你把靠窗的位子让给我。')
+  await page.locator('#from').fill('阿宁')
+  await page.getByRole('button', { name: /包好/ }).click()
+  await page.locator('#strip').click()
+  await guess(page)
+  await page.getByRole('button', { name: '送出这件小事' }).click()
+  await visitor.goto(page.url())
+  await visitor.locator('#strip').click()
+  await guess(visitor)
+  const toOther = visitor.getByRole('button', { name: '写给别人' })
+  const toSender = visitor.getByRole('button', { name: '我也记得一件，写给阿宁' })
+  const back = visitor.getByRole('button', { name: '返回' })
+  const value = (id: string) => visitor.locator('#' + id).inputValue()
+
+  await toOther.click()
+  await visitor.locator('#memory').fill('只给阿白看的一句。')
+  await visitor.locator('#extras > summary').click()
+  await visitor.locator('#to').fill('阿白')
+  await visitor.locator('#body').fill('只给阿白的附言。')
+  await visitor.locator('#hook').fill('阿白才懂的玩笑')
+  await visitor.locator('#covers summary').click()
+  await visitor.locator('[data-cover=scarf]').click()
+  await back.click()
+
+  // Nothing written for 阿白 may reach 阿宁, in the form or in the wrapped letter.
+  await toSender.click()
+  expect([await value('memory'), await value('body'), await value('hook'), await value('to')]).toEqual(['', '', '', '阿宁'])
+  await visitor.locator('#memory').fill('那天的橘子是你剥的。')
+  await visitor.locator('#from').fill('小屿')
+  await back.click()
+  await toOther.click()
+  expect([await value('memory'), await value('body'), await value('hook'), await value('to')])
+    .toEqual(['只给阿白看的一句。', '只给阿白的附言。', '阿白才懂的玩笑', '阿白'])
+  await expect(visitor.locator('#extras')).toHaveAttribute('open')
+  await expect(visitor.locator('#covers summary')).toContainText('忘还的围巾')
+  await back.click()
+
+  // Send the one to 阿宁; the unsent one to 阿白 is still there afterwards.
+  await toSender.click()
+  expect(await value('memory')).toBe('那天的橘子是你剥的。')
+  await visitor.getByRole('button', { name: /包好/ }).click()
+  await visitor.locator('#strip').click()
+  await guess(visitor)
+  await visitor.getByRole('button', { name: '送出这件小事' }).click()
+  await expect(visitor.locator('#poster-png')).toBeVisible()
+  const sent = decodeGift(new URL(visitor.url()).hash)
+  expect(sent).toMatchObject({ to: '阿宁', from: '小屿', memory: '那天的橘子是你剥的。', body: '', hook: '' })
+  await visitor.getByRole('button', { name: '回到来信' }).click()
+  await visitor.locator('#strip').click()
+  await guess(visitor)
+  await toOther.click()
+  expect(await value('memory')).toBe('只给阿白看的一句。')
+  expect(await visitor.context().storageState()).toEqual({ cookies: [], origins: [] })
+})
+
+test('a mistake is explained beside its own field, and only an optional one opens the fold', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.goto('./#write')
+  const warning = page.getByRole('alert')
+  const wrap = page.getByRole('button', { name: /包好/ })
+  const lines = '一\n二\n三\n四\n五\n六\n七'
+  await page.locator('#from').fill('阿宁')
+  await page.locator('#memory').fill(lines)
+  await wrap.click()
+  await expect(warning).toHaveText('最多 6 行，删掉几处换行再试试。')
+  await expect(warning).toBeInViewport({ ratio: 1 })
+  await expect(page.locator('#memory')).toBeFocused()
+  await expect(page.locator('#memory + #warning')).toHaveCount(1)
+  await expect(page.locator('#extras')).not.toHaveAttribute('open')
+  await page.locator('#memory').fill('那天你说别急。')
+  await expect(warning).toBeEmpty()
+  await page.locator('#extras > summary').click()
+  await page.locator('#body').fill(lines)
+  await page.locator('#extras > summary').click()
+  await wrap.click()
+  await expect(page.locator('#extras')).toHaveAttribute('open')
+  await expect(page.locator('#body')).toBeFocused()
+  await expect(page.locator('#body + #warning')).toBeVisible()
 })
 
 test('writing from a direct example returns to that day after a share refresh', async ({page}) => {
