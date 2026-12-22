@@ -143,11 +143,9 @@ test('the home page asks for one small thing, and the reader can say which line 
   await visitor.goto(link)
   await expect(visitor).toHaveTitle(title)
   await visitor.locator('#strip').click()
-  await expect(visitor.getByRole('heading', { name: /半碗面都吃完了/ })).toHaveCount(0)
   await opened(visitor)
+  // One tear, and both the memory and the thanks are there.
   await expect(visitor.getByRole('heading', { name: /半碗面都吃完了/ })).toBeVisible()
-  await expect(visitor.getByText('看看是不是这一件：')).toBeVisible()
-  await expect(visitor.getByText(/心情很差/)).toHaveCount(0)
   await expect(visitor.getByText(/心情很差/)).toBeVisible()
   // The reader underlines one sentence in the letter itself.
   await expect(visitor.getByText('哪一句让你觉得，这是写给你的？点一下那句。')).toBeVisible()

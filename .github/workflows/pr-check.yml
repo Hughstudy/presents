@@ -22,6 +22,7 @@ jobs:
           - npm test && npm run test:browser
           - GIFT_ENGINES=chromium npm run test:gift
           - GIFT_ENGINES=webkit npm run test:gift
+          - node .github/shots.mjs
     steps:
       - uses: actions/checkout@v6
         with:
