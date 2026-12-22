@@ -770,7 +770,8 @@ app.addEventListener('click', async (e) => {
   }
   if (app.querySelector('.folding')) {
     settle()
-    return
+    // A tap only finishes the unfolding; a button pressed from the keyboard still works.
+    if (e.detail) return
   }
   // One question to jog the memory, only when asked for. It never goes into the letter.
   if (e.target.closest('[data-hint]')) {
@@ -969,7 +970,8 @@ document.addEventListener('keydown', (e) => {
     underline(e.target.dataset.pick)
     return
   }
-  if (e.key === 'Tab' && pending) {
+  // Moving on by keyboard finishes both the cover and the unfolding letter.
+  if (e.key === 'Tab') {
     document.querySelector('.lift')?.remove()
     clearTimeout(pending)
     pending = null
