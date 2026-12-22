@@ -136,13 +136,15 @@ const name = (n) => (n ? esc(n) : ' TA ')
 // A direct link has no originating list entry. Return to the matching day
 // without exposing the previous page or saving any of the gift's text.
 function backToLetters() {
+  if (!mayLeave()) return false
   if (history.state?.fromLetters) {
     history.back()
-    return
+    return true
   }
   const story = location.hash.startsWith('#little=') && byKind.get(location.hash.slice(8))
   history.replaceState({ letterKind: story?.kind, showLetters: true }, '', location.pathname)
   location.reload()
+  return true
 }
 // The write page opened from the home page goes back to the top of it.
 function goHome() {
@@ -174,6 +176,17 @@ function writeFrom(toSender) {
   useDesk(desks.get(place))
   return first
 }
+// Changing a wrapped letter, after a refresh say: with no other unsent words at the page
+// it was written from, that page keeps it. Another draft there is never replaced.
+function keepDesk() {
+  const place = (re ? 're ' : 'to ') + location.hash
+  if (!desks.has(place)) desks.set(place, desk)
+}
+// Words that only this page holds. Wrapped ones live on in their own link; names alone don't count.
+const wordsOf = (one) => ['memory', 'body', 'hook'].map((field) => (one === desk ? draft : one.draft)[field].trim())
+const unsent = (one) => wordsOf(one).some(Boolean) && one.wrapped !== wordsOf(one).join('\n\n')
+const confirmLeave = () => confirm('写的内容还没包好，回首页就没有了。确定离开吗？')
+const mayLeave = () => ![...desks.values(), desk].some(unsent) || confirmLeave()
 // A letter that was sent is finished: the next one from the same place starts blank.
 function clearDesk() {
   for (const [place, one] of desks) if (one === desk) desks.delete(place)
@@ -187,10 +200,10 @@ function deskOf(letter) {
   }
   return { ...newDesk(), re: isReply(letter) }
 }
+const markWrapped = () => (desk.wrapped = wordsOf(desk).join('\n\n'))
 // Going home reloads the page, so a draft that was never wrapped would be lost.
 function leaveWriting() {
-  if (fields.some((key) => draft[key].trim()) && !confirm('写的内容还没包好，回首页就没有了。确定离开吗？')) return
-  goHome()
+  if (fields.some((key) => draft[key].trim()) ? confirmLeave() : mayLeave()) goHome()
 }
 const back = button('read', '回到信里', 'back')
 const sign = (s) => (s.from ? '—— ' + s.from : '新年好')
@@ -523,6 +536,17 @@ function setCover(kind) {
   if (summary) summary.innerHTML = coverSummary()
   for (const el of app.querySelectorAll('[data-cover]')) el.setAttribute('aria-pressed', el.dataset.cover === kind)
 }
+// One question under the words. A picture the writer chose sets the scene: the first
+// question is about that one.
+function suggest() {
+  const hint = document.getElementById('hint')
+  const scene = picked ? writing : ''
+  const same = hint.dataset.scene === scene
+  const next = same ? (Number(hint.dataset.at) + 1) % stories.length : Math.max(0, stories.findIndex((story) => story.kind === scene))
+  Object.assign(hint.dataset, { scene, at: next })
+  hint.textContent = stories[next].prompt
+  document.getElementById('nudge').textContent = ''
+}
 // Until the writer picks one, the cover follows the words in the letter.
 function matchCover() {
   if (picked) return
@@ -651,6 +675,7 @@ function address(key) {
     // payload in history.state. A link opened elsewhere has no sender marker.
     const giftShare = received ? 'received' : writeOnly ? 'write' : 'sample'
     sent.add(desk)
+    markWrapped()
     // The desk's id is random and means nothing outside this tab.
     history.pushState({ giftShare, desk: desk.id }, '', linkFor(custom, location.href))
   }
@@ -673,6 +698,7 @@ function show(key, initial = false) {
   }
   const s = current()
   if (key === 'write' && !custom) prior = page
+  if (key === 'write' && custom) keepDesk()
   page = key
   address(key)
   document.body.className = byKind.get(s.kind).tone
@@ -780,10 +806,14 @@ app.addEventListener('click', async (e) => {
     ignoreClick = false
     return
   }
+  if (e.target.closest('nav a') && !mayLeave()) return e.preventDefault()
   const pick = e.target.closest('[data-cover]')
   if (pick && byKind.has(pick.dataset.cover)) {
     picked = true
     setCover(pick.dataset.cover)
+    // A question already on screen moves to the new scene; one never asked for stays hidden.
+    const hint = document.getElementById('hint')
+    if (hint.textContent && hint.dataset.scene !== writing) suggest()
     const details = app.querySelector('#covers')
     details.open = false
     details.querySelector('summary').focus()
@@ -795,14 +825,7 @@ app.addEventListener('click', async (e) => {
   }
   // One question to jog the memory, only when asked for. It never goes into the letter.
   if (e.target.closest('[data-hint]')) {
-    const hint = app.querySelector('#hint')
-    // A picture the writer chose sets the scene; the first question is about that one.
-    const scene = picked ? writing : ''
-    const same = hint.dataset.scene === scene
-    const next = same ? (Number(hint.dataset.at) + 1) % stories.length : Math.max(0, stories.findIndex((story) => story.kind === scene))
-    Object.assign(hint.dataset, { scene, at: next })
-    hint.textContent = stories[next].prompt
-    document.getElementById('nudge').textContent = ''
+    suggest()
     return
   }
   const guessing = e.target.closest('[data-guess]')
@@ -1397,6 +1420,7 @@ function route(initial = false) {
     useDesk(deskOf(letter))
     writing = letter.kind
     for (const field of fields) draft[field] = letter[field]
+    markWrapped()
     picked = true
     stage = 2
     writeOnly = history.state.giftShare === 'write'
@@ -1409,8 +1433,9 @@ function route(initial = false) {
   writeOnly = hash === '#write'
   const story = hash.startsWith('#little=') && byKind.get(hash.slice(8))
   if (story) sample = story
-  if (target === 'home') return goHome()
-  if (target === 'browse') return backToLetters()
+  // Staying brings up the unsent words that leaving would have lost.
+  if (target === 'home' && mayLeave()) return goHome()
+  if (target === 'browse' && backToLetters()) return
   if (custom && ['read', 'cover', 'write'].includes(target)) return show(target)
 
   custom = null

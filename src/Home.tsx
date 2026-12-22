@@ -20,6 +20,13 @@ export function Home({ onWrite, onCreate, onCompose }: {
   onCreate: () => void
   onCompose: () => void
 }) {
+  // Back from the letter opened by "先拆一封看看": the reader is where they left off.
+  const look = useRef<HTMLButtonElement>(null)
+  useLayoutEffect(() => {
+    if (!history.state?.look) return
+    look.current!.focus({ preventScroll: true })
+    history.replaceState(null, '', location.href)
+  }, [])
   // The browser's own top bar continues the colour of the first screen.
   useLayoutEffect(() => {
     const meta = document.querySelector<HTMLMetaElement>('meta[name=theme-color]')!
@@ -48,7 +55,7 @@ export function Home({ onWrite, onCreate, onCompose }: {
       </div>
       <div className="go">
         <button className="primary" onClick={onWrite}>写一件小事给 TA</button>
-        <button className="look" onClick={() => openSample('noodle', null)}>先拆一封看看</button>
+        <button className="look" ref={look} onClick={() => openSample('noodle', { look: true })}>先拆一封看看</button>
       </div>
     </section>
     <YearLetters />

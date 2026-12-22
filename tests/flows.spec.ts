@@ -455,14 +455,89 @@ test('back and forward bring up the unsent words of the page they reach, and onl
   expect(await page.context().storageState()).toEqual({ cookies: [], origins: [] })
 })
 
+test('an edit begun after a refresh is kept, and going home never drops unsent words silently', async ({ page }) => {
+  const memory = page.locator('#memory')
+  const asked: string[] = []
+  let leave = false
+  page.on('dialog', dialog => { asked.push(dialog.message()); return leave ? dialog.accept() : dialog.dismiss() })
+  const send = async () => {
+    await page.getByRole('button', { name: /包好/ }).click()
+    await page.locator('#strip').click()
+    await guess(page)
+    await page.getByRole('button', { name: '送出这件小事' }).click()
+    await expect(page.locator('#poster-png')).toBeVisible()
+    return decodeGift(new URL(page.url()).hash)
+  }
+  const home = page.getByRole('button', { name: '回到首页' })
+  await page.getByRole('button', { name: '写一件小事给 TA' }).click()
+  await memory.fill('只给阿白的橘子。')
+  await page.locator('#from').fill('小屿')
+  await send()
+
+  // Refresh, start changing it, look at another letter, come back.
+  await page.reload()
+  await page.getByRole('button', { name: '修改内容' }).click()
+  await memory.fill('只给阿白，刷新后改的。')
+  await page.evaluate(next => { location.hash = next }, encodeGift({ kind: 'lamp', to: '小屿', from: '阿宁', memory: '那天你还没走。', body: '', hook: '', meta: '' }))
+  await expect(page.locator('#strip')).toBeVisible()
+  await page.goBack()
+  await expect(memory).toHaveValue('只给阿白，刷新后改的。')
+  expect(await send()).toMatchObject({ memory: '只给阿白，刷新后改的。', from: '小屿' })
+  const toBai = page.url()
+
+  // 阿宁's unsent words sit behind 阿白's share page. Changing 阿白's does not replace them.
+  await page.goBack()
+  await memory.fill('只给阿宁的雨伞。')
+  await page.goForward()
+  await expect(page).toHaveURL(toBai)
+  await home.click()
+  await expect(memory).toHaveValue('只给阿宁的雨伞。')
+  expect(asked).toEqual(['写的内容还没包好，回首页就没有了。确定离开吗？'])
+  expect(await send()).toMatchObject({ memory: '只给阿宁的雨伞。' })
+
+  // Everything is wrapped now, so leaving asks nothing.
+  leave = true
+  await home.click()
+  await expect(page.getByRole('heading', { name: '你也记得一件这样的小事吧' })).toBeVisible()
+  expect(asked).toHaveLength(1)
+})
+
+test('the reader who tries a letter from the first screen comes back to that button', async ({ page }) => {
+  const look = page.getByRole('button', { name: '先拆一封看看' })
+  const strip = page.locator('#strip')
+  for (const [width, height] of [[320, 568], [390, 664]]) {
+    await page.setViewportSize({ width, height })
+    await expect(look).toBeInViewport({ ratio: 1 })
+    expect((await look.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    for (const way of ['button', 'back']) {
+      await look.focus()
+      await page.keyboard.press('Enter')
+      await expect(strip).toBeVisible()
+      if (way === 'back') await page.goBack()
+      else {
+        await page.getByRole('button', { name: '回到年信' }).first().focus()
+        await page.keyboard.press('Enter')
+      }
+      await expect(look).toBeFocused()
+      expect(await page.evaluate(() => scrollY)).toBe(0)
+    }
+  }
+})
+
 test('one suggestion at a time, and the first is about the picture the writer chose', async ({ page }) => {
   await page.goto('./#write')
   const hint = page.locator('#hint'), nudge = page.locator('#nudge')
   const ask = page.getByRole('button', { name: '给我个提示' })
+  const cover = async (kind: string) => {
+    await page.locator('#covers summary').click()
+    await page.locator(`[data-cover=${kind}]`).click()
+  }
   await page.locator('#extras > summary').click()
-  await page.locator('#covers summary').click()
-  await page.locator('[data-cover=lamp]').click()
+  await cover('scarf')
+  await expect(hint).toBeEmpty()
   await ask.click()
+  await expect(hint).toHaveText('有什么借来的小东西，你一直记到现在？')
+  await cover('lamp')
   await expect(hint).toHaveText('有哪次陪伴，是你后来才发现的？')
   await page.locator('#memory').fill('新年快乐，万事如意')
   await expect(nudge).not.toBeEmpty()
