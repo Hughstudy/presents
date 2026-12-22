@@ -390,6 +390,89 @@ test('words stay with the letter they answer when several letters pass through o
   expect(await page.context().storageState()).toEqual({ cookies: [], origins: [] })
 })
 
+test('back and forward bring up the unsent words of the page they reach, and only 修改内容 edits a sent one', async ({ page }) => {
+  const value = (id: string) => page.locator('#' + id).inputValue()
+  const strip = page.locator('#strip')
+  const send = async () => {
+    await page.getByRole('button', { name: /包好/ }).click()
+    await strip.click()
+    await guess(page)
+    await page.getByRole('button', { name: '送出这件小事' }).click()
+    await expect(page.locator('#poster-png')).toBeVisible()
+    return decodeGift(new URL(page.url()).hash)
+  }
+  const fill = async (to: string, memory: string) => {
+    if (await page.locator('#extras').getAttribute('open') === null) await page.locator('#extras > summary').click()
+    await page.locator('#to').fill(to)
+    await page.locator('#memory').fill(memory)
+    await page.locator('#from').fill('小屿')
+  }
+
+  // Wrap one for 阿白, go back and write 阿宁's over it, then look at 阿白's again.
+  await page.goto('./#write')
+  await fill('阿白', '只给阿白的橘子。')
+  expect(await send()).toMatchObject({ to: '阿白', memory: '只给阿白的橘子。' })
+  const toBai = page.url()
+  await page.goBack()
+  await expect(page.locator('#memory')).toHaveValue('只给阿白的橘子。')
+  await fill('阿宁', '只给阿宁的雨伞。')
+  await page.goForward()
+  await expect(page).toHaveURL(toBai)
+
+  // Editing 阿白's from its own page works on a copy of it.
+  await page.getByRole('button', { name: '修改内容' }).click()
+  expect([await value('to'), await value('memory')]).toEqual(['阿白', '只给阿白的橘子。'])
+  await page.locator('#memory').fill('只给阿白，改过一次。')
+  expect(await send()).toMatchObject({ to: '阿白', memory: '只给阿白，改过一次。' })
+
+  // Plain Back returns to 阿宁's unsent words, and those are what gets wrapped next.
+  await page.goBack()
+  await expect(page.locator('#memory')).toHaveValue('只给阿宁的雨伞。')
+  expect(await value('to')).toBe('阿宁')
+  expect(await send()).toMatchObject({ to: '阿宁', from: '小屿', memory: '只给阿宁的雨伞。', body: '', hook: '' })
+
+  // An unsent letter on the write page survives answering someone else's in the same tab.
+  await page.goBack()
+  await fill('阿白', '还没包好的，给阿白。')
+  const received = encodeGift({ kind: 'lamp', to: '小屿', from: '阿宁', memory: '那天你还没走。', body: '', hook: '', meta: '' })
+  await page.evaluate(next => { location.hash = next }, received)
+  await strip.click()
+  await guess(page)
+  await page.getByRole('button', { name: '我也记得一件，写给阿宁' }).click()
+  await page.locator('#memory').fill('回给阿宁的一句。')
+  expect(await send()).toMatchObject({ to: '阿宁', memory: '回给阿宁的一句。' })
+  await page.evaluate(() => { location.hash = '#write' })
+  await expect(page.locator('#memory')).toHaveValue('还没包好的，给阿白。')
+  const last = await send()
+  expect(last).toMatchObject({ to: '阿白', memory: '还没包好的，给阿白。' })
+  expect(last!.meta).not.toMatch(/r/)
+
+  // After a refresh only the address is left; Back returns to the letter it holds.
+  await page.reload()
+  await expect(page.locator('#poster-png')).toBeVisible()
+  await page.goBack()
+  await expect(page.locator('#memory')).toHaveValue('还没包好的，给阿白。')
+  expect(await page.context().storageState()).toEqual({ cookies: [], origins: [] })
+})
+
+test('one suggestion at a time, and the first is about the picture the writer chose', async ({ page }) => {
+  await page.goto('./#write')
+  const hint = page.locator('#hint'), nudge = page.locator('#nudge')
+  const ask = page.getByRole('button', { name: '给我个提示' })
+  await page.locator('#extras > summary').click()
+  await page.locator('#covers summary').click()
+  await page.locator('[data-cover=lamp]').click()
+  await ask.click()
+  await expect(hint).toHaveText('有哪次陪伴，是你后来才发现的？')
+  await page.locator('#memory').fill('新年快乐，万事如意')
+  await expect(nudge).not.toBeEmpty()
+  await expect(hint).toBeEmpty()
+  await ask.click()
+  await expect(hint).not.toBeEmpty()
+  await expect(nudge).toBeEmpty()
+  await expect(page.locator('#memory')).toHaveValue('新年快乐，万事如意')
+})
+
 test('a name or picture chosen before any words is kept', async ({ page }) => {
   await page.goto('./' + encodeGift({ kind: 'lamp', to: '小屿', from: '阿宁', memory: '那天你还没走。', body: '', hook: '', meta: '' }))
   await page.locator('#strip').click()
@@ -433,6 +516,13 @@ test('a mistake is explained beside its own field, and only an optional one open
   await expect(page.locator('#extras')).toHaveAttribute('open')
   await expect(page.locator('#body')).toBeFocused()
   await expect(page.locator('#body + #warning')).toBeInViewport({ ratio: 1 })
+  await expect(page.locator('#body')).toBeInViewport({ ratio: 1 })
+  // With the fold open the button is far below; the first field still comes back whole.
+  await page.locator('#body').fill('')
+  await page.locator('#memory').fill(lines)
+  await wrap.click()
+  await expect(page.locator('#memory + #warning')).toBeInViewport({ ratio: 1 })
+  await expect(page.locator('#memory')).toBeInViewport({ ratio: 1 })
 })
 
 test('writing from a direct example returns to that day after a share refresh', async ({page}) => {

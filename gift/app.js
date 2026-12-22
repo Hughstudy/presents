@@ -157,6 +157,7 @@ function goHome() {
 // whether it goes back to that sender or to someone else. Each pairing has a desk of
 // its own, so no one can be sent words meant for another. Desks live in this page only.
 const desks = new Map()
+const plain = 'to #write'
 const sent = new Set()
 const newDesk = (id = Math.random().toString(36).slice(2)) => ({ id, re: false, draft: blank(), writing: stories[0].kind, picked: false })
 function useDesk(next) {
@@ -186,7 +187,7 @@ function deskOf(letter) {
   }
   return { ...newDesk(), re: isReply(letter) }
 }
-// Going home reloads the page,// Going home reloads the page, so a draft that was never wrapped would be lost.
+// Going home reloads the page, so a draft that was never wrapped would be lost.
 function leaveWriting() {
   if (fields.some((key) => draft[key].trim()) && !confirm('写的内容还没包好，回首页就没有了。确定离开吗？')) return
   goHome()
@@ -795,8 +796,13 @@ app.addEventListener('click', async (e) => {
   // One question to jog the memory, only when asked for. It never goes into the letter.
   if (e.target.closest('[data-hint]')) {
     const hint = app.querySelector('#hint')
-    const next = (stories.findIndex((story) => story.prompt === hint.textContent) + 1) % stories.length
+    // A picture the writer chose sets the scene; the first question is about that one.
+    const scene = picked ? writing : ''
+    const same = hint.dataset.scene === scene
+    const next = same ? (Number(hint.dataset.at) + 1) % stories.length : Math.max(0, stories.findIndex((story) => story.kind === scene))
+    Object.assign(hint.dataset, { scene, at: next })
     hint.textContent = stories[next].prompt
+    document.getElementById('nudge').textContent = ''
     return
   }
   const guessing = e.target.closest('[data-guess]')
@@ -948,6 +954,8 @@ app.addEventListener('input', (e) => {
     const nudge = document.getElementById('nudge')
     const text = needsDetail(value) ? detailHint : ''
     if (nudge.textContent !== text) nudge.textContent = text
+    // One suggestion at a time under the words.
+    if (text) document.getElementById('hint').textContent = ''
   }
   if (key === 'memory' || key === 'body') matchCover()
   if (key === 'from' || key === 'to') document.getElementById('cover-line').textContent = coverLine()
@@ -970,7 +978,8 @@ app.addEventListener('submit', (e) => {
     const warning = warningBy(field)
     warning.textContent = message
     field.focus({ preventScroll: true })
-    // The field and the line under it are one block; bring the end of it into view.
+    // The field and the line under it are one block; show both, the line first.
+    field.scrollIntoView({ block: 'nearest' })
     warning.scrollIntoView({ block: 'nearest' })
   }
   if (!draft.memory) return stop('memory', '写下一件你记得的小事就好。')
@@ -1395,6 +1404,8 @@ function route(initial = false) {
     return
   }
   received = letter
+  // Leaving the share page of a letter that was written on the plain write page.
+  const wrapped = page === 'share' && writeOnly
   writeOnly = hash === '#write'
   const story = hash.startsWith('#little=') && byKind.get(hash.slice(8))
   if (story) sample = story
@@ -1402,20 +1413,21 @@ function route(initial = false) {
   if (target === 'browse') return backToLetters()
   if (custom && ['read', 'cover', 'write'].includes(target)) return show(target)
 
-  const resumeDraft = page === 'share' && writeOnly
   custom = null
   reply = ''
   chosen = null
   mark = null
   stage = 0
   guess = null
-  if (resumeDraft) return show('write')
-  if (page === 'share') clearDesk()
   if (writeOnly) {
+    // Going back or forward to the write page brings up its own unsent words, never the
+    // letter on the page just left. Only "修改内容" (target, above) edits that letter.
+    if (page === 'share') wrapped ? desks.has(plain) || desks.set(plain, desk) : clearDesk()
     writeFrom(false)
     show('write', initial)
     return
   }
+  if (page === 'share') clearDesk()
   useDesk(newDesk())
   show(received || story ? 'cover' : 'invalid', initial)
 }
