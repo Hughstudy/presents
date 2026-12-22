@@ -502,6 +502,32 @@ test('an edit begun after a refresh is kept, and going home never drops unsent w
   expect(asked).toHaveLength(1)
 })
 
+test('leaving a sample or tapping the site name asks first only when words are unsent', async ({ page }) => {
+  const asked: string[] = []
+  page.on('dialog', dialog => { asked.push(dialog.type()); return dialog.dismiss() })
+  await page.goto('./#little=lamp')
+  await page.locator('#strip').click()
+  await guess(page)
+  await page.getByRole('button', { name: '用这张图写一件' }).click()
+  await page.locator('#from').fill('小屿')
+  const memory = page.locator('#memory')
+  await memory.fill('那天你把伞给了我。')
+  await page.getByRole('link', { name: '岁岁有你 首页' }).click()
+  expect(asked).toEqual(['confirm'])
+  await expect(memory).toHaveValue('那天你把伞给了我。')
+  await page.getByRole('button', { name: '返回' }).click()
+  await page.getByRole('button', { name: '回到年信' }).first().click()
+  expect(asked).toHaveLength(2)
+  await expect(page).toHaveURL(/#little=lamp$/)
+  await page.getByRole('button', { name: '用这张图写一件' }).click()
+  await expect(memory).toHaveValue('那天你把伞给了我。')
+  // A name alone is not worth a question.
+  await memory.fill('')
+  await page.getByRole('link', { name: '岁岁有你 首页' }).click()
+  await expect(page.getByRole('heading', { name: '你也记得一件这样的小事吧' })).toBeVisible()
+  expect(asked).toHaveLength(2)
+})
+
 test('the reader who tries a letter from the first screen comes back to that button', async ({ page }) => {
   const look = page.getByRole('button', { name: '先拆一封看看' })
   const strip = page.locator('#strip')
