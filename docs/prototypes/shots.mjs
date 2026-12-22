@@ -30,8 +30,11 @@ for (const [width, height] of [[390, 844], [390, 664], [320, 568], [1280, 800]])
   await page.goto(base, { waitUntil: 'networkidle' })
   console.log(engine, width, height, 'home', JSON.stringify(await bottoms(page, ['blockquote', '.line', '.home .primary', '.look'])))
   await shot(page, `home-${width}x${height}`)
-  await page.locator('.line img').evaluate((img, src) => { img.src = src; return img.decode() }, 'data:image/webp;base64,' + readFileSync('docs/prototypes/collage.webp').toString('base64'))
-  await shot(page, `collage-${width}x${height}`)
+  await page.reload({ waitUntil: 'networkidle' })
+  // The same screen with one more line of explanation, as it was in round 3.
+  await page.locator('.ask h1').evaluate((h1) => h1.insertAdjacentHTML('afterend', '<p style="margin-top:4px;font-size:15px;line-height:1.6;color:var(--soft)">写成一封信发给 TA，点开就能拆，不用注册。</p>'))
+  console.log(engine, width, height, 'home with explanation', JSON.stringify(await bottoms(page, ['.home .primary', '.look'])))
+  await shot(page, `more-${width}x${height}`)
   await page.reload({ waitUntil: 'networkidle' })
   if (height === 844 || width === 1280) await shot(page, `home-full-${width}`, true)
   if (height === 844) {

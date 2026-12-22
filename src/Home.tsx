@@ -40,12 +40,11 @@ export function Home({ onWrite, onCreate, onCompose }: {
         <blockquote><span>你把橘子</span><span>剥成一瓣一瓣，</span><span>排在我的键盘旁边。</span></blockquote>
         <p>—— 小七</p>
       </div>
-      <img src={desk} width="1440" height="562" alt="五瓣剥好的橘子，大小不一，在键盘旁边排成一排，旁边还有一小段橘子皮" />
+      <img src={desk} width="1440" height="562" alt="桌角上，四瓣剥好的橘子在键盘旁边排成一排，旁边还有一小段橘子皮" />
     </figure>
     <section className="ask">
       <div>
         <h1>你也记得一件这样的小事吧</h1>
-        <p>写成一封信发给 TA，点开就能拆，不用注册。</p>
       </div>
       <div className="go">
         <button className="primary" onClick={onWrite}>写一件小事给 TA</button>
