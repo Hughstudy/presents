@@ -1,6 +1,6 @@
 import { test as base, expect, type Page } from '@playwright/test'
 import { fromHash, makeGift, newId, toHash } from '../src/data'
-import { decodeGift } from '../gift/link.js'
+import { decodeGift, encodeGift } from '../gift/link.js'
 
 // Use a fresh browser context for someone receiving a link in another browser.
 const test = base.extend<{ visitor: Page }>({
@@ -115,8 +115,15 @@ test('the home page asks for one small thing, and the reader can say which line 
   await expect(page.getByRole('button', { name: '做一本十五天祝福历' })).toBeVisible()
   await page.getByRole('button', { name: '写一件小事给 TA' }).click()
   await expect(page).toHaveURL(/#write$/)
-  await expect(page.getByRole('heading', { name: '去年有没有一个很小的瞬间，你现在想起来还会笑？' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '去年有没有一个很小的瞬间，你到现在还记得？' })).toBeVisible()
   const memory = page.getByLabel('那件小事')
+  // A question to jog the memory comes only when asked for, and stays out of the letter.
+  await expect(page.locator('#hint')).toBeHidden()
+  await page.getByRole('button', { name: '给我个提示' }).click()
+  await expect(page.locator('#hint')).toHaveText('那顿饭，对方偷偷多给了你什么？')
+  await page.getByRole('button', { name: '给我个提示' }).click()
+  await expect(page.locator('#hint')).toHaveText('有哪次陪伴，是你后来才发现的？')
+  await expect(memory).toHaveValue('')
   await memory.fill('新年快乐，万事如意！')
   await expect(page.locator('#nudge')).toHaveText('加一个只有你们知道的细节？比如那天在哪、TA 说了什么。')
   await memory.fill('上次你说只吃一口，最后把我半碗面都吃完了。')
@@ -198,7 +205,7 @@ async function writeLetter(page: Page) {
 test('share is a separate sender history entry and a clean link still opens sealed', async ({page, visitor}) => {
   await page.getByRole('button', { name: '写一件小事给 TA' }).click()
   const outgoing = await writeLetter(page)
-  expect(await page.evaluate(() => history.state)).toEqual({ giftShare: 'write' })
+  expect(await page.evaluate(() => history.state)).toEqual({ giftShare: 'write', desk: expect.any(String) })
   await page.goBack()
   await expect(page.locator('#memory')).toHaveValue('那天我还没走。')
   await page.goForward()
@@ -231,7 +238,7 @@ test('share is a separate sender history entry and a clean link still opens seal
   await visitor.locator('#strip').click()
   await guess(visitor)
   await visitor.getByRole('button', { name: '送出这件小事' }).click()
-  expect(await visitor.evaluate(() => history.state)).toEqual({ giftShare: 'received' })
+  expect(await visitor.evaluate(() => history.state)).toEqual({ giftShare: 'received', desk: expect.any(String) })
   await expect(visitor).toHaveTitle('阿宁也记得一件小事')
   await expect(visitor.getByAltText('封面图：阿宁也记得一件小事')).toBeVisible()
   expect((await visitor.locator('#share-text').inputValue()).split('\n')[0]).toBe('阿宁也记得一件小事，点开拆：')
@@ -309,6 +316,98 @@ test('a letter to someone else and one back to the sender never share their word
   expect(await visitor.context().storageState()).toEqual({ cookies: [], origins: [] })
 })
 
+test('words stay with the letter they answer when several letters pass through one tab', async ({ page }) => {
+  const letter = (from: string, memory: string) =>
+    encodeGift({ kind: 'lamp', to: '小屿', from, memory, body: '', hook: '', meta: '12222' })
+  const ning = letter('阿宁', '那天你把靠窗的位子让给我。')
+  const lan = letter('阿岚', '你在走廊陪我坐到天亮。')
+  const ningAgain = letter('阿宁', '后来你又把伞给了我。')
+  const value = (id: string) => page.locator('#' + id).inputValue()
+  const open = async () => {
+    await page.locator('#strip').click()
+    await guess(page)
+  }
+  const arrive = async (hash: string) => {
+    await page.evaluate(next => { location.hash = next }, hash)
+    await open()
+  }
+  const answer = (name: string) => page.getByRole('button', { name: '我也记得一件，写给' + name }).click()
+  const wrap = () => page.getByRole('button', { name: /包好/ }).click()
+
+  // From 阿宁's letter, wrap one for 阿白 and stop on its share page.
+  await page.goto('./' + ning)
+  await open()
+  await page.getByRole('button', { name: '写给别人' }).click()
+  await page.locator('#memory').fill('只给阿白的一句。')
+  await page.locator('#from').fill('小屿')
+  await wrap()
+  await open()
+  await page.getByRole('button', { name: '送出这件小事' }).click()
+  await expect(page.locator('#poster-png')).toBeVisible()
+  const toBai = page.url()
+
+  // 阿岚's letter opens in the same tab, and an answer to it is left unwrapped.
+  await arrive(lan)
+  await answer('阿岚')
+  await page.locator('#memory').fill('只给阿岚的一句。')
+  await page.goBack()
+  await expect(page).toHaveURL(toBai)
+  await expect(page.locator('#poster-png')).toBeVisible()
+
+  // Changing and wrapping 阿白's letter again keeps it 阿白's.
+  await page.getByRole('button', { name: '修改内容' }).click()
+  expect(await value('memory')).toBe('只给阿白的一句。')
+  await page.locator('#memory').fill('只给阿白，改过一次。')
+  await wrap()
+  await open()
+  await page.getByRole('button', { name: '送出这件小事' }).click()
+  expect(decodeGift(new URL(page.url()).hash)).toMatchObject({ memory: '只给阿白，改过一次。', from: '小屿' })
+  await page.getByRole('button', { name: '回到来信' }).click()
+
+  // The answer to 阿宁 starts blank, and what is sent holds only what was typed for it.
+  await open()
+  await answer('阿宁')
+  expect([await value('memory'), await value('to'), await value('from')]).toEqual(['', '阿宁', '小屿'])
+  await page.locator('#memory').fill('只给阿宁的一句。')
+
+  // A second letter from the same person is another letter.
+  await arrive(ningAgain)
+  await answer('阿宁')
+  expect(await value('memory')).toBe('')
+  await page.locator('#memory').fill('答第二封。')
+  await wrap()
+  await open()
+  await page.getByRole('button', { name: '送出这件小事' }).click()
+  expect(decodeGift(new URL(page.url()).hash)).toMatchObject({ to: '阿宁', memory: '答第二封。', body: '', hook: '' })
+
+  // Each unsent answer is still waiting under its own letter.
+  await arrive(ning)
+  await answer('阿宁')
+  expect(await value('memory')).toBe('只给阿宁的一句。')
+  await arrive(lan)
+  await answer('阿岚')
+  expect(await value('memory')).toBe('只给阿岚的一句。')
+  expect(await page.context().storageState()).toEqual({ cookies: [], origins: [] })
+})
+
+test('a name or picture chosen before any words is kept', async ({ page }) => {
+  await page.goto('./' + encodeGift({ kind: 'lamp', to: '小屿', from: '阿宁', memory: '那天你还没走。', body: '', hook: '', meta: '' }))
+  await page.locator('#strip').click()
+  await guess(page)
+  const answer = page.getByRole('button', { name: '我也记得一件，写给阿宁' })
+  await answer.click()
+  await page.locator('#from').fill('屿哥')
+  await page.locator('#extras > summary').click()
+  await page.locator('#to').fill('宁宁')
+  await page.locator('#covers summary').click()
+  await page.locator('[data-cover=scarf]').click()
+  await page.getByRole('button', { name: '返回' }).click()
+  await answer.click()
+  await expect(page.locator('#from')).toHaveValue('屿哥')
+  await expect(page.locator('#to')).toHaveValue('宁宁')
+  await expect(page.locator('#covers summary')).toContainText('忘还的围巾')
+})
+
 test('a mistake is explained beside its own field, and only an optional one opens the fold', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 })
   await page.goto('./#write')
@@ -322,6 +421,8 @@ test('a mistake is explained beside its own field, and only an optional one open
   await expect(warning).toBeInViewport({ ratio: 1 })
   await expect(page.locator('#memory')).toBeFocused()
   await expect(page.locator('#memory + #warning')).toHaveCount(1)
+  // Beside the field and on screen, not only focused.
+  await expect(page.locator('#memory')).toBeInViewport({ ratio: 1 })
   await expect(page.locator('#extras')).not.toHaveAttribute('open')
   await page.locator('#memory').fill('那天你说别急。')
   await expect(warning).toBeEmpty()
@@ -331,7 +432,7 @@ test('a mistake is explained beside its own field, and only an optional one open
   await wrap.click()
   await expect(page.locator('#extras')).toHaveAttribute('open')
   await expect(page.locator('#body')).toBeFocused()
-  await expect(page.locator('#body + #warning')).toBeVisible()
+  await expect(page.locator('#body + #warning')).toBeInViewport({ ratio: 1 })
 })
 
 test('writing from a direct example returns to that day after a share refresh', async ({page}) => {

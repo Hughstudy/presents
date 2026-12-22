@@ -52,9 +52,8 @@ let received = null,
   leavingShare = null,
   poster = null,
   draft = blank(),
-  // The draft that is not on screen: a letter back to the sender and one to someone
-  // else are kept apart, so neither person can be sent the other's words.
-  aside = null
+  // The desk the words on screen belong to; see useDesk.
+  desk = null
 const app = document.querySelector('#app')
 const esc = (t) =>
   String(t).replace(
@@ -154,17 +153,40 @@ function goHome() {
   history.replaceState(null, '', location.pathname)
   location.reload()
 }
-const hasWords = () => ['memory', 'body', 'hook'].some((key) => draft[key].trim())
-// Turn to the draft for the sender (true) or for someone else (false).
-function turnTo(sender) {
-  if (re === sender) return
-  const next = aside
-  aside = { draft, writing, picked }
-  draft = next?.draft ?? blank()
-  if (next) ({ writing, picked } = next)
-  re = sender
+// A letter being written stays tied to the letter it answers or started from, and to
+// whether it goes back to that sender or to someone else. Each pairing has a desk of
+// its own, so no one can be sent words meant for another. Desks live in this page only.
+const desks = new Map()
+const sent = new Set()
+const newDesk = (id = Math.random().toString(36).slice(2)) => ({ id, re: false, draft: blank(), writing: stories[0].kind, picked: false })
+function useDesk(next) {
+  if (desk) Object.assign(desk, { draft, writing, picked })
+  desk = next
+  ;({ re, draft, writing, picked } = desk)
 }
-// Going home reloads the page, so a draft that was never wrapped would be lost.
+// Sit down to write from the page in the address bar. True on the first visit, when
+// the usual names and picture should be laid out; later visits keep what was chosen.
+function writeFrom(toSender) {
+  const place = (toSender ? 're ' : 'to ') + location.hash
+  const first = !desks.has(place)
+  if (first) desks.set(place, { ...newDesk(), re: toSender })
+  useDesk(desks.get(place))
+  return first
+}
+// A letter that was sent is finished: the next one from the same place starts blank.
+function clearDesk() {
+  for (const [place, one] of desks) if (one === desk) desks.delete(place)
+}
+// The share page of a letter wrapped earlier in this tab, or of one from before a reload.
+function deskOf(letter) {
+  const known = [...sent].find((one) => one.id === history.state.desk)
+  if (known) {
+    const { draft: words, writing: kind } = known === desk ? { draft, writing } : known
+    if (kind === letter.kind && fields.every((field) => words[field].trim() === letter[field])) return known
+  }
+  return { ...newDesk(), re: isReply(letter) }
+}
+// Going home reloads the page,// Going home reloads the page, so a draft that was never wrapped would be lost.
 function leaveWriting() {
   if (fields.some((key) => draft[key].trim()) && !confirm('写的内容还没包好，回首页就没有了。确定离开吗？')) return
   goHome()
@@ -447,15 +469,16 @@ function write() {
     '<main class="panel compose"><h1 tabindex="-1" class="phrased">' +
     (re
       ? '你也记得一件<wbr>和' + name(draft.to) + '有关的<wbr>小事吗？'
-      : '去年有没有一个<wbr>很小的瞬间，<wbr>你现在想起来还会笑？') +
+      : '去年有没有一个<wbr>很小的瞬间，<wbr>你到现在还记得？') +
     '</h1>' +
     '<p class="small">写一件就够。TA 在意的是你记得，不是文笔。</p>' +
     '<form id="compose" autocomplete="off" novalidate><label for="memory" class="sr">那件小事</label>' +
     '<textarea id="memory" name="memory" rows="4" maxlength="60" aria-describedby="nudge" placeholder="哪天、在哪、TA 说了句什么……&#10;比如：上次你说只吃一口，最后把我半碗面都吃完了。">' +
     esc(draft.memory) +
-    '</textarea><p class="counter" id="memory-count">' +
+    '</textarea><div class="row under"><button type="button" class="text-link" data-hint>给我个提示</button>' +
+    '<span class="counter" id="memory-count">' +
     draft.memory.length +
-    ' / 60</p>' +
+    ' / 60</span></div><p class="hint" id="hint" aria-live="polite"></p>' +
     '<p class="nudge" id="nudge" aria-live="polite">' +
     (needsDetail(draft.memory) ? detailHint : '') +
     '</p>' +
@@ -626,7 +649,9 @@ function address(key) {
     // Preserve the original URL as its own history entry. Never duplicate its
     // payload in history.state. A link opened elsewhere has no sender marker.
     const giftShare = received ? 'received' : writeOnly ? 'write' : 'sample'
-    history.pushState({ giftShare }, '', linkFor(custom, location.href))
+    sent.add(desk)
+    // The desk's id is random and means nothing outside this tab.
+    history.pushState({ giftShare, desk: desk.id }, '', linkFor(custom, location.href))
   }
   // Only the sender's name may reach the title, never the letter itself.
   document.title =
@@ -767,6 +792,13 @@ app.addEventListener('click', async (e) => {
     settle()
     return
   }
+  // One question to jog the memory, only when asked for. It never goes into the letter.
+  if (e.target.closest('[data-hint]')) {
+    const hint = app.querySelector('#hint')
+    const next = (stories.findIndex((story) => story.prompt === hint.textContent) + 1) % stories.length
+    hint.textContent = stories[next].prompt
+    return
+  }
   const guessing = e.target.closest('[data-guess]')
   if (guessing) {
     guessed(guessing.dataset.guess)
@@ -811,8 +843,7 @@ app.addEventListener('click', async (e) => {
   }
   if (k === 'writeBack' && received && !custom) {
     // Back to the sender: the names swap and the picture stays.
-    turnTo(true)
-    if (!hasWords()) {
+    if (writeFrom(true)) {
       draft.to = received.from
       draft.from = received.to
       writing = received.kind
@@ -823,9 +854,8 @@ app.addEventListener('click', async (e) => {
   }
   if (k === 'write') {
     if (!custom) {
-      turnTo(false)
       // "用这张图写" keeps the sample's picture; a reply to a letter starts from it.
-      if (!hasWords()) {
+      if (writeFrom(false)) {
         writing = current().kind
         picked = !received && !writeOnly
       }
@@ -913,7 +943,6 @@ app.addEventListener('input', (e) => {
   const counter = document.getElementById(key + '-count')
   if (counter) counter.textContent = value.length + ' / ' + limits[key]
   document.getElementById('warning').textContent = ''
-  field.setCustomValidity('')
   field.removeAttribute('aria-invalid')
   if (key === 'memory') {
     const nudge = document.getElementById('nudge')
@@ -937,11 +966,12 @@ app.addEventListener('submit', (e) => {
     const field = form.elements[key]
     const fold = field.closest('#extras')
     if (fold) fold.open = true
-    field.setCustomValidity(message)
     field.setAttribute('aria-invalid', 'true')
-    warningBy(field).textContent = message
-    field.focus()
-    field.reportValidity()
+    const warning = warningBy(field)
+    warning.textContent = message
+    field.focus({ preventScroll: true })
+    // The field and the line under it are one block; bring the end of it into view.
+    warning.scrollIntoView({ block: 'nearest' })
   }
   if (!draft.memory) return stop('memory', '写下一件你记得的小事就好。')
   if (!draft.from) return stop('from', '署个名吧，TA 会在封面上看到是谁记得这件事。')
@@ -1355,7 +1385,7 @@ function route(initial = false) {
     // Refresh or Forward in this tab. Rebuild the sender view from the existing
     // URL only. Back will supply the original address, even after a refresh.
     custom = letter
-    turnTo(isReply(letter))
+    useDesk(deskOf(letter))
     writing = letter.kind
     for (const field of fields) draft[field] = letter[field]
     picked = true
@@ -1364,9 +1394,6 @@ function route(initial = false) {
     show('share', initial)
     return
   }
-  // Back from sending one of the two letters: the other, unsent one is still there.
-  const kept = page === 'share' && received && letter && encodeGift(letter) === encodeGift(received) ? aside : null
-  const sentToSender = re
   received = letter
   writeOnly = hash === '#write'
   const story = hash.startsWith('#little=') && byKind.get(hash.slice(8))
@@ -1380,20 +1407,16 @@ function route(initial = false) {
   reply = ''
   chosen = null
   mark = null
-  re = false
   stage = 0
   guess = null
   if (resumeDraft) return show('write')
-  draft = blank()
-  aside = null
-  if (kept && sentToSender) ({ draft, writing, picked } = kept)
-  else aside = kept
+  if (page === 'share') clearDesk()
   if (writeOnly) {
-    writing = stories[0].kind
-    picked = false
+    writeFrom(false)
     show('write', initial)
     return
   }
+  useDesk(newDesk())
   show(received || story ? 'cover' : 'invalid', initial)
 }
 // Back can cross two entries with identical fragments when a recipient

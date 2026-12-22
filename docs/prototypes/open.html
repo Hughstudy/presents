@@ -31,7 +31,7 @@
   }
   const q = new URLSearchParams(location.search)
   let way = ways[q.get('way')] ? q.get('way') : 'B', kind = letters[q.get('letter')] ? q.get('letter') : 'noodle'
-  let taps = 0, start = 0, timer
+  let taps = 0, first = 0, torn = 0, timer
   const $ = (s) => document.querySelector(s)
   const app = $('#app')
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -53,7 +53,8 @@
       <div class="stage"><img alt="" src="../../gift/${kind}.svg"></div></div><button class="strip" data-tear>拆开看看 →</button></main>` +
       (way === 'C' && s.hook ? '<button class="clue" data-clue>先给我一点线索</button>' : '')
   }
-  function seen() { log(`点了 ${taps} 次，${((performance.now() - start) / 1000).toFixed(2)} 秒后看到原句。`); app.dataset.seen = taps }
+  const s2 = (from) => ((performance.now() - from) / 1000).toFixed(2)
+  function seen() { log(`点了 ${taps} 次。从第一次点击到看到原句 ${s2(first)} 秒，其中撕开之后 ${s2(torn)} 秒。`); app.dataset.seen = taps }
   function fold(html, done) {
     const slot = $('.slot')
     slot.innerHTML = `<div class="fold memory${still ? '' : ' folding'}">${html}</div>`
@@ -75,10 +76,10 @@
   }
   app.addEventListener('click', (e) => {
     const t = e.target
-    if (t.closest('[data-clue]')) { taps++; $('.cluetext').hidden = false; t.remove(); return }
-    if (t.closest('[data-tear]')) { taps++; start = performance.now(); return read() }
+    if (t.closest('[data-clue]')) { taps++; first = performance.now(); $('.cluetext').hidden = false; t.remove(); $('.strip').focus(); return }
+    if (t.closest('[data-tear]')) { if (!taps++) first = performance.now(); torn = performance.now(); return read() }
     if (t.closest('[data-guess]')) { taps++; return memory() }
-    if (t.closest('[data-more]')) { const m = t.closest('[data-more]'); m.outerHTML = `<p>${letters[kind].body}</p><div class="by"><b>—— ${letters[kind].from}</b></div>` }
+    if (t.closest('[data-more]')) { const m = t.closest('[data-more]'); m.outerHTML = `<p tabindex="-1">${letters[kind].body}</p><div class="by"><b>—— ${letters[kind].from}</b></div>`; $('.note p').focus({ preventScroll: true }) }
   })
   cover()
 </script>

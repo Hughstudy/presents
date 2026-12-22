@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { stories } from '../gift/stories.js'
 import { art } from '../gift/art.js'
-import keyboard from './keyboard.svg'
+import desk from './desk.webp'
 import { dayDate } from './data'
 import { dayLabel, festival } from './festival'
 import './home.css'
@@ -40,7 +40,7 @@ export function Home({ onWrite, onCreate, onCompose }: {
         <blockquote><span>你把橘子</span><span>剥成一瓣一瓣，</span><span>排在我的键盘旁边。</span></blockquote>
         <p>—— 小七</p>
       </div>
-      <img src={keyboard} width="640" height="250" alt="五瓣橘子，在键盘旁边排成一排" />
+      <img src={desk} width="1440" height="562" alt="五瓣剥好的橘子，大小不一，在键盘旁边排成一排，旁边还有一小段橘子皮" />
     </figure>
     <section className="ask">
       <div>

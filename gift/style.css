@@ -853,6 +853,7 @@ figure {
   margin: 0;
 }
 [role='alert']:not(:empty) {
+  scroll-margin: 20px 0;
   color: #9d301b;
   margin-top: 8px;
   font-size: 14px;
@@ -1071,16 +1072,27 @@ nav a {
   margin-top: 14px;
   font-size: 17px;
 }
-.panel p.counter {
+.under .text-link {
+  min-height: 40px;
+  padding: 0;
+}
+.under .counter {
   float: none;
-  margin-top: 4px;
-  text-align: right;
+}
+.panel .hint {
+  margin: 0 0 6px;
+  font-size: 15px;
+  line-height: 1.55;
+  color: #66381f;
+}
+.panel .hint:empty {
+  display: none;
 }
 .sign-row {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-top: 10px;
+  margin-top: 4px;
 }
 .panel .sign-row label {
   flex: none;
