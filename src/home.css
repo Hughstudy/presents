@@ -4,7 +4,7 @@
 .on-mint nav { height: 56px; }
 .on-mint .brand { font-size: 17px; font-weight: 700; min-height: 44px; }
 .on-mint .my-books { font-size: 14px; }
-main.home { width: 100%; }
+main.home:not(.single) { width: 100%; }
 .home > section, .said { width: min(88%, 1080px); margin-inline: auto; }
 
 .line { margin: 0; background: var(--mint); overflow: hidden; }
@@ -14,8 +14,10 @@ main.home { width: 100%; }
 .line blockquote { margin: 8px 0 0; font-size: min(9.4vw, 46px); font-weight: 700; line-height: 1.34; letter-spacing: -.01em; }
 .line blockquote span { display: block; white-space: nowrap; }
 .said p { margin-top: 6px; font-size: 15px; font-weight: 600; }
-/* The keyboard runs off the right edge on a phone and shows whole on a wide screen. */
-.line img { display: block; width: auto; max-width: none; height: clamp(104px, 23svh, 184px); object-fit: cover; object-position: left top; margin-top: 4px; }
+/* On a phone the picture is drawn larger than its frame: the keyboard runs off the
+   right and bottom edges. A wide screen shows all of it. */
+.line { --frame: clamp(104px, 23svh, 184px); }
+.line img { display: block; width: auto; max-width: none; height: calc(var(--frame) * 1.36); margin: 0 0 calc(var(--frame) * -.36); }
 
 .home .ask { padding-top: clamp(16px, 3svh, 26px); }
 .ask h1 { font-size: clamp(19px, 5.7vw, 26px); font-weight: 700; line-height: 1.4; }
@@ -43,7 +45,7 @@ main.home { width: 100%; }
 
 .at-home footer { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 20px; padding: 30px 0 24px; color: var(--soft); letter-spacing: 0; }
 .at-home footer button { min-height: 44px; }
-.at-home footer .music { width: auto; border-radius: 8px; padding: 0 8px; }
+.at-home footer .music { width: auto; font-size: 14px; font-weight: 400; border-radius: 8px; padding: 0 8px; }
 
 @media (hover: hover) {
   .home .primary:not(:disabled):hover { background: #0e1b3d; }
@@ -55,7 +57,7 @@ main.home { width: 100%; }
   .said { padding: 54px 0 96px; }
   .line blockquote { margin-top: 14px; font-size: clamp(40px, 4.6vw, 54px); }
   .said p { margin-top: 14px; }
-  .line img { position: absolute; bottom: 0; left: 52%; width: max(48%, 560px); height: auto; aspect-ratio: 2.56; margin: 0; }
+  .line img { position: absolute; bottom: 0; left: 52%; width: max(48%, 560px); height: auto; margin: 0; }
   .home .ask { display: flex; align-items: center; justify-content: space-between; gap: 32px; padding-top: 34px; }
   .go { margin: 0; flex: none; width: 300px; }
   .home .year-letters { padding-top: 56px; }

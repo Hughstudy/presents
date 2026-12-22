@@ -45,7 +45,7 @@ export function Home({ onWrite, onCreate, onCompose }: {
     <section className="ask">
       <div>
         <h1>你也记得一件这样的小事吧</h1>
-        <p>写下来，做成一封信发给 TA。点开就能拆，不用注册。</p>
+        <p>写成一封信发给 TA，点开就能拆，不用注册。</p>
       </div>
       <div className="go">
         <button className="primary" onClick={onWrite}>写一件小事给 TA</button>

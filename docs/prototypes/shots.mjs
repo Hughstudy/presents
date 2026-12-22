@@ -36,8 +36,8 @@ for (const [width, height] of [[390, 844], [390, 664], [320, 568], [1280, 800]])
     await page.waitForLoadState('networkidle')
     await shot(page, 'home-all-390', true)
   }
-  await page.goto(base + '#write')
-  await page.reload({ waitUntil: 'networkidle' })
+  await page.goto('about:blank')
+  await page.goto(base + '#write', { waitUntil: 'networkidle' })
   console.log(engine, width, height, 'write', JSON.stringify(await bottoms(page, ['#memory', '#from', '#compose .full'])))
   await shot(page, `write-${width}x${height}`)
   if (height === 844) {

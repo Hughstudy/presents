@@ -116,9 +116,13 @@ async function suite(browser, engine, width, height, path) {
     return page
   }
   async function capture(page, name) {
-    // A picture that is not made yet (no src) has nothing to decode.
+    // A picture that is not made yet (no src) or is folded away has nothing to decode.
     await page.evaluate(() =>
-      Promise.all([...document.images].filter((img) => img.getAttribute('src')).map((img) => img.decode())),
+      Promise.all(
+        [...document.images]
+          .filter((img) => img.getAttribute('src') && img.checkVisibility())
+          .map((img) => img.decode()),
+      ),
     )
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), name)
     if (main) await page.screenshot({ path: output + '/' + name + '.png' })

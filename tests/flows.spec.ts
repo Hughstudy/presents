@@ -485,7 +485,7 @@ test('a damaged link offers a way home and a future card stays sealed', async ({
   await page.goto('./#v1=broken')
   await expect(page.getByRole('heading', { name: '链接无法打开' })).toBeVisible()
   await page.getByRole('button', { name: '回到首页' }).click()
-  await expect(page.getByRole('region', { name: '十五封新年信' })).toBeVisible()
+  await expect(page.getByRole('region', { name: '别人还记得这些' })).toBeVisible()
   await expect(page).not.toHaveURL(/#/)
 
   const message = '愿你每一天都能找到小确幸。'
