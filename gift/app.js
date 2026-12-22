@@ -436,39 +436,44 @@ function write() {
       : '去年有没有一个<wbr>很小的瞬间，<wbr>你现在想起来还会笑？') +
     '</h1>' +
     '<p class="small">写一件就够。TA 在意的是你记得，不是文笔。</p>' +
-    '<form id="compose" autocomplete="off" novalidate><label for="memory">那件小事<span class="counter" id="memory-count">' +
-    draft.memory.length +
-    ' / 60</span></label>' +
-    '<textarea id="memory" name="memory" rows="3" maxlength="60" aria-describedby="nudge" placeholder="哪天、在哪、TA 说了句什么……&#10;比如：上次你说只吃一口，最后把我半碗面都吃完了。">' +
+    '<form id="compose" autocomplete="off" novalidate><label for="memory" class="sr">那件小事</label>' +
+    '<textarea id="memory" name="memory" rows="4" maxlength="60" aria-describedby="nudge" placeholder="哪天、在哪、TA 说了句什么……&#10;比如：上次你说只吃一口，最后把我半碗面都吃完了。">' +
     esc(draft.memory) +
-    '</textarea>' +
+    '</textarea><p class="counter" id="memory-count">' +
+    draft.memory.length +
+    ' / 60</p>' +
     '<p class="nudge" id="nudge" aria-live="polite">' +
     (needsDetail(draft.memory) ? detailHint : '') +
     '</p>' +
-    '<label for="body">其实那天我… <em>选填</em><span class="counter" id="body-count">' +
+    '<div class="sign-row"><label for="from">你的署名</label><input id="from" name="from" autocomplete="off" maxlength="8" aria-required="true" placeholder="TA 平时怎么叫你" value="' +
+    esc(draft.from) +
+    '"></div>' +
+    // Everything optional waits here. It opens by itself when something in it is already written.
+    '<details class="extras" id="extras"' +
+    (draft.body || draft.hook || (draft.to && !re) ? ' open' : '') +
+    '><summary>再加一点<small>称呼、心里话、换封面</small>' +
+    icon('more', 18) +
+    '</summary>' +
+    '<label for="to">写给谁</label><input name="to" id="to" autocomplete="off" maxlength="8" aria-describedby="cover-line" placeholder="你平时怎么叫 TA" value="' +
+    esc(draft.to) +
+    '"><p class="small cover-line" id="cover-line">' +
+    esc(coverLine()) +
+    '</p>' +
+    '<label for="body">其实那天我…<span class="counter" id="body-count">' +
     draft.body.length +
     ' / 96</span></label>' +
     '<textarea id="body" name="body" rows="2" maxlength="96" placeholder="那天其实我心情很差。你没追问，就陪我吃完了。谢谢你。">' +
     esc(draft.body) +
     '</textarea>' +
-    '<label for="hook">当面提起，你会怎么逗 TA 一句？ <em>选填</em><span class="counter" id="hook-count">' +
+    '<label for="hook">当面提起，你会怎么逗 TA 一句？<span class="counter" id="hook-count">' +
     draft.hook.length +
     ' / 24</span></label>' +
     '<input id="hook" name="hook" autocomplete="off" maxlength="24" placeholder="你管这叫一人一半？" value="' +
     esc(draft.hook) +
     '">' +
-    '<div class="fields"><div><label for="to">写给谁 <em>选填</em></label><input name="to" id="to" autocomplete="off" maxlength="8" aria-describedby="cover-line" placeholder="你平时怎么叫 TA" value="' +
-    esc(draft.to) +
-    '"></div>' +
-    '<div><label for="from">你的署名</label><input id="from" name="from" autocomplete="off" maxlength="8" aria-required="true" aria-describedby="cover-line" placeholder="TA 平时怎么叫你" value="' +
-    esc(draft.from) +
-    '"></div></div>' +
-    '<p class="small cover-line" id="cover-line">' +
-    esc(coverLine()) +
-    '</p>' +
     '<details class="covers" id="covers"><summary>' +
     coverSummary() +
-    '</summary><div class="cover-grid" role="group" aria-label="选一张封面"></div></details>' +
+    '</summary><div class="cover-grid" role="group" aria-label="选一张封面"></div></details></details>' +
     '<div id="warning" role="alert"></div><button type="submit" class="action full">包好，看看 TA 收到的样子' +
     icon('right') +
     '</button></form></main>'
@@ -922,6 +927,8 @@ app.addEventListener('submit', (e) => {
   try {
     encodeGift(gift)
   } catch (error) {
+    // The field to fix may be an optional one that was folded away.
+    app.querySelector('#extras').open = true
     warning.textContent =
       error.message === 'lines'
         ? '小事和想说的话各最多 6 行，删掉几处换行再试试。'

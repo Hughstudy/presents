@@ -75,6 +75,10 @@ async function guess(p, answer = 'yes') {
   await p.locator('.folding').waitFor({ state: 'detached' })
   await p.locator('.memory h1').waitFor()
 }
+// Everything optional on the writing page waits behind "再加一点".
+async function extras(p) {
+  if (!(await p.locator('#extras').evaluate((el) => el.open))) await p.locator('#extras > summary').click()
+}
 async function unfold(p) {
   if (await p.locator('[data-guess]').count()) await guess(p)
   if (await p.locator('.more').count()) await go(p, 'more')
@@ -132,10 +136,12 @@ async function suite(browser, engine, width, height, path) {
   await a.goto(base)
   const entry = a.locator('.year-letters')
   await entry.waitFor()
-  assert.equal(await a.locator('section.calendar').count(), 1)
-  assert.equal(await a.locator('.shelf, .little-entry, .packet').count(), 0)
+  assert.equal(await a.locator('section.year-letters').count(), 1)
+  assert.equal(await a.locator('.shelf, .little-entry, .packet, .calendar').count(), 0)
   assert.equal(await a.locator('[data-sample]').count(), 15)
-  assert.ok(await entry.evaluate((el) => el.getBoundingClientRect().top < innerHeight))
+  // The first screen: one remembered line, its picture and the main button.
+  if (height >= 568)
+    assert.ok(await a.locator('.home .primary').evaluate((el) => el.getBoundingClientRect().bottom <= innerHeight))
   await a.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished)))
   await capture(a, '00-home')
   assert.equal(await a.title(), '岁岁有你 · 一件我还记得的小事')
@@ -146,10 +152,13 @@ async function suite(browser, engine, width, height, path) {
   await go(a, 'return')
   await a.locator('.year-letters').waitFor()
   assert.equal(a.url(), base)
+  assert.equal(await a.locator('[data-sample]:visible').count(), 3)
+  await a.locator('.all').click()
   const tiles = await a.locator('[data-sample]').evaluateAll((cards) =>
     cards.map((card) => ({
       kind: card.dataset.sample,
-      day: card.querySelector('strong').textContent,
+      day: card.querySelector('time').textContent,
+      line: card.querySelector('strong').textContent,
       date: card.querySelector('time').dateTime,
       width: card.offsetWidth,
       end: card.scrollWidth,
@@ -159,6 +168,7 @@ async function suite(browser, engine, width, height, path) {
   const labels = '初一 初二 初三 初四 初五 初六 初七 初八 初九 初十 十一 十二 十三 十四 元宵'.split(' ')
   for (const [i, card] of tiles.entries()) {
     assert.equal(card.day, labels[i])
+    assert.equal(card.line, stories[i].hook.join(''))
     assert.equal(card.date, '2027-02-' + String(i + 6).padStart(2, '0'))
     assert.equal(card.kind, stories[i].kind)
     assert.ok(card.src.startsWith(base + 'assets/' + card.kind + '-'))
@@ -188,6 +198,17 @@ async function suite(browser, engine, width, height, path) {
   assert.match(await a.locator('#covers summary').textContent(), /留灯/)
   assert.equal(await a.locator('.panel .small').first().textContent(), '写一件就够。TA 在意的是你记得，不是文笔。')
   assert.equal(await a.locator('#hook').getAttribute('placeholder'), '你管这叫一人一半？')
+  // One question and a name; the optional fields are folded away.
+  assert.deepEqual(
+    await a.locator('#compose input, #compose textarea').evaluateAll((els) =>
+      els.filter((el) => el.checkVisibility()).map((el) => el.id),
+    ),
+    ['memory', 'from'],
+  )
+  if (height >= 568)
+    assert.ok(await a.locator('#from').evaluate((el) => el.getBoundingClientRect().bottom <= innerHeight))
+  await capture(a, '02-write-first')
+  await extras(a)
   for (const k of ['memory', 'body', 'hook', 'to', 'from']) await a.locator('#' + k).fill(draft[k])
   assert.equal(await a.locator('#hook-count').textContent(), draft.hook.length + ' / 24')
   // The teasing line takes no part in the stock-wish nudge or the cover match.
@@ -195,8 +216,7 @@ async function suite(browser, engine, width, height, path) {
   assert.equal(await a.locator('#nudge').textContent(), '')
   assert.match(await a.locator('#covers summary').textContent(), /留灯/)
   await a.locator('#hook').fill(draft.hook)
-  // The name for the reader comes first and shows on the cover line as it is typed.
-  assert.deepEqual(await a.locator('.fields input').evaluateAll((els) => els.map((el) => el.id)), ['to', 'from'])
+  // The name for the reader shows on the cover line as it is typed.
   assert.equal(await a.locator('#to').getAttribute('placeholder'), '你平时怎么叫 TA')
   assert.equal(await a.locator('#cover-line').textContent(), '封面：小屿 亲启 · 阿宁给你留了一件去年没说的小事')
   await a.locator('#to').fill('')
@@ -448,6 +468,7 @@ async function suite(browser, engine, width, height, path) {
     await p.locator('[data-sample=noodle]').click()
     await go(p, 'write')
     await p.locator('#memory').fill('换图不换字')
+    await extras(p)
     await p.locator('#covers summary').click()
     await p.locator('[data-cover=scarf]').click()
     assert.match(await p.locator('#covers summary').textContent(), /忘还的围巾/)
@@ -515,6 +536,7 @@ async function suite(browser, engine, width, height, path) {
     await unknown.context().close()
     const long = await client()
     await long.goto(base + '#write')
+    await extras(long)
     for (const [field, value] of Object.entries({
       from: '一年四季一年四季', to: '春夏秋冬春夏秋冬',
       memory: '那次下雨回家你把伞往我这边挪了挪。'.repeat(4).slice(0, 60),
@@ -603,6 +625,7 @@ async function suite(browser, engine, width, height, path) {
     await go(writer, 'return')
     assert.match(asked, /还没包好/)
     assert.equal(await writer.locator('#memory').inputValue(), '那天下大雨，你把伞都偏到我这边')
+    await extras(writer)
     await writer.locator('#covers summary').click()
     await writer.keyboard.press('Escape')
     assert.equal(await writer.locator('#covers').evaluate((el) => el.open), false)
@@ -661,6 +684,7 @@ async function allStories(browser, engine) {
   writer.on('pageerror', () => problems.push('writer'))
   await writer.goto(base)
   await writer.locator('.year-letters').waitFor()
+  await writer.locator('.all').click()
   const urls = new Set()
   for (const story of stories) {
     const id = story.kind
@@ -700,6 +724,7 @@ async function allStories(browser, engine) {
     const memory = '那天，' + story.memory
     await writer.locator('#memory').fill(memory)
     await writer.locator('#from').fill(story.from)
+    await extras(writer)
     await writer.locator('#to').fill(story.to)
     await writer.locator('button[type=submit]').click()
     await go(writer, 'read')

@@ -1,36 +1,57 @@
-// Screenshots for the PR discussion, taken in CI: the built site and the layout studies.
+// Temporary, for the PR discussion only: pictures and measurements of the built site.
+// Pictures go to the job log as base64 lines, so the job needs no write access.
 import { createServer } from 'node:http'
-import { mkdirSync, readFileSync, readdirSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { extname } from 'node:path'
-import { chromium } from 'playwright'
-const out = process.argv[2]
-mkdirSync(out, { recursive: true })
-const mime = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png', '.woff2': 'font/woff2' }
+import { chromium, webkit } from 'playwright'
+const mime = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png' }
 const server = createServer((req, res) => {
-  const path = decodeURIComponent(new URL(req.url, 'http://x').pathname)
   try {
-    if (path.includes('..')) throw 0
-    const file = path.startsWith('/presents/') ? 'dist/' + (path.slice(10) || 'index.html') : path.slice(1)
-    const body = readFileSync(file)
+    const path = new URL(req.url, 'http://x').pathname
+    if (!path.startsWith('/presents/') || path.includes('..')) throw 0
+    const file = path.slice(10) || 'index.html'
+    const body = readFileSync('dist/' + file)
     res.writeHead(200, { 'Content-Type': mime[extname(file)] || 'application/octet-stream' }).end(body)
   } catch { res.writeHead(404).end() }
 }).listen(0, '127.0.0.1')
 await new Promise((r) => server.once('listening', r))
-const origin = 'http://127.0.0.1:' + server.address().port
-const browser = await chromium.launch()
-const pages = [['site', '/presents/'], ...readdirSync('docs/prototypes').filter((f) => f.endsWith('.html')).map((f) => [f.slice(0, -5), '/docs/prototypes/' + f])]
-for (const [width, height] of [[390, 844], [320, 568], [1280, 800]]) {
-  const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: width > 600 ? 1 : 2, isMobile: width < 600, hasTouch: width < 600, locale: 'zh-CN', reducedMotion: 'reduce' })
-  for (const [name, path] of pages) {
-    await page.goto(origin + path, { waitUntil: 'networkidle' })
-    const m = await page.evaluate(() => {
-      const box = (el) => el && Math.round(el.getBoundingClientRect().bottom)
-      const go = document.querySelector('.go') || document.querySelector('.hero .primary, main .primary')
-      return { overflow: document.documentElement.scrollWidth - innerWidth, height: document.documentElement.scrollHeight, h1: box(document.querySelector('h1')), cta: box(go) }
-    })
-    console.log(width, name, JSON.stringify(m))
-    await page.screenshot({ path: `${out}/${name}-${width}.jpg`, type: 'jpeg', quality: 72 })
-    if (width === 390) await page.screenshot({ path: `${out}/${name}-full.jpg`, type: 'jpeg', quality: 55, fullPage: true, scale: 'css' })
+const base = 'http://127.0.0.1:' + server.address().port + '/presents/'
+const emit = (name, buffer) => {
+  const lines = buffer.toString('base64').match(/.{1,8000}/g)
+  lines.forEach((line, i) => console.log(`@@IMG ${name} ${i} ${line}`))
+}
+const engine = process.argv[2] || 'chromium'
+const browser = await (engine === 'webkit' ? webkit : chromium).launch()
+const open = (width, height) => browser.newPage({ viewport: { width, height }, deviceScaleFactor: width > 600 ? 1 : 2, isMobile: width < 600, hasTouch: width < 600, locale: 'zh-CN', reducedMotion: 'reduce' })
+const shot = async (page, name, full = false) => emit(`${name}-${engine}`, await page.screenshot({ type: 'jpeg', quality: 70, fullPage: full, scale: full ? 'css' : 'device' }))
+const bottoms = (page, list) => page.evaluate((list) => ({ over: document.documentElement.scrollWidth - innerWidth, h: document.documentElement.scrollHeight, ...Object.fromEntries(list.map((s) => [s, Math.round(document.querySelector(s)?.getBoundingClientRect().bottom ?? -1)])) }), list)
+for (const [width, height] of [[390, 844], [390, 664], [320, 568], [1280, 800]]) {
+  const page = await open(width, height)
+  await page.goto(base, { waitUntil: 'networkidle' })
+  console.log(engine, width, height, 'home', JSON.stringify(await bottoms(page, ['blockquote', '.line', '.home .primary', '.look'])))
+  await shot(page, `home-${width}x${height}`)
+  if (height === 844 || width === 1280) await shot(page, `home-full-${width}`, true)
+  if (height === 844) {
+    await page.locator('.all').click()
+    await page.waitForLoadState('networkidle')
+    await shot(page, 'home-all-390', true)
+  }
+  await page.goto(base + '#write')
+  await page.reload({ waitUntil: 'networkidle' })
+  console.log(engine, width, height, 'write', JSON.stringify(await bottoms(page, ['#memory', '#from', '#compose .full'])))
+  await shot(page, `write-${width}x${height}`)
+  if (height === 844) {
+    await page.locator('#extras > summary').click()
+    await shot(page, 'write-open-390', true)
+    await page.locator('#memory').fill('那天下大雨，你把伞都偏到我这边')
+    await page.locator('#from').fill('小川')
+    await page.locator('#compose .full').click()
+    await page.locator('#strip').click()
+    await page.locator('[data-guess=yes]').click()
+    const start = Date.now()
+    await page.locator('[data-go=share]').click()
+    const shown = await page.locator('#poster-png:not([hidden])').waitFor({ timeout: 40000 }).then(() => true, () => false)
+    console.log(engine, 'cover picture shown', shown, Date.now() - start, 'ms', await page.locator('#poster-status').textContent())
   }
   await page.close()
 }

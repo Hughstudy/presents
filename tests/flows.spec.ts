@@ -36,10 +36,11 @@ test.beforeEach(async ({ page }) => {
 
 test('one calendar of illustrated examples opens directly without saving to a book', async ({page})=>{
   const packets=page.locator('[data-sample]')
-  await expect(page.getByRole('heading',{name:'十五封新年信'})).toHaveCount(1)
-  await expect(page.locator('.calendar')).toHaveCount(1)
-  await expect(page.locator('.little-entry,.shelf,.packet')).toHaveCount(0)
+  await expect(page.locator('.year-letters')).toHaveCount(1)
+  await expect(page.locator('.little-entry,.shelf,.packet,.calendar')).toHaveCount(0)
   await expect(packets).toHaveCount(15)
+  await expect(packets.filter({visible:true})).toHaveCount(3)
+  await page.getByRole('button',{name:'看全部 15 封'}).click()
   await expect(packets.first()).toHaveAccessibleName(/初一/)
   await expect(packets.last()).toHaveAccessibleName(/元宵/)
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth)).toBe(true)
@@ -55,9 +56,48 @@ test('one calendar of illustrated examples opens directly without saving to a bo
   expect(await page.context().storageState()).toEqual(before)
 })
 
+test('the first screen shows one remembered line and the way to write your own', async ({ page }) => {
+  const main = page.locator('main')
+  await expect(main.locator('blockquote')).toHaveText('你把橘子剥成一瓣一瓣，排在我的键盘旁边。')
+  await expect(main.getByText('示例', { exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('你也记得一件这样的小事吧')
+  // The smallest phones, and a common one inside WeChat's own top and bottom bars.
+  for (const [width, height] of [[320, 568], [390, 664], [844, 390], [1280, 800]]) {
+    await page.setViewportSize({ width, height })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), String(width)).toBe(true)
+    // Each phrase of the line stays on one row and inside the page.
+    for (const box of await main.locator('blockquote span').evaluateAll(els => els.map(el => {
+      const range = document.createRange()
+      range.selectNodeContents(el)
+      return { rows: range.getClientRects().length, right: range.getBoundingClientRect().right }
+    }))) {
+      expect(box.rows).toBe(1)
+      expect(box.right).toBeLessThanOrEqual(width)
+    }
+    if (height > 400) await expect(page.getByRole('button', { name: '写一件小事给 TA' })).toBeInViewport({ ratio: 1 })
+  }
+  // A letter opened from the first screen comes back to the first screen.
+  await page.getByRole('button', { name: '先拆一封看看' }).click()
+  await expect(page.locator('.pack h1')).toHaveText('你管这叫一人一半？')
+  await page.getByRole('button', { name: '回到年信' }).click()
+  await expect(main.locator('blockquote')).toBeInViewport()
+  // Three examples at first; the rest open in place, and a later one is still there on return.
+  await page.getByRole('button', { name: '看全部 15 封' }).click()
+  await expect(main.locator('[data-sample]').filter({ visible: true })).toHaveCount(15)
+  await expect(main.locator('[data-sample=tangerine]')).toBeFocused()
+  await main.locator('[data-sample=lamp]').click()
+  await page.getByRole('button', { name: '回到年信' }).click()
+  await expect(main.locator('[data-sample=lamp]')).toBeFocused()
+  await expect(main.locator('[data-sample]').filter({ visible: true })).toHaveCount(15)
+  // Music and help moved to the foot of the page.
+  await expect(page.getByRole('button', { name: '背景音乐' })).toHaveCount(1)
+  await page.getByRole('button', { name: '玩法说明' }).click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+})
+
 test('the home page asks for one small thing, and the reader can say which line was theirs', async ({ page, visitor }) => {
   const title = '阿宁给你留了一件去年没说的小事'
-  await expect(page.getByRole('button', { name: '还想做十五天祝福历？' })).toBeVisible()
+  await expect(page.getByRole('button', { name: '做一本十五天祝福历' })).toBeVisible()
   await page.getByRole('button', { name: '写一件小事给 TA' }).click()
   await expect(page).toHaveURL(/#write$/)
   await expect(page.getByRole('heading', { name: '去年有没有一个很小的瞬间，你现在想起来还会笑？' })).toBeVisible()
@@ -66,6 +106,9 @@ test('the home page asks for one small thing, and the reader can say which line 
   await expect(page.locator('#nudge')).toHaveText('加一个只有你们知道的细节？比如那天在哪、TA 说了什么。')
   await memory.fill('上次你说只吃一口，最后把我半碗面都吃完了。')
   await expect(page.locator('#nudge')).toBeEmpty()
+  // Only the memory and the name are on screen; the rest waits behind one fold.
+  await expect(page.locator('#compose').locator('input:visible,textarea:visible')).toHaveCount(2)
+  await page.getByText('再加一点').click()
   await page.getByLabel(/其实那天我/).fill('那天其实我心情很差。你没追问，就陪我吃完了。谢谢你。')
   await page.getByRole('button', { name: /包好/ }).click()
   await expect(page.getByRole('alert')).toHaveText('署个名吧，TA 会在封面上看到是谁记得这件事。')
@@ -121,6 +164,7 @@ test('the home page asks for one small thing, and the reader can say which line 
 async function writeLetter(page: Page) {
   await page.locator('#memory').fill('那天我还没走。')
   await page.locator('#from').fill('小屿')
+  await page.locator('#extras > summary').click()
   await page.locator('#to').fill('阿宁')
   await page.getByRole('button', { name: /包好/ }).click()
   await page.locator('#strip').click()
@@ -206,7 +250,7 @@ test('writing from a direct example returns to that day after a share refresh', 
 
 test('a friend can reply and the creator can collect the envelope in a new tab', async ({ page, visitor }) => {
   const message = '山海有相逢，新年一起爬山吧！🧧'
-  await page.getByRole('button', { name: '还想做十五天祝福历？' }).click()
+  await page.getByRole('button', { name: '做一本十五天祝福历' }).click()
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel('我的昵称').fill('小明')
   const start = dialog.getByLabel('开始日期')
@@ -241,7 +285,7 @@ test('a friend can reply and the creator can collect the envelope in a new tab',
 })
 
 test('a gift filled by its maker and a helper reaches the recipient in one link', async ({ page, visitor }) => {
-  await page.getByRole('button', { name: '还想做十五天祝福历？' }).click()
+  await page.getByRole('button', { name: '做一本十五天祝福历' }).click()
   await page.getByRole('button', { name: /送给家人/ }).click()
   await page.getByLabel('收件人').fill('外婆')
   await page.getByLabel('你的署名').fill('小明')
@@ -363,7 +407,7 @@ test('a card opens directly from its URL in a different browser', async ({ page,
 })
 
 test('pasting future replies twice keeps them sealed once and shares only their occupied days', async ({ page, visitor }) => {
-  await page.getByRole('button', { name: '还想做十五天祝福历？' }).click()
+  await page.getByRole('button', { name: '做一本十五天祝福历' }).click()
   await page.getByLabel('我的昵称').fill('阿南')
   await page.getByLabel('开始日期').fill('2099-02-01')
   await page.getByRole('button', { name: '创建并邀请' }).click()
@@ -484,6 +528,7 @@ test('a public letter never opens or modifies the corresponding future personal 
 test('keyboard users return to the same date and scroll position with motion reduced', async ({page})=>{
   await page.emulateMedia({reducedMotion:'reduce'})
   const packet=page.locator('[data-sample=firework]')
+  await page.getByRole('button',{name:'看全部 15 封'}).press('Enter')
   await packet.scrollIntoViewIfNeeded()
   await packet.focus()
   const top=await packet.evaluate(el=>el.getBoundingClientRect().top)
@@ -541,6 +586,7 @@ test('a tap while a fold opens finishes it, and the reader who forgot still read
 test('a reader underlines one sentence by keyboard, and the reply starts from what they did', async ({ page, visitor }) => {
   await page.goto('./#write')
   await page.locator('#memory').fill('那天你说别急，我就真的不急了。')
+  await page.locator('#extras > summary').click()
   await page.locator('#body').fill('谢谢你。后来每次着急都想起那句话。')
   await page.locator('#from').fill('阿宁')
   await page.getByRole('button', { name: /包好/ }).click()
