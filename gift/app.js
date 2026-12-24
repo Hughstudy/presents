@@ -1306,11 +1306,20 @@ async function drawCover(s, url) {
   ctx.fillRect(W / 2 - noteWidth / 2 - 66, dash, 42, 3)
   ctx.fillRect(W / 2 + noteWidth / 2 + 24, dash, 42, 3)
   ctx.globalAlpha = 1
-  // The same round postmark as on the page cover, slightly tilted, top right.
+  const [lead, ...rows] = coverRows(s)
+  const title = rows.join('')
+  ctx.font = font(60, 800)
+  const leadWidth = Math.min(ctx.measureText(lead).width, 900)
+  ctx.font = font(88, 900)
+  const titleWidth = Math.min(ctx.measureText(title).width, 900)
+  // The same round postmark as on the page cover, slightly tilted, top right. Long names
+  // reach under it there, so it moves down beside the title where that leaves room.
   const mark = postmark(s.meta)
   if (mark) {
+    const free = R - 112 - 76 - 12 - W / 2
+    const low = Math.max(noteWidth / 2 + 66, leadWidth / 2) > free && titleWidth / 2 <= free
     ctx.save()
-    ctx.translate(R - 112, T + 132)
+    ctx.translate(R - 112, low ? 384 : T + 132)
     ctx.rotate(-0.2)
     ctx.globalAlpha = 0.85
     ctx.strokeStyle = ink
@@ -1329,11 +1338,8 @@ async function drawCover(s, url) {
     ctx.restore()
   }
   ctx.font = font(60, 800)
-  const [lead, ...rows] = coverRows(s)
   ctx.fillText(lead, W / 2, 284, 900)
-  const title = rows.join('')
   ctx.font = font(88, 900)
-  const titleWidth = Math.min(ctx.measureText(title).width, 900)
   const top = 450,
     bottom = seam - 35
   const scale = Math.min((R - L - 40) / 352, (bottom - top) / 278)
