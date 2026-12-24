@@ -216,16 +216,16 @@ function dateLine(date) {
 
 // Two lines for the round stamp, such as 腊月廿三 / 深夜写的, or null without a
 // usable meta (old links). The year is the latest one that does not put the
-// date after tomorrow: where the letter was wrapped it may already be tomorrow.
+// date after now.
 export function postmark(meta, now = new Date()) {
   const m = /^(\d\d)(\d\d)([0-3])r?$/.exec(meta || '')
   if (!m) return null
   const month = +m[1] - 1
-  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
-  for (let year = tomorrow.getFullYear(); year > tomorrow.getFullYear() - 9; year--) {
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  for (let year = now.getFullYear(); year > now.getFullYear() - 8; year--) {
     const date = new Date(year, month, +m[2])
     if (date.getMonth() !== month || date.getDate() !== +m[2]) continue
-    if (date <= tomorrow) return [dateLine(date), times[+m[3]]]
+    if (date <= today) return [dateLine(date), times[+m[3]]]
   }
   return null
 }

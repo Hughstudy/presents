@@ -325,9 +325,9 @@ test('the postmark gives the wrapping day and time of day, and nothing for old o
     const [year, month, date] = dayDate(festival, day).split('-').map(Number)
     assert.equal(postmark(metaFor(new Date(year, month - 1, date, 10)), new Date(2027, 5, 1))?.[0], '正月' + dayLabel(festival, day))
   }
-  // Wrapped just after midnight in Shanghai, opened at once in London, where it is still the day before.
-  assert.deepEqual(postmark('02063', new Date(2027, 1, 5, 16, 30)), ['正月初一', '深夜写的'])
-  assert.deepEqual(postmark('01013', new Date(2026, 11, 31, 16, 30)), ['十一月廿四', '深夜写的'])
+  // These links carry no year. Up to the day before a year has passed it is still this year's letter.
+  assert.deepEqual(postmark('12242', new Date(2027, 11, 23, 12)), ['十一月十六', '晚上写的'])
+  assert.deepEqual(postmark('02063', new Date(2028, 1, 5, 12)), ['正月初一', '深夜写的'])
   // 29 February goes back to the last leap year.
   assert.equal(postmark('02290', now)?.length, 2)
   for (const meta of ['', 'r', undefined, '1301', '13010', '00100', '02300', '0231', 'x', '12324']) {
