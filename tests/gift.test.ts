@@ -291,6 +291,7 @@ test('an example joins its two cover lines into one teasing line; a letter keeps
 })
 
 import { metaFor, postmark, timeOfDay } from '../gift/words.js'
+import { dayDate, dayLabel, festival } from '../mini/shared/calendar.js'
 
 test('the postmark gives the wrapping day and time of day, and nothing for old or broken meta', () => {
   // Four times of day, at each edge.
@@ -303,10 +304,30 @@ test('the postmark gives the wrapping day and time of day, and nothing for old o
   // 2027-02-03 was 腊月廿七 of the Chinese calendar.
   assert.deepEqual(postmark('02033', now), ['腊月廿七', '深夜写的'])
   assert.deepEqual(postmark('02030r', now), ['腊月廿七', '清晨写的'])
-  assert.deepEqual(postmark('02061', now)?.[1], '白天写的')
-  assert.deepEqual(postmark('02062', now)?.[1], '晚上写的')
+  assert.deepEqual(postmark('02061', now), ['正月初一', '白天写的'])
+  assert.deepEqual(postmark('02062', now), ['正月初一', '晚上写的'])
   // A date after today is last year's: 2026-12-31 was 十一月廿三.
   assert.deepEqual(postmark('12312', now), ['十一月廿三', '晚上写的'])
+  // Every day of the site's own fifteen, the days around them and the end of the month,
+  // as in the Hong Kong Observatory's calendar for 2027.
+  const festive: [string, number, number, string][] = [
+    ['01290', 0, 29, '腊月廿二'], ['01300', 0, 30, '腊月廿三'], ['02050', 1, 5, '腊月廿九'], ['02060', 1, 6, '正月初一'], ['02070', 1, 7, '正月初二'], ['02100', 1, 10, '正月初五'],
+    ['02200', 1, 20, '正月十五'], ['02210', 1, 21, '正月十六'], ['02250', 1, 25, '正月二十'], ['02260', 1, 26, '正月廿一'], ['03070', 2, 7, '正月三十'],
+    ['03080', 2, 8, '二月初一'],
+  ]
+  for (const [meta, month, date, day] of festive) {
+    assert.equal(postmark(meta, new Date(2027, month, date, 12))?.[0], day, meta)
+    // Still the same day when the letter is read again before the year is out.
+    assert.equal(postmark(meta, new Date(2027, 11, 1))?.[0], day, meta)
+  }
+  assert.equal(festival, '2027-02-06')
+  for (let day = 1; day <= 14; day++) {
+    const [year, month, date] = dayDate(festival, day).split('-').map(Number)
+    assert.equal(postmark(metaFor(new Date(year, month - 1, date, 10)), new Date(2027, 5, 1))?.[0], '正月' + dayLabel(festival, day))
+  }
+  // Wrapped just after midnight in Shanghai, opened at once in London, where it is still the day before.
+  assert.deepEqual(postmark('02063', new Date(2027, 1, 5, 16, 30)), ['正月初一', '深夜写的'])
+  assert.deepEqual(postmark('01013', new Date(2026, 11, 31, 16, 30)), ['十一月廿四', '深夜写的'])
   // 29 February goes back to the last leap year.
   assert.equal(postmark('02290', now)?.length, 2)
   for (const meta of ['', 'r', undefined, '1301', '13010', '00100', '02300', '0231', 'x', '12324']) {

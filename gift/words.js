@@ -193,8 +193,14 @@ export const metaFor = (date, back = false) =>
 
 const lunarDays = (n) =>
   n === 10 ? '初十' : n === 20 ? '二十' : n === 30 ? '三十' : ['初', '十', '廿'][Math.floor(n / 10)] + '一二三四五六七八九'[(n % 10) - 1]
+// Browsers start 正月 of 2027 a day late and would stamp New Year's Day as 腊月三十, so
+// its 30 days are counted from the real 初一. Kept after the site moves on to another
+// year: a letter from 2027 may be opened again.
+const newYear2027 = Date.UTC(2027, 1, 6)
 // 腊月廿三 from the Chinese calendar, or 2月3日 where the browser cannot give one.
 function dateLine(date) {
+  const nth = (Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) - newYear2027) / 864e5 + 1
+  if (nth >= 1 && nth <= 30) return '正月' + lunarDays(nth)
   try {
     const parts = new Intl.DateTimeFormat('zh-CN-u-ca-chinese', { month: 'long', day: 'numeric' }).formatToParts(date)
     const month = parts.find((p) => p.type === 'month')?.value || ''
@@ -210,16 +216,16 @@ function dateLine(date) {
 
 // Two lines for the round stamp, such as 腊月廿三 / 深夜写的, or null without a
 // usable meta (old links). The year is the latest one that does not put the
-// date after now.
+// date after tomorrow: where the letter was wrapped it may already be tomorrow.
 export function postmark(meta, now = new Date()) {
   const m = /^(\d\d)(\d\d)([0-3])r?$/.exec(meta || '')
   if (!m) return null
   const month = +m[1] - 1
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
-  for (let year = now.getFullYear(); year > now.getFullYear() - 8; year--) {
+  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
+  for (let year = tomorrow.getFullYear(); year > tomorrow.getFullYear() - 9; year--) {
     const date = new Date(year, month, +m[2])
     if (date.getMonth() !== month || date.getDate() !== +m[2]) continue
-    if (date <= today) return [dateLine(date), times[+m[3]]]
+    if (date <= tomorrow) return [dateLine(date), times[+m[3]]]
   }
   return null
 }
