@@ -1,6 +1,6 @@
 # 按功能找文件
 
-[项目首页](../README.md) · [产品内核](prd/core.md) · [产品需求](prd/README.md) · [视觉与素材](design/README.md) · [开发指南](development/README.md) · [微信真机测试](testing/wechat.md)
+[项目首页](../README.md) · [产品定义](prd/core.md) · [PRD 五层总览](prd/README.md) · [视觉与素材](design/README.md) · [开发指南](development/README.md) · [微信真机测试](testing/wechat.md)
 
 **先看按钮上的字。** 「写一件小事给 TA」由 [gift/app.js](../gift/app.js) 负责，「写张贺卡」由 [src/Compose.tsx](../src/Compose.tsx) 负责。两处都有封面、正文和分享，改动各自独立。
 
@@ -58,7 +58,7 @@
 
 | 目录 | 放什么 |
 | --- | --- |
-| [prd/](prd/README.md) | [产品方向](prd/core.md)、版本边界，以及各功能的操作、行为规则和验收场景 |
+| [prd/](prd/README.md) | [前三层产品定义](prd/core.md) · [产品机制](prd/README.md#第四层-产品机制) · [产品形态与现有功能验收](prd/README.md#第五层-产品形态) |
 | [design/](design/README.md) | 画面取舍、素材位置、故事与配色对照 |
 | [development/](development/README.md) | 链接协议、存储、Web 与小程序开发、自动化测试和部署 |
 | [testing/](testing/wechat.md) | 需要微信客户端与两台手机配合的测试步骤 |

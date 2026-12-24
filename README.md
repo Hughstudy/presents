@@ -1,6 +1,6 @@
 # 岁岁有你
 
-[打开网页版](https://hughstudy.github.io/presents/) · [写一件小事](https://hughstudy.github.io/presents/#write) · [先拆一封看看](https://hughstudy.github.io/presents/#little=noodle) · [产品内核](docs/prd/core.md) · [产品需求 PRD](docs/prd/README.md) · [按功能找文件](docs/README.md)
+[打开网页版](https://hughstudy.github.io/presents/) · [写一件小事](https://hughstudy.github.io/presents/#write) · [先拆一封看看](https://hughstudy.github.io/presents/#little=noodle) · [产品定义](docs/prd/core.md) · [PRD 五层总览](docs/prd/README.md) · [按功能找文件](docs/README.md)
 
 把想起一个人的那一刻，做成一份特意送给对方的礼物。
 
@@ -28,7 +28,8 @@
 
 | 你在找什么 | 从这里开始 |
 | --- | --- |
-| 首页为什么这样排，改完如何验收 | [产品需求总览](docs/prd/README.md) · [小事信](docs/prd/letters.md) |
+| 参与产品讨论，评审新想法 | [产品内核、情感体验和体验原则](docs/prd/core.md) · [评审问题](docs/prd/README.md#一起评审前三层) |
+| 首页为什么这样排，改完如何验收 | [当前网页版](docs/prd/README.md#首页怎样引导用户) · [小事信](docs/prd/letters.md) |
 | 改一句文案、一个按钮、一段拆信动画 | [按功能查文件和函数](docs/README.md) |
 | 换首页插画、改某一天的故事或纸色 | [视觉与素材](docs/design/README.md) · [十五封年信对照表](docs/design/stories.md) |
 | 排查旧链接、草稿、缓存和分享 | [路由与存储](docs/development/README.md) · [微信真机清单](docs/testing/wechat.md) |
