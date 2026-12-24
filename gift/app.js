@@ -472,8 +472,8 @@ function write() {
       ? '你也记得一件<wbr>和' + name(draft.to) + '有关的<wbr>小事吗？'
       : '去年有没有一个<wbr>很小的瞬间，<wbr>你到现在还记得？') +
     '</h1>' +
-    '<p class="small">写一件就够。TA 在意的是你记得，不是文笔。</p>' +
-    '<form id="compose" autocomplete="off" novalidate><label for="memory" class="sr">那件小事</label>' +
+    '<p class="small">想到一个瞬间，或今天想说的一句，都行。</p>' +
+    '<form id="compose" autocomplete="off" novalidate><label for="memory" class="sr">想对 TA 说的话</label>' +
     '<textarea id="memory" name="memory" rows="4" maxlength="60" aria-describedby="nudge" placeholder="哪天、在哪、TA 说了句什么……&#10;比如：上次你说只吃一口，最后把我半碗面都吃完了。">' +
     esc(draft.memory) +
     '</textarea><div class="row under"><button type="button" class="text-link" data-hint>给我个提示</button>' +
@@ -665,7 +665,7 @@ function invalid() {
   return (
     bar('') +
     '<main class="panel"><h1 tabindex="-1">这份礼物没能打开</h1>' +
-    '<p class="small">链接可能不完整，或这款封面还不受支持。请对方重新复制整条链接，再试一次。</p>' +
+    '<p class="small">先刷新一次。还是打不开的话，链接可能不完整，请对方重新复制整条链接。</p>' +
     button('browse', '看看新年信', 'right', 'action full') +
     '</main>'
   )
@@ -1007,8 +1007,8 @@ app.addEventListener('submit', (e) => {
     field.scrollIntoView({ block: 'nearest' })
     warning.scrollIntoView({ block: 'nearest' })
   }
-  if (!draft.memory) return stop('memory', '写下一件你记得的小事就好。')
-  if (!draft.from) return stop('from', '署个名吧，TA 会在封面上看到是谁记得这件事。')
+  if (!draft.memory) return stop('memory', '先写一句，再包好。')
+  if (!draft.from) return stop('from', '署个名吧，TA 会在封面上看到是谁写的。')
   for (const key of fields) {
     if (draft[key].split('\n').length > 6) return stop(key, '最多 6 行，删掉几处换行再试试。')
     if (draft[key].length > limits[key]) return stop(key, '这一栏最多 ' + limits[key] + ' 字，请缩短一点。')

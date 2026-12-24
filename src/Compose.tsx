@@ -60,7 +60,7 @@ export function Compose({ mode, onReady }: {
     }
   }
   return <form onSubmit={submit}>
-    <h2>{creating ? '创建祝福历' : replying ? '写一份祝福' : '写张贺卡'}</h2>
+    <h2>{creating ? '创建祝福历' : replying ? '写一份祝福' : '写张新春贺卡'}</h2>
     {replying && <p className="summary">送给 {mode.invite.recipient} · {dayLabel(mode.invite.start, mode.day)}</p>}
     {creating && <fieldset>
       <legend>这本祝福历给谁？</legend>

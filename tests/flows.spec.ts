@@ -110,7 +110,7 @@ test('the home page asks for one small thing, and the reader can say which line 
   await page.getByRole('button', { name: '写一件小事给 TA' }).click()
   await expect(page).toHaveURL(/#write$/)
   await expect(page.getByRole('heading', { name: '去年有没有一个很小的瞬间，你到现在还记得？' })).toBeVisible()
-  const memory = page.getByLabel('那件小事')
+  const memory = page.getByLabel('想对 TA 说的话')
   // A question to jog the memory comes only when asked for, and stays out of the letter.
   await expect(page.locator('#hint')).toBeHidden()
   await page.getByRole('button', { name: '给我个提示' }).click()
@@ -119,7 +119,7 @@ test('the home page asks for one small thing, and the reader can say which line 
   await expect(page.locator('#hint')).toHaveText('有哪次陪伴，是你后来才发现的？')
   await expect(memory).toHaveValue('')
   await memory.fill('新年快乐，万事如意！')
-  await expect(page.locator('#nudge')).toHaveText('加一个只有你们知道的细节？比如那天在哪、TA 说了什么。')
+  await expect(page.locator('#nudge')).toHaveText('这一句就够了。想多写一点，也可以。')
   await memory.fill('上次你说只吃一口，最后把我半碗面都吃完了。')
   await expect(page.locator('#nudge')).toBeEmpty()
   // Only the memory and the name are on screen; the rest waits behind one fold.
@@ -127,7 +127,7 @@ test('the home page asks for one small thing, and the reader can say which line 
   await page.getByText('再加一点').click()
   await page.getByLabel(/其实那天我/).fill('那天其实我心情很差。你没追问，就陪我吃完了。谢谢你。')
   await page.getByRole('button', { name: /包好/ }).click()
-  await expect(page.getByRole('alert')).toHaveText('署个名吧，TA 会在封面上看到是谁记得这件事。')
+  await expect(page.getByRole('alert')).toHaveText('署个名吧，TA 会在封面上看到是谁写的。')
   await page.getByLabel('你的署名').fill('阿宁')
   await page.getByLabel(/写给谁/).fill('小屿')
   await page.getByRole('button', { name: /包好/ }).click()
@@ -811,8 +811,9 @@ test('a reply rebuilds a lost calendar, and a deleted letter can be collected ag
 
 test('a card opens directly from its URL in a different browser', async ({ page, visitor }) => {
   const message = '祝你岁岁平安，常有好事发生！'
-  await page.getByRole('button', { name: '写张贺卡' }).click()
+  await page.getByRole('button', { name: '写张新春贺卡' }).click()
   const dialog = page.getByRole('dialog')
+  await expect(dialog.getByRole('heading', { name: '写张新春贺卡' })).toBeVisible()
   await dialog.getByLabel('收件人').fill('小七')
   await dialog.getByLabel('你的署名').fill('阿梅')
   await dialog.getByLabel('祝福内容').fill(message)

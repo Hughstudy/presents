@@ -995,6 +995,7 @@ main .later,
 /* Wrap only between phrases (marked with <wbr>, or after a mark), never inside a word or a name. */
 .phrased,
 .small,
+.status,
 .poster-hint,
 .final h1,
 .center h1,

@@ -191,7 +191,7 @@ async function suite(browser, engine, width, height, path) {
   assert.match(await a.locator('h1').textContent(), /耳机/)
   await go(a, 'write')
   assert.match(await a.locator('#covers summary').textContent(), /留灯/)
-  assert.equal(await a.locator('.panel .small').first().textContent(), '写一件就够。TA 在意的是你记得，不是文笔。')
+  assert.equal(await a.locator('.panel .small').first().textContent(), '想到一个瞬间，或今天想说的一句，都行。')
   assert.equal(await a.locator('#hook').getAttribute('placeholder'), '你管这叫一人一半？')
   // One question and a name; the optional fields are folded away.
   assert.deepEqual(
@@ -594,7 +594,7 @@ async function suite(browser, engine, width, height, path) {
     await writer.getByRole('heading', { name: /去年有没有一个很小的瞬间/ }).waitFor()
     assert.equal(await writer.locator('#nudge').textContent(), '')
     await writer.locator('#memory').fill('祝你新年快乐，身体健康，万事如意！')
-    await writer.getByText('加一个只有你们知道的细节？比如那天在哪、TA 说了什么。').waitFor()
+    await writer.getByText('这一句就够了。想多写一点，也可以。').waitFor()
     await capture(writer, '11-nudge')
     await writer.locator('#memory').fill('那天下大雨，你把伞都偏到我这边')
     assert.equal(await writer.locator('#nudge').textContent(), '')

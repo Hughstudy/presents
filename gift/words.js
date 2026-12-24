@@ -173,7 +173,7 @@ export function replyFor(line, gift = {}) {
 }
 
 // Stock New Year wishes and thank-you phrases. A memory made only of these
-// reads like a group message, so the writer gets a gentle nudge (never a block).
+// is enough as it is; the writer is told so, and that there is room for more.
 const stock = [
   '新年快乐', '新春快乐', '春节快乐', '节日快乐', '元宵快乐', '除夕快乐', '过年好', '新年好',
   '身体健康', '健康快乐', '健健康康', '平安喜乐', '平平安安', '岁岁平安', '平安顺遂', '诸事顺遂',
@@ -218,7 +218,7 @@ export function needsDetail(text) {
   return chars(rest).length <= 4
 }
 
-export const detailHint = '加一个只有你们知道的细节？比如那天在哪、TA 说了什么。'
+export const detailHint = '这一句就够了。想多写一点，也可以。'
 
 // Pick a cover that fits the story; longer words count for more. Once the
 // writer chooses a cover themselves, this is no longer consulted.
