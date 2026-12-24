@@ -12,9 +12,9 @@ export const isReply = (gift) => /[rba]$/.test(gift.meta || '')
 export const isPlain = (gift) => /[lb]$/.test(gift.meta || '')
 export const styleFor = (plain, back) => (plain ? (back ? 'b' : 'l') : back ? 'a' : 'm')
 
-// How many sentences the writer wrote. Counted, never judged; marks alone are none.
+// How many sentences the writer wrote. Counted, never judged; marks and emoji alone are none.
 const sentences = (gift) =>
-  [hookText(gift), gift.memory, gift.body].flatMap(segments).filter((piece) => /[\p{L}\p{N}\p{Extended_Pictographic}]/u.test(piece)).length
+  [hookText(gift), gift.memory, gift.body].flatMap(segments).filter((piece) => /[\p{L}\p{N}]/u.test(piece)).length
 
 // The cover's words: who, then one or two large rows.
 export function coverRows(gift) {
@@ -90,19 +90,25 @@ export function letterLines(gift) {
 const made = {}
 const segmenter = (granularity) =>
   (made[granularity] ??= Intl.Segmenter ? new Intl.Segmenter('zh', { granularity }) : null)
-const split = (text, by) => (by ? Array.from(by.segment(text), (s) => s.segment) : text.match(/[a-z\d]+|[^]/giu) || [])
+// Its stand-ins. One character as the eye sees it: a flag, or anything with the accents, skin
+// tone, tags and joined emoji that belong to it. A word: Latin letters and digits, or one of those.
+const seen = '\\p{RI}\\p{RI}|[^](?:\\u200d[^]|[\\p{M}\\p{EMod}\\u{e0020}-\\u{e007f}])*'
+const eachSeen = new RegExp(seen, 'gu')
+const eachWord = new RegExp('[\\p{Script=Latin}\\d][\\p{Script=Latin}\\p{M}\\d]*|' + seen, 'gu')
+const split = (text, by, each) => (by ? Array.from(by.segment(text), (s) => s.segment) : text.match(each) || [])
+const graphemes = (text, by = segmenter('grapheme')) => split(text, by, eachSeen)
 // The joiners of an emoji made of several count as marks on both sides.
-const closing = /^[\s，。！？、；：,.!?;:…—～~%）)」』”’》】"'\u200d\ufe0f\u20e3\p{EMod}]/u
+const closing = /^[\s，。！？、；：,.!?;:…—～~%）)」』”’》】"'\u200d\p{M}\p{EMod}]/u
 const opening = /[\d一二两三四五六七八九十百半几（(「『“‘《【"'\u200d]$/u
 const letters = (text) => chars(text.replace(/[^\p{L}\p{N}]/gu, '')).length
 export function wholes(text, by = segmenter('word')) {
   return (text.match(/[^\n]*\n|[^\n]+$/g) || []).flatMap((line) => {
     const out = []
-    for (const piece of split(line, by)) {
-      if (out.length && (closing.test(piece) || opening.test(out.at(-1)))) out[out.length - 1] += piece
+    for (const piece of split(line, by, eachWord)) {
+      if (out.length && (closing.test(piece) || opening.test(out[out.length - 1]))) out[out.length - 1] += piece
       else out.push(piece)
     }
-    while (out.length > 1 && letters(out.at(-1)) < 2) out[out.length - 2] += out.pop()
+    while (out.length > 1 && letters(out[out.length - 1]) < 2) out[out.length - 2] += out.pop()
     return out
   })
 }
@@ -110,7 +116,7 @@ export const knowsWords = () => !!segmenter('word')
 
 // The text in rows no wider than fits() allows, as { start, text } in the same text. A
 // piece too long for a row of its own is cut between whole characters, emoji included.
-export function wrapRows(text, fits, by) {
+export function wrapRows(text, fits, by, one) {
   const rows = []
   let at = 0
   for (const para of text.split('\n')) {
@@ -121,8 +127,12 @@ export function wrapRows(text, fits, by) {
       if (fits(line + piece)) row.push(piece)
       else if (fits(piece)) lines.push((row = [piece]))
       else
-        for (const ch of split(piece, segmenter('grapheme'))) {
-          if (row.length && !fits(row.join('') + ch)) lines.push((row = []))
+        for (const ch of graphemes(piece, one)) {
+          if (row.length && !fits(row.join('') + ch)) {
+            // A mark takes the character before it along, so that it starts no row.
+            const last = closing.test(ch) && row.length > 1 && fits(row[row.length - 1] + ch) ? [row.pop()] : []
+            lines.push((row = last))
+          }
           row.push(ch)
         }
     }
@@ -153,10 +163,12 @@ export function underlineSpans(rows, start, end) {
 // A short quote for the reply: the first clause if the sentence is long.
 export function quote(sentence, max = 14) {
   const plain = sentence.replace(/\s*\n\s*/g, '').replace(/[。！？!?]+$/u, '').trim()
-  if (chars(plain).length <= max) return plain
+  const all = graphemes(plain)
+  if (all.length <= max) return plain
   const clause = plain.split(/[，,；;：:]/)[0]
-  if (chars(clause).length >= 4 && chars(clause).length <= max) return clause + '…'
-  return chars(plain).slice(0, max - 2).join('') + '…'
+  const { length } = graphemes(clause)
+  if (length >= 4 && length <= max) return clause + '…'
+  return all.slice(0, max - 2).join('') + '…'
 }
 
 export const remembered = '原来你还记得。'

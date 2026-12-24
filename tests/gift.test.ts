@@ -240,11 +240,14 @@ test('the cover says one of four things, chosen by the writer and never read out
   for (const meta of ['', 'r', '02060', '02060r', undefined]) assert.equal(styleOf({ meta }), '')
   // Sentences the writer wrote are counted; line breaks, spaces and marks alone are not.
   const count = (memory: string, body = '', hook = '') => said('l', { memory, body, hook })[1]
-  for (const one of ['有你在真好', '今天看到这个，想给你看看。', '真的吗？？！', '面分了两碗，\n两半都在我这碗。', '😂', '我说「别急。」', '哈哈哈……', '好吃。😂'.slice(0, 3), 'Hello 小屿！', '嗯。\n\n。。。'])
+  for (const one of ['有你在真好', '今天看到这个，想给你看看。', '真的吗？？！', '面分了两碗，\n两半都在我这碗。', '😂', '我说「别急。」', '哈哈哈……', 'Hello 小屿！', '嗯。\n\n。。。',
+    // A picture after a sentence is part of it, wherever the mark stands; pictures alone are one.
+    '好吃。😂', '新年快乐！🎉', '新年快乐🎉！', '新年快乐！🇸🇬', '🎉！🎉！', '👨‍👩‍👧‍👦。❤️'])
     assert.equal(count(one), '一句话', one)
   for (const more of ['新年快乐！今年也请多关照。', '那天你说别急\n我听到了', '真的吗？真的呀～', 'Hi! 吃了吗？'])
     assert.equal(count(more), '几句话', more)
   assert.equal(count('有你在真好', '谢谢你。'), '几句话')
+  assert.equal(count('有你在真好', '🎉🎉'), '一句话')
   assert.equal(count('有你在真好', '', '猜猜看？'), '几句话')
 })
 
@@ -308,6 +311,9 @@ test('a picked line becomes a short reply the reader can still edit', () => {
   assert.equal(quote('上次你说只吃一口，最后把我半碗面都吃完了。'), '上次你说只吃一口…')
   assert.equal(quote('那天其实我心情很差。'), '那天其实我心情很差')
   assert.equal(quote('嗯，你说得对，可是我那天真的很想哭。'), '嗯，你说得对，可是我那天…')
+  // A family counts as one and is never quoted as one of its members.
+  assert.equal(quote('想念' + '👨‍👩‍👧‍👦'.repeat(12)), '想念' + '👨‍👩‍👧‍👦'.repeat(12))
+  assert.equal(quote('想念' + '👨‍👩‍👧‍👦'.repeat(13)), '想念' + '👨‍👩‍👧‍👦'.repeat(10) + '…')
   assert.equal(replyFor({ part: 'memory', text: '上次你说只吃一口，最后把我半碗面都吃完了。' }),
     '“上次你说只吃一口…”这句，原来你还记得。')
   assert.equal(replyFor({ part: 'body', text: '谢谢你。' }), '“谢谢你”这句，我看了好几遍。')
@@ -385,20 +391,31 @@ test('lines turn between words, never at a mark, and the pieces join back into t
 })
 
 test('rows of the picture hold the whole text in order, with offsets that still find a sentence', () => {
-  const wide = (row: string) => Array.from(row).reduce((sum, ch) => sum + (ch < '\u0100' ? 0.55 : 1), 0) <= 9
+  // About as wide as drawn: Latin letters half, an emoji of several parts one and a half.
+  const drawn = new Intl.Segmenter('zh', { granularity: 'grapheme' })
+  const wide = (row: string) => Array.from(drawn.segment(row)).reduce((sum, { segment }) => sum + (segment < '\u0100' ? 0.55 : segment.length > 1 ? 1.5 : 1), 0) <= 9
   const eg = '上次你说只吃一口，最后把我半碗面都吃完了。'
   assert.deepEqual(wrapRows(eg, wide).map((row) => row.text), ['上次你说只吃一口，', '最后把我半碗面都', '吃完了。'])
-  const family = '👨‍👩‍👧‍👦'
-  for (const text of [eg, '面分了两碗，\n两半溏心蛋都在我这碗。', '嗯\n\n好', 'W'.repeat(60), family.repeat(12), '哈'.repeat(40)]) {
-    const rows = wrapRows(text, wide)
-    for (const row of rows) {
-      assert.equal(text.slice(row.start, row.start + row.text.length), row.text)
-      assert.ok(wide(row.text), row.text)
+  // Emoji made of several: a family, a flag, a flag of tags, a skin tone, a keycap, an accent.
+  const whole = ['👨‍👩‍👧‍👦', '🇸🇬', '🏴󠁧󠁢󠁳󠁣󠁴󠁿', '👍🏽', '1️⃣', 'e\u0301']
+  const long = 'HappyNewYearToYouMyDearestFriend2027!'
+  // With both kinds of help from the browser, either, or none.
+  for (const [by, one] of [[undefined, undefined], [null, null], [undefined, null], [null, undefined]] as const) {
+    for (const text of [
+      eg, '面分了两碗，\n两半溏心蛋都在我这碗。', '嗯\n\n好', 'W'.repeat(60), 'W'.repeat(60) + '！', long, '小屿，' + long + '再见。', '哈'.repeat(40),
+      ...whole.map((ch) => ch.repeat(12)),
+    ]) {
+      const rows = wrapRows(text, wide, by, one)
+      for (const [i, row] of rows.entries()) {
+        assert.equal(text.slice(row.start, row.start + row.text.length), row.text)
+        assert.ok(wide(row.text), row.text)
+        if (i) assert.doesNotMatch(row.text, /^[，。！!]/, row.text)
+      }
+      assert.equal(rows.map((row) => row.text).join(''), text.replaceAll('\n', ''))
     }
-    assert.equal(rows.map((row) => row.text).join(''), text.replaceAll('\n', ''))
+    // None of these is ever cut.
+    for (const ch of whole) for (const row of wrapRows(ch.repeat(12), wide, by, one)) assert.equal(row.text.replaceAll(ch, ''), '', ch)
   }
-  // An emoji made of several is never cut.
-  for (const row of wrapRows(family.repeat(12), wide)) assert.equal(row.text.replaceAll(family, ''), '')
   // The stroke for the second sentence starts and ends where that sentence does.
   const two = '那天其实我心情很差。你没追问，就陪我吃完了。'
   const rows = wrapRows(two, wide)

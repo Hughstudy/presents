@@ -1375,3 +1375,102 @@ test('a wrapped letter counts as changed when its words move, or its picture, na
   await expect(page.getByRole('heading', { name: '你也记得一件这样的小事吧' })).toBeVisible()
   expect(asked).toBe(4)
 })
+
+test('switching the cover keeps the time it was wrapped; wrapping again takes the new one', async ({ page }) => {
+  // The writer's own midnight, wherever this runs: the last minute before New Year's Day.
+  await page.clock.setFixedTime(new Date(2027, 1, 5, 23, 59))
+  await page.goto('./#write')
+  await page.locator('#memory').fill('上次你说只吃一口。')
+  await page.locator('#from').fill('阿宁')
+  await page.getByRole('button', { name: /包好/ }).click()
+  const mark = page.locator('.postmark')
+  await expect(mark).toHaveAccessibleName(/腊月廿九.*深夜写的/)
+  await page.clock.setFixedTime(new Date(2027, 1, 6, 9, 1))
+  for (const words of ['一件小事', '一句话', '一件小事']) {
+    await page.getByRole('button', { name: '封面改成「' + words + '」' }).click()
+    await expect(page.locator('.pack h1')).toHaveAccessibleName(new RegExp(words + '$'))
+    await expect(mark).toHaveAccessibleName(/腊月廿九.*深夜写的/)
+  }
+  await page.getByRole('button', { name: '修改内容' }).click()
+  await page.getByRole('button', { name: /包好/ }).click()
+  await expect(page.locator('.pack h1')).toHaveAccessibleName('阿宁还记得一件小事')
+  await expect(mark).toHaveAccessibleName(/正月初一.*白天写的/)
+})
+
+test('a device with a wrong year is told so, and nothing is wrapped with it', async ({ page }) => {
+  await page.clock.setFixedTime(new Date(1980, 0, 6, 12))
+  await page.goto('./#write')
+  await page.locator('#memory').fill('上次你说只吃一口。')
+  await page.locator('#from').fill('阿宁')
+  await page.getByRole('button', { name: /包好/ }).click()
+  await expect(page.getByText('这台设备的日期好像不对，调好再包。')).toBeVisible()
+  await expect(page.locator('.pack')).toHaveCount(0)
+  await page.clock.setFixedTime(new Date(2026, 11, 24, 12))
+  await page.getByRole('button', { name: /包好/ }).click()
+  await expect(page.locator('.pack h1')).toHaveAccessibleName('阿宁给你留了一句话')
+})
+
+test('a letter without a name brings no greeting of its own, unless it was sent before', async ({ page }) => {
+  for (const [meta, by] of [['202612242l', ''], ['202612242m', ''], ['12242', '新年好'], ['', '新年好']]) {
+    await page.goto('about:blank')
+    await page.goto('./' + encodeGift({ kind: 'noodle', to: '', from: '', memory: '到家了。', body: '', hook: '', meta }))
+    await page.locator('#strip').click()
+    await opened(page)
+    await expect(page.locator('.by b')).toHaveText(by)
+    await expect(page.locator('.note .stamp')).toBeVisible()
+  }
+})
+
+test('older browsers without Array.at or Intl.Segmenter can write, read, underline and keep a letter', async ({ browser, baseURL }) => {
+  const word = 'HappyNewYearToYouMyDearestFriend2027!'
+  for (const missing of [['at'], ['at', 'Segmenter']]) {
+    const context = await browser.newContext({ reducedMotion: 'reduce', locale: 'zh-CN' })
+    const page = await context.newPage()
+    const errors: string[] = []
+    page.on('pageerror', error => errors.push(error.message))
+    await page.addInitScript((gone) => {
+      delete (Array.prototype as { at?: unknown }).at
+      if (gone.includes('Segmenter')) delete (Intl as { Segmenter?: unknown }).Segmenter
+      // What the picture really draws, and how far right it reaches.
+      const drawn: [string, number][] = ((window as unknown as { drawn: unknown }).drawn = [])
+      const fill = CanvasRenderingContext2D.prototype.fillText
+      CanvasRenderingContext2D.prototype.fillText = function (text, x, y, max) {
+        const width = Math.min(this.measureText(text).width, max ?? Infinity)
+        if (this.canvas.width === 1080) drawn.push([text, x + (this.textAlign === 'center' ? width / 2 : this.textAlign === 'right' ? 0 : width)])
+        return max === undefined ? fill.call(this, text, x, y) : fill.call(this, text, x, y, max)
+      }
+    }, missing)
+    // One already sent, one being sent now.
+    await page.goto(baseURL + encodeGift({ kind: 'noodle', to: '小屿', from: '阿宁', memory: '上次你说只吃一口。', body: '', hook: '', meta: '12242' }))
+    await expect(page.locator('.pack h1')).toHaveAccessibleName('阿宁给你留了一件去年没说的小事')
+    await page.locator('#strip').click()
+    await opened(page)
+    await expect(page.locator('.note h1')).toHaveText('上次你说只吃一口。')
+    await page.goto('about:blank')
+    await page.goto(baseURL + '#write')
+    await page.locator('#memory').fill(word)
+    await page.locator('#from').fill('阿宁')
+    await page.getByRole('button', { name: /包好/ }).click()
+    await page.getByRole('button', { name: '封面改成「一件小事」' }).click()
+    await page.getByRole('button', { name: '预览正文' }).click()
+    await page.getByRole('button', { name: '送出这件小事' }).click()
+    await expect(page.locator('#poster-png')).toBeVisible()
+    const url = page.url()
+    await page.goto('about:blank')
+    await page.goto(url)
+    await page.locator('#strip').click()
+    await opened(page)
+    await page.locator('[data-pick]').click()
+    await page.evaluate(() => { (window as unknown as { drawn: unknown[] }).drawn.length = 0 })
+    await page.getByRole('button', { name: '看看划了线的信' }).click()
+    await expect(page.locator('main img[src^="data:"],main img[src^="blob:"]')).toBeVisible()
+    const drawn = await page.evaluate(() => (window as unknown as { drawn: [string, number][] }).drawn)
+    const rows = drawn.filter(([text]) => text && word.includes(text))
+    expect(rows.length).toBeGreaterThan(1)
+    expect(rows.map(([text]) => text).join('')).toBe(word)
+    // The paper's own margin is 106 on either side.
+    for (const [text, right] of rows) expect(right, text).toBeLessThanOrEqual(1080 - 106)
+    expect(errors).toEqual([])
+    await context.close()
+  }
+})

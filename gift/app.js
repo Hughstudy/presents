@@ -225,7 +225,7 @@ function leaveWriting() {
   if (mayLeave()) goHome()
 }
 const back = button('read', '回到信里', 'back')
-const sign = (s) => (s.from ? '—— ' + s.from : '新年好')
+const sign = (s) => (s.from ? '—— ' + s.from : styleOf(s) ? '' : '新年好')
 // Letters open with the name alone: a New Year wish is the writer's to make. Those sent
 // before, and the examples, keep the one they came with.
 const greeting = (s) => (styleOf(s) ? (s.to ? s.to + '：' : '') : (s.to ? s.to + '，' : '') + '过年好！')
@@ -263,7 +263,7 @@ function cover(s) {
     (hook
       ? esc(hook[0]) + '<br>'
       : '<span class="lead">' + esc(lead) + '</span>' + rows.slice(0, -1).map((row) => esc(row) + '<br>').join('')) +
-    '<span class="hl">' + esc(hook ? hook[1] : rows.at(-1)) + '<svg viewBox="0 0 200 20" preserveAspectRatio="none" aria-hidden="true"><path d="' +
+    '<span class="hl">' + esc(hook ? hook[1] : rows[rows.length - 1]) + '<svg viewBox="0 0 200 20" preserveAspectRatio="none" aria-hidden="true"><path d="' +
     swoosh +
     '" fill="currentColor"/></svg></span></h1>' +
     '<div class="stage">' +
@@ -278,20 +278,23 @@ function cover(s) {
     (received && !custom
       ? ''
       : '<div class="foot">' +
-        (custom
-          ? '<button type="button" class="text-link" data-says>' +
+        (custom && styleOf(custom)
+          ? '<button type="button" class="text-link" data-says>封面改成「' +
             otherWords() +
-            '</button>' +
+            '」</button>' +
             button('read', '预览正文', 'right') +
             '<span role="status" class="sr" id="cover-says"></span>'
-          : button('write', '用这张图写一件', 'write')) +
+          : custom
+            ? button('read', '预览正文', 'right')
+            : button('write', '用这张图写一件', 'write')) +
         '</div>')
   )
 }
 // The other thing the cover could say, one tap away while the writer looks at it. Nothing
-// is guessed from the words of the letter, and the choice stays when they are changed.
-const saying = (s, plain) => ({ ...s, meta: metaFor(new Date(), styleFor(plain, re)) })
-const otherWords = () => '封面改成「' + coverRows(saying(custom, !plain)).at(-1) + '」'
+// is guessed from the words of the letter, and the choice stays when they are changed. The
+// postmark stays too: only wrapping stamps. A letter sent before keeps its own words.
+const saying = (s, plain) => ({ ...s, meta: s.meta.slice(0, -1) + styleFor(plain, re) })
+const otherWords = () => coverRows(saying(custom, !plain)).slice(-1)[0]
 function switchWords() {
   plain = !plain
   custom = saying(custom, plain)
@@ -1018,7 +1021,12 @@ app.addEventListener('submit', (e) => {
     if (draft[key].length > limits[key]) return stop(key, '这一栏最多 ' + limits[key] + ' 字，请缩短一点。')
   }
   // Wrapping again restamps it with the local date and time of day.
-  const gift = saying({ ...draft, kind: writing }, plain)
+  const now = new Date()
+  if (now.getFullYear() < 2000) {
+    warningBy(form.elements.memory).textContent = '这台设备的日期好像不对，调好再包。'
+    return
+  }
+  const gift = { ...draft, kind: writing, meta: metaFor(now, styleFor(plain, re)) }
   try {
     encodeGift(gift)
   } catch {
