@@ -1,10 +1,12 @@
-# 岁岁有你 · 一件我还记得的小事
+# 岁岁有你
 
-[打开网页版](https://hughstudy.github.io/presents/) · [写一件小事](https://hughstudy.github.io/presents/#write) · [先拆一封看看](https://hughstudy.github.io/presents/#little=noodle) · [产品需求 PRD](docs/prd/README.md) · [按功能找文件](docs/README.md)
+[打开网页版](https://hughstudy.github.io/presents/) · [写一件小事](https://hughstudy.github.io/presents/#write) · [先拆一封看看](https://hughstudy.github.io/presents/#little=noodle) · [产品内核](docs/prd/core.md) · [产品需求 PRD](docs/prd/README.md) · [按功能找文件](docs/README.md)
+
+把想起一个人的那一刻，做成一份特意送给对方的礼物。
 
 > 你把橘子剥成一瓣一瓣，排在我的键盘旁边。
 
-「岁岁有你」让你把这样一件小事写成新年信，发给当时陪在你身边的人。对方点开链接，撕开封条就能读，也可以划出最喜欢的一句回给你。
+网页版的「小事信」让你把这样一个瞬间写成新年信，发给当时陪在你身边的人。对方点开链接，撕开封条就能读，也可以划出最喜欢的一句回给你。
 
 ## 第一次试用
 
