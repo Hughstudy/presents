@@ -105,7 +105,7 @@ test('music started at the foot of the home page is still shown as playing insid
 })
 
 test('the home page asks for one small thing, and the reader can say which line was theirs', async ({ page, visitor }) => {
-  const title = '阿宁给你留了一件去年没说的小事'
+  const title = '阿宁给你留了几句话'
   await expect(page.getByRole('button', { name: '做一本十五天祝福历' })).toBeVisible()
   await page.getByRole('button', { name: '写一件小事给 TA' }).click()
   await expect(page).toHaveURL(/#write$/)
@@ -134,7 +134,7 @@ test('the home page asks for one small thing, and the reader can say which line 
   await expect(page.getByRole('heading', { name: title })).toBeVisible()
   await page.locator('#strip').click()
   await opened(page)
-  await page.getByRole('button', { name: '送出这件小事' }).click()
+  await page.getByRole('button', { name: /^送出这/ }).click()
   await expect(page).toHaveTitle(title)
   const [line, link] = (await page.getByLabel('发到微信的话').inputValue()).split('\n')
   expect(line).toBe(title + '，点开拆：')
@@ -181,10 +181,10 @@ async function writeLetter(page: Page) {
   await page.getByRole('button', { name: /包好/ }).click()
   await page.locator('#strip').click()
   await opened(page)
-  await page.getByRole('button', { name: '送出这件小事' }).click()
+  await page.getByRole('button', { name: /^送出这/ }).click()
   await expect(page.getByText(/只发给 TA 一个人就好/)).toBeVisible()
   // The cover picture is made on arrival; the link waits behind a fold.
-  await expect(page.getByAltText('封面图：小屿给你留了一件去年没说的小事')).toBeVisible()
+  await expect(page.getByAltText('封面图：小屿给你留了一句话')).toBeVisible()
   await expect(page.getByText('长按图片，发给阿宁。扫码就能拆开。')).toBeVisible()
   await expect(page.getByLabel('发到微信的话')).toBeHidden()
   await page.getByText('或者发链接').click()
@@ -211,34 +211,34 @@ test('share is a separate sender history entry and a clean link still opens seal
   await visitor.locator('#strip').click()
   await opened(visitor)
   // Writing back is two optional links, in the open letter and on the last page.
-  await expect(visitor.getByRole('button', { name: '我也记得一件，写给小屿' })).toBeVisible()
+  await expect(visitor.getByRole('button', { name: '也给小屿写一句' })).toBeVisible()
   await visitor.getByRole('button', { name: '收好啦' }).click()
   await visitor.getByRole('button', { name: '写给别人' }).click()
   await expect(visitor.getByRole('heading', { name: /去年有没有一个很小的瞬间/ })).toBeVisible()
   await expect(visitor.locator('#to')).toHaveValue('')
   await visitor.getByRole('button', { name: '返回' }).click()
-  await visitor.getByRole('button', { name: '我也记得一件，写给小屿' }).click()
-  await expect(visitor.getByRole('heading', { name: '你也记得一件和小屿有关的小事吗？' })).toBeVisible()
+  await visitor.getByRole('button', { name: '也给小屿写一句' }).click()
+  await expect(visitor.getByRole('heading', { name: '想跟小屿说句什么？' })).toBeVisible()
   await expect(visitor.locator('#to')).toHaveValue('小屿')
   await expect(visitor.locator('#from')).toHaveValue('阿宁')
   await visitor.locator('#memory').fill('我记住了。')
   await visitor.getByRole('button', { name: /包好/ }).click()
-  await expect(visitor.getByRole('heading', { name: '阿宁也记得一件小事' })).toBeVisible()
+  await expect(visitor.getByRole('heading', { name: '阿宁给你回了一句话' })).toBeVisible()
   await expect(visitor.locator('.pack .from')).toHaveText('小屿 亲启')
   await visitor.locator('#strip').click()
   await opened(visitor)
-  await visitor.getByRole('button', { name: '送出这件小事' }).click()
+  await visitor.getByRole('button', { name: /^送出这/ }).click()
   expect(await visitor.evaluate(() => history.state)).toEqual({ giftShare: 'received', desk: expect.any(String) })
-  await expect(visitor).toHaveTitle('阿宁也记得一件小事')
-  await expect(visitor.getByAltText('封面图：阿宁也记得一件小事')).toBeVisible()
-  expect((await visitor.locator('#share-text').inputValue()).split('\n')[0]).toBe('阿宁也记得一件小事，点开拆：')
+  await expect(visitor).toHaveTitle('阿宁给你回了一句话')
+  await expect(visitor.getByAltText('封面图：阿宁给你回了一句话')).toBeVisible()
+  expect((await visitor.locator('#share-text').inputValue()).split('\n')[0]).toBe('阿宁给你回了一句话，点开拆：')
   const back = visitor.url()
   await visitor.reload()
-  await expect(visitor).toHaveTitle('阿宁也记得一件小事')
+  await expect(visitor).toHaveTitle('阿宁给你回了一句话')
   const reader = await visitor.context().browser()!.newPage()
   await reader.goto(back)
-  await expect(reader).toHaveTitle('阿宁也记得一件小事')
-  await expect(reader.getByRole('heading', { name: '阿宁也记得一件小事' })).toBeVisible()
+  await expect(reader).toHaveTitle('阿宁给你回了一句话')
+  await expect(reader.getByRole('heading', { name: '阿宁给你回了一句话' })).toBeVisible()
   await reader.close()
   await visitor.getByRole('button', { name: '回到来信' }).click()
   await expect(visitor).toHaveURL(outgoing)
@@ -255,12 +255,12 @@ test('a letter to someone else and one back to the sender never share their word
   await page.getByRole('button', { name: /包好/ }).click()
   await page.locator('#strip').click()
   await opened(page)
-  await page.getByRole('button', { name: '送出这件小事' }).click()
+  await page.getByRole('button', { name: /^送出这/ }).click()
   await visitor.goto(page.url())
   await visitor.locator('#strip').click()
   await opened(visitor)
   const toOther = visitor.getByRole('button', { name: '写给别人' })
-  const toSender = visitor.getByRole('button', { name: '我也记得一件，写给阿宁' })
+  const toSender = visitor.getByRole('button', { name: '也给阿宁写一句' })
   const back = visitor.getByRole('button', { name: '返回' })
   const value = (id: string) => visitor.locator('#' + id).inputValue()
 
@@ -293,10 +293,11 @@ test('a letter to someone else and one back to the sender never share their word
   await visitor.getByRole('button', { name: /包好/ }).click()
   await visitor.locator('#strip').click()
   await opened(visitor)
-  await visitor.getByRole('button', { name: '送出这件小事' }).click()
+  await visitor.getByRole('button', { name: /^送出这/ }).click()
   await expect(visitor.locator('#poster-png')).toBeVisible()
   const sent = decodeGift(new URL(visitor.url()).hash)
   expect(sent).toMatchObject({ to: '阿宁', from: '小屿', memory: '那天的橘子是你剥的。', body: '', hook: '' })
+  expect(sent!.meta).toMatch(/^\d{9}b$/)
   await visitor.getByRole('button', { name: '回到来信' }).click()
   await visitor.locator('#strip').click()
   await opened(visitor)
@@ -331,7 +332,7 @@ test('words stay with the letter they answer when several letters pass through o
   await page.locator('#from').fill('小屿')
   await wrap()
   await open()
-  await page.getByRole('button', { name: '送出这件小事' }).click()
+  await page.getByRole('button', { name: /^送出这/ }).click()
   await expect(page.locator('#poster-png')).toBeVisible()
   const toBai = page.url()
 
@@ -349,7 +350,7 @@ test('words stay with the letter they answer when several letters pass through o
   await page.locator('#memory').fill('只给阿白，改过一次。')
   await wrap()
   await open()
-  await page.getByRole('button', { name: '送出这件小事' }).click()
+  await page.getByRole('button', { name: /^送出这/ }).click()
   expect(decodeGift(new URL(page.url()).hash)).toMatchObject({ memory: '只给阿白，改过一次。', from: '小屿' })
   await page.getByRole('button', { name: '回到来信' }).click()
 
@@ -366,7 +367,7 @@ test('words stay with the letter they answer when several letters pass through o
   await page.locator('#memory').fill('答第二封。')
   await wrap()
   await open()
-  await page.getByRole('button', { name: '送出这件小事' }).click()
+  await page.getByRole('button', { name: /^送出这/ }).click()
   expect(decodeGift(new URL(page.url()).hash)).toMatchObject({ to: '阿宁', memory: '答第二封。', body: '', hook: '' })
 
   // Each unsent answer is still waiting under its own letter.
@@ -386,7 +387,7 @@ test('back and forward bring up the unsent words of the page they reach, and onl
     await page.getByRole('button', { name: /包好/ }).click()
     await strip.click()
     await opened(page)
-    await page.getByRole('button', { name: '送出这件小事' }).click()
+    await page.getByRole('button', { name: /^送出这/ }).click()
     await expect(page.locator('#poster-png')).toBeVisible()
     return decodeGift(new URL(page.url()).hash)
   }
@@ -434,7 +435,8 @@ test('back and forward bring up the unsent words of the page they reach, and onl
   await expect(page.locator('#memory')).toHaveValue('还没包好的，给阿白。')
   const last = await send()
   expect(last).toMatchObject({ to: '阿白', memory: '还没包好的，给阿白。' })
-  expect(last!.meta).not.toMatch(/r/)
+  // Written on the write page, so it is not a letter back.
+  expect(last!.meta).toMatch(/^\d{9}l$/)
 
   // After a refresh only the address is left; Back returns to the letter it holds.
   await page.reload()
@@ -453,7 +455,7 @@ test('an edit begun after a refresh is kept, and going home never drops unsent w
     await page.getByRole('button', { name: /包好/ }).click()
     await page.locator('#strip').click()
     await opened(page)
-    await page.getByRole('button', { name: '送出这件小事' }).click()
+    await page.getByRole('button', { name: /^送出这/ }).click()
     await expect(page.locator('#poster-png')).toBeVisible()
     return decodeGift(new URL(page.url()).hash)
   }
@@ -500,7 +502,7 @@ test('sharing an earlier envelope does not count newer words in the form as wrap
   const sendOpened = async () => {
     await page.locator('#strip').click()
     await opened(page)
-    await page.getByRole('button', { name: '送出这件小事' }).click()
+    await page.getByRole('button', { name: /^送出这/ }).click()
     await expect(page.locator('#poster-png')).toBeVisible()
   }
   await page.goto('./#write')
@@ -1024,7 +1026,7 @@ test('a reader underlines one sentence by keyboard, and the reply starts from wh
   await opened(page)
   // The writer's own preview offers nothing to underline.
   await expect(page.locator('.pick')).toHaveCount(0)
-  await page.getByRole('button', { name: '送出这件小事' }).click()
+  await page.getByRole('button', { name: /^送出这/ }).click()
   const link = page.url()
 
   for (const [mark, prefill] of [
@@ -1121,4 +1123,112 @@ test('the lines the writer previews are the lines the reader gets, with or witho
       }
     }
   }
+})
+
+test('the cover says what the writer chose, through new words, another picture, a refresh and the reply', async ({ page, visitor }) => {
+  const cover = (p: Page) => p.locator('.pack h1')
+  const wrap = (p: Page) => p.getByRole('button', { name: /包好/ }).click()
+  const share = async (p: Page) => {
+    await p.getByRole('button', { name: '预览正文' }).click()
+    await p.getByRole('button', { name: /^送出这/ }).click()
+    await expect(p.locator('#poster-png')).toBeVisible()
+    const title = await p.title()
+    await expect(p.locator('#poster-png')).toHaveAttribute('alt', '封面图：' + title)
+    expect((await p.locator('#share-text').inputValue()).split('\n')).toEqual([title + '，点开拆：', p.url()])
+    return title
+  }
+  await page.goto('./#write')
+  // Words that sound like a memory are not taken for one: the writer decides.
+  await page.locator('#memory').fill('去年已经够忙了，今年好好休息')
+  await page.locator('#from').fill('阿宁')
+  await page.locator('#extras > summary').click()
+  await page.locator('#to').fill('小屿')
+  await expect(page.locator('#cover-line')).toHaveText('封面：小屿 亲启 · 阿宁给你留了一句话')
+  await page.locator('#body').fill('有你在真好。')
+  await expect(page.locator('#cover-line')).toHaveText('封面：小屿 亲启 · 阿宁给你留了几句话')
+  await page.locator('#body').fill('')
+  await wrap(page)
+  await expect(cover(page)).toHaveAccessibleName('阿宁给你留了一句话')
+
+  // One tap changes it; the button then offers the way back, and is still in focus.
+  await page.getByRole('button', { name: '封面改成「一件小事」' }).click()
+  await expect(cover(page)).toHaveAccessibleName('阿宁还记得一件小事')
+  await expect(page.getByRole('button', { name: '封面改成「一句话」' })).toBeFocused()
+  await expect(page.getByRole('status')).toHaveText('封面现在写着：阿宁还记得一件小事')
+
+  await page.getByRole('button', { name: '修改内容' }).click()
+  await page.locator('#memory').fill('你把橘子剥好，放在我手边。')
+  await expect(page.locator('#cover-line')).toHaveText('封面：小屿 亲启 · 阿宁还记得一件小事')
+  await page.locator('#covers summary').click()
+  await page.locator('[data-cover=scarf]').click()
+  await wrap(page)
+  await expect(cover(page)).toHaveAccessibleName('阿宁还记得一件小事')
+  await expect(page.locator('.stage img')).toHaveAttribute('alt', '忘还的围巾')
+  expect(await share(page)).toBe('阿宁还记得一件小事')
+  await page.reload()
+  await page.getByRole('button', { name: '看封面' }).click()
+  await expect(cover(page)).toHaveAccessibleName('阿宁还记得一件小事')
+  await page.getByRole('button', { name: '封面改成「一句话」' }).click()
+  await expect(cover(page)).toHaveAccessibleName('阿宁给你留了一句话')
+  expect(await share(page)).toBe('阿宁给你留了一句话')
+  const line = page.url()
+  await page.getByRole('button', { name: '看封面' }).click()
+  await page.getByRole('button', { name: '封面改成「一件小事」' }).click()
+  expect(await share(page)).toBe('阿宁还记得一件小事')
+  const thing = page.url()
+
+  // The reader's cover is the one previewed, and an answer comes back in the same voice.
+  for (const [url, title, back, question, answer, other] of [
+    [line, '阿宁给你留了一句话', '也给阿宁写一句', '想跟阿宁说句什么？', '小屿给你回了一句话', '小屿也记得一件小事'],
+    [thing, '阿宁还记得一件小事', '我也记得一件，写给阿宁', '你也记得一件和阿宁有关的小事吗？', '小屿也记得一件小事', '小屿给你回了一句话'],
+  ]) {
+    await visitor.goto('about:blank')
+    await visitor.goto(url)
+    await expect(cover(visitor)).toHaveAccessibleName(title)
+    await expect(visitor).toHaveTitle(title)
+    await visitor.locator('#strip').click()
+    await opened(visitor)
+    await expect(visitor.locator('.note .to')).toHaveText('小屿：')
+    await visitor.getByRole('button', { name: back }).click()
+    await expect(visitor.getByRole('heading', { name: question })).toBeVisible()
+    await visitor.locator('#memory').fill('我也是。')
+    await wrap(visitor)
+    await expect(cover(visitor)).toHaveAccessibleName(answer)
+    await visitor.getByRole('button', { name: /^封面改成/ }).click()
+    await expect(cover(visitor)).toHaveAccessibleName(other)
+  }
+})
+
+test('letters sent before keep every word they were sent with', async ({ page }) => {
+  const letter = { kind: 'noodle', to: '小屿', from: '阿宁', memory: '那碗面我还记得。', body: '', hook: '' }
+  for (const [meta, title] of [['', '阿宁给你留了一件去年没说的小事'], ['02033', '阿宁给你留了一件去年没说的小事'], ['r', '阿宁也记得一件小事'], ['02033r', '阿宁也记得一件小事']]) {
+    const link = encodeGift({ ...letter, meta })
+    expect(link).toMatch(/^#g2=/)
+    await page.goto('about:blank')
+    await page.goto('./' + link)
+    await expect(page).toHaveTitle(title)
+    await expect(page.locator('.pack h1')).toHaveAccessibleName(title)
+    await expect(page.locator('.postmark')).toHaveCount(meta.startsWith('0') ? 1 : 0)
+    await page.locator('#strip').click()
+    await opened(page)
+    await expect(page.locator('.note .to')).toHaveText('小屿，过年好！')
+    await page.getByRole('button', { name: '就读到这里' }).click()
+    await expect(page.getByRole('heading', { name: '小屿，新年快乐。' })).toBeVisible()
+  }
+  await page.goto('about:blank')
+  await page.goto('./' + encodeGift({ ...letter, to: '', meta: '' }))
+  await expect(page.locator('.pack .from')).toHaveText('一封新年信')
+  await page.locator('#strip').click()
+  await opened(page)
+  await expect(page.locator('.note .to')).toHaveText('过年好！')
+
+  // A new one says nothing the writer did not: no greeting where there is no name.
+  await page.goto('about:blank')
+  await page.goto('./' + encodeGift({ ...letter, to: '', meta: '202612242l' }))
+  await expect(page.locator('.pack .from')).toHaveText('一封信')
+  await page.locator('#strip').click()
+  await opened(page)
+  await expect(page.locator('.note .to')).toHaveCount(0)
+  await page.getByRole('button', { name: '就读到这里' }).click()
+  await expect(page.getByRole('heading', { name: '就读到这里。' })).toBeVisible()
 })

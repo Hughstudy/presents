@@ -4,12 +4,30 @@ import { stories } from './stories.js'
 
 const chars = (text) => Array.from(text)
 
-// Only the sender's name goes here: this line becomes the page title and the
-// line above the link in chat, so it must never carry the letter itself.
-// A letter written back (meta ends in r) says so.
-export const isReply = (gift) => /r$/.test(gift.meta || '')
-export const coverTitle = (gift) =>
-  (gift.from || '有人') + (isReply(gift) ? '也记得一件小事' : '给你留了一件去年没说的小事')
+// What the cover says is the last letter of meta: l, words left for the reader, true of any
+// letter; m, one thing the writer remembers; b and a, the same two in a letter written back.
+// Links from before end in a digit or r, and keep the wording they were sent with.
+export const styleOf = (gift) => /[lmba]$/.exec(gift.meta || '')?.[0] || ''
+export const isReply = (gift) => /[rba]$/.test(gift.meta || '')
+export const isPlain = (gift) => /[lb]$/.test(gift.meta || '')
+export const styleFor = (plain, back) => (plain ? (back ? 'b' : 'l') : back ? 'a' : 'm')
+
+// How many sentences the writer wrote. Counted, never judged; marks alone are none.
+const sentences = (gift) =>
+  [hookText(gift), gift.memory, gift.body].flatMap(segments).filter((piece) => /[\p{L}\p{N}\p{Extended_Pictographic}]/u.test(piece)).length
+
+// The cover's words: who, then one or two large rows.
+export function coverRows(gift) {
+  const who = gift.from || '有人'
+  if (isPlain(gift)) return [who + (isReply(gift) ? '给你回了' : '给你留了'), sentences(gift) > 1 ? '几句话' : '一句话']
+  if (isReply(gift)) return [who + '也记得', '一件小事']
+  if (styleOf(gift)) return [who + '还记得', '一件小事']
+  return [who + '给你留了', '一件去年', '没说的小事']
+}
+
+// Only the sender's name and a count go here: this line becomes the page title and
+// the line above the link in chat, so it must never carry the letter itself.
+export const coverTitle = (gift) => coverRows(gift).join('')
 
 // The optional line the writer would tease the reader with face to face.
 // Examples keep theirs as two cover lines; a letter has one.
@@ -235,14 +253,14 @@ export function pickCover(text, fallback = stories[0].kind) {
   return top > 0 && score(fallback) === top ? fallback : best
 }
 
-// The postmark: when the letter was wrapped, kept in the link as MMDD plus a
-// time-of-day digit (meta). No year and no exact time.
+// The postmark: when the letter was wrapped, kept in the link as the writer's own
+// YYYYMMDD plus a time-of-day digit (meta). No exact time and no place.
 const times = ['清晨写的', '白天写的', '晚上写的', '深夜写的']
 // 0 early morning 5-8, 1 day 9-16, 2 evening 17-21, 3 late night 22-4.
 export const timeOfDay = (hour) => (hour >= 5 && hour <= 8 ? 0 : hour >= 9 && hour <= 16 ? 1 : hour >= 17 && hour <= 21 ? 2 : 3)
 const two = (n) => String(n).padStart(2, '0')
-export const metaFor = (date, back = false) =>
-  two(date.getMonth() + 1) + two(date.getDate()) + timeOfDay(date.getHours()) + (back ? 'r' : '')
+export const metaFor = (date, style) =>
+  date.getFullYear() + two(date.getMonth() + 1) + two(date.getDate()) + timeOfDay(date.getHours()) + style
 
 const lunarDays = (n) =>
   n === 10 ? '初十' : n === 20 ? '二十' : n === 30 ? '三十' : ['初', '十', '廿'][Math.floor(n / 10)] + '一二三四五六七八九'[(n % 10) - 1]
@@ -268,9 +286,12 @@ function dateLine(date) {
 }
 
 // Two lines for the round stamp, such as 腊月廿三 / 深夜写的, or null without a
-// usable meta (old links). The year is the latest one that does not put the
-// date after now.
+// usable meta (old links). A #g2= link has no year: it is taken to be the latest one that
+// does not put the date after now, which is wrong once a year has passed, or where it is
+// still the day before.
 export function postmark(meta, now = new Date()) {
+  const dated = /^(\d{4})(\d\d)(\d\d)([0-3])[lmba]$/.exec(meta || '')
+  if (dated) return [dateLine(new Date(+dated[1], dated[2] - 1, +dated[3])), times[+dated[4]]]
   const m = /^(\d\d)(\d\d)([0-3])r?$/.exec(meta || '')
   if (!m) return null
   const month = +m[1] - 1

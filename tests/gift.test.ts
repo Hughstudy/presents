@@ -9,28 +9,57 @@ const gift = {
   memory: '那天你说「别急」🍊\n我听到了',
   body: '多谢你\n<&>"#?%',
   hook: '你管这叫一人一半？👀',
-  meta: '12233r',
+  meta: '202612233a',
 }
 const tuple = (value: unknown) => '#gift1=' + Buffer.from(JSON.stringify(value)).toString('base64url')
-// A #g2= fragment from raw text, for malformed cases encodeGift refuses to make.
+// Fragments from raw text, for malformed cases encodeGift refuses to make.
 const g2 = (text: string) => '#g2=' + Buffer.from(text, 'utf16le').toString('base64url')
+const gift3 = (text: string) => '#gift3=' + Buffer.from(text, 'utf16le').toString('base64url')
 
 test('gift links preserve unicode and line breaks, dropping credentials, search and old fragments', () => {
   const href = linkFor(gift, 'https://test:pass@example.org/preview/?access=discard#old')
-  assert.ok(href.startsWith('https://example.org/preview/#g2='))
+  assert.ok(href.startsWith('https://example.org/preview/#gift3='))
   const url = new URL(href)
-  assert.match(url.hash, /^#g2=[\w-]+$/)
+  assert.match(url.hash, /^#gift3=[\w-]+$/)
   assert.deepEqual(decodeGift(url.hash), gift)
   assert.equal(url.search, '')
   assert.equal(url.username, '')
   assert.equal(url.password, '')
   // The emoji surrogate pairs and the line break survive as they are.
-  const plain = Buffer.from(url.hash.slice(4), 'base64url').toString('utf16le')
-  assert.equal(plain, ['b', '小满', '阿禾', gift.memory, gift.body, gift.hook, '12233r'].join('\t'))
+  const plain = Buffer.from(url.hash.slice(7), 'base64url').toString('utf16le')
+  assert.equal(plain, ['b', '小满', '阿禾', gift.memory, gift.body, gift.hook, '202612233a'].join('\t'))
+})
+
+test('a new link carries the writer\'s full date and what the cover says, or is refused', () => {
+  for (const end of ['l', 'm', 'b', 'a']) {
+    for (const date of ['20261224', '20270206', '20280229', '20271231']) {
+      for (const time of ['0', '1', '2', '3']) {
+        const letter = { ...gift, meta: date + time + end }
+        const hash = encodeGift(letter)
+        assert.ok(hash.startsWith('#gift3='))
+        assert.deepEqual(decodeGift(hash), letter)
+      }
+    }
+    // A link that lost any of its end is refused, never read as another letter.
+    const hash = encodeGift({ ...gift, meta: '202702060' + end })
+    for (let cut = 1; cut < hash.length; cut++) assert.equal(decodeGift(hash.slice(0, -cut)), null, end + cut)
+  }
+  for (const meta of [
+    '202702290l', '202702300l', '202713010l', '202700100l', '202701000l', '202701320l', '199912310l', '000001010l',
+    '202702064l', '20270206l', '202702060', '202702060x', '202702060L', '202702060lr', '202702060ll', ' 202702060l', '2702060l', '02060l', 'l', 'a',
+  ]) assert.throws(() => encodeGift({ ...gift, meta }), meta)
+  // Each kind of meta is read only under its own name.
+  const row = (meta: string) => ['b', '', '', '事', '', '', meta].join('\t')
+  assert.ok(decodeGift(gift3(row('202702060l'))))
+  assert.ok(decodeGift(g2(row('02060r'))))
+  for (const meta of ['', 'r', '02060', '02060r', '202702060', '202702290l', '202702060x']) assert.equal(decodeGift(gift3(row(meta))), null, meta)
+  for (const meta of ['202702060l', '202702060a', '02060l', '02060rl']) assert.equal(decodeGift(g2(row(meta))), null, meta)
 })
 
 test('both covers, just one memory, and field limits round-trip', () => {
+  // Letters from before have less in meta, and go back into the link they came from.
   const empty = { kind: 'noodle', to: '', from: '', memory: '一件事', body: '', hook: '', meta: '' }
+  assert.ok(encodeGift(empty).startsWith('#g2='))
   assert.deepEqual(decodeGift(encodeGift(empty)), empty)
   // Fields left out are empty.
   assert.deepEqual(decodeGift(encodeGift({ kind: 'noodle', memory: '一件事' })), empty)
@@ -45,7 +74,9 @@ test('both covers, just one memory, and field limits round-trip', () => {
   assert.throws(() => encodeGift({ ...gift, hook: '一\n二' }))
   assert.throws(() => encodeGift({ ...gift, memory: '一\t二' }))
   for (const meta of ['', 'r', '01010', '12313', '02283r']) {
-    assert.equal(decodeGift(encodeGift({ ...gift, meta }))?.meta, meta)
+    const hash = encodeGift({ ...gift, meta })
+    assert.ok(hash.startsWith('#g2='))
+    assert.equal(decodeGift(hash)?.meta, meta)
   }
   for (const meta of ['1223', '12234', 'rr', 'r12233', '1223a', ' 12233', '12233r ']) {
     assert.throws(() => encodeGift({ ...gift, meta }), meta)
@@ -54,15 +85,15 @@ test('both covers, just one memory, and field limits round-trip', () => {
 
 test('a full letter stays short enough for a QR code, and a usual one shorter', () => {
   const full = { kind: 'noodle', to: '春'.repeat(8), from: '夏'.repeat(8), memory: '秋'.repeat(60),
-    body: '冬'.repeat(96), hook: '岁'.repeat(24), meta: '12313r' }
+    body: '冬'.repeat(96), hook: '岁'.repeat(24), meta: '202712313a' }
   const longest = encodeGift(full)
-  assert.ok(longest.length <= 570, String(longest.length))
+  assert.ok(longest.length <= 580, String(longest.length))
   assert.deepEqual(decodeGift(longest), full)
   // A 29-character memory and 39 characters across the other fields.
   const usual = { kind: 'lamp', to: '小屿', from: '阿宁', memory: '那'.repeat(29), body: '谢'.repeat(25),
-    hook: '你'.repeat(10), meta: '01082' }
+    hook: '你'.repeat(10), meta: '202701082l' }
   assert.equal([usual.to, usual.from, usual.body, usual.hook].join('').length, 39)
-  assert.ok(encodeGift(usual).length <= 240, String(encodeGift(usual).length))
+  assert.ok(encodeGift(usual).length <= 255, String(encodeGift(usual).length))
   // UTF-16LE is shorter than the old UTF-8 JSON for Chinese text.
   const old = tuple(['noodle', full.to, full.from, full.memory, full.body])
   assert.ok(encodeGift({ ...full, hook: '', meta: '' }).length < old.length * 0.75)
@@ -94,7 +125,9 @@ test('malformed, truncated, wrong-format, oversized and unsupported cards are re
     '',
     '#gift1=',
     '#g2=',
+    '#gift3=',
     '#gift2=AA',
+    '#gift3=AA',
     '#g3=AA',
     '#v1=AA',
     '#gift1=_w',
@@ -167,8 +200,8 @@ test('15 distinct stories have real, unique art, prompts and stable round-trip I
 })
 
 import {
-  coverTitle, forgot, hookText, letterLines, needsDetail, pickable, pickCover, quote, remembered, replyFor, segments,
-  shareText, underlineSpans,
+  coverRows, coverTitle, forgot, hookText, isPlain, isReply, letterLines, needsDetail, pickable, pickCover, quote,
+  remembered, replyFor, segments, shareText, styleFor, styleOf, underlineSpans,
 } from '../gift/words.js'
 
 test('the cover and chat line carry only the sender name, with a fallback for old unsigned links', () => {
@@ -182,11 +215,37 @@ test('the cover and chat line carry only the sender name, with a fallback for ol
   const old = decodeGift(tuple(['noodle', '', '', '那碗面。', '']))
   assert.deepEqual(old, { kind: 'noodle', to: '', from: '', memory: '那碗面。', body: '', hook: '', meta: '' })
   assert.equal(coverTitle(old!), '有人给你留了一件去年没说的小事')
-  const first = { ...gift, from: '阿宁', meta: '12233' }
-  const url = linkFor(first, 'https://example.org/presents/')
-  const text = shareText(first, url)
-  assert.equal(text, '阿宁给你留了一件去年没说的小事，点开拆：\n' + url)
-  for (const secret of [gift.to, gift.memory, gift.body, gift.hook]) assert.ok(!text.split('\n')[0].includes(secret))
+  for (const [meta, line] of [['12233', '阿宁给你留了一件去年没说的小事'], ['202612233l', '阿宁给你留了几句话'], ['202612233m', '阿宁还记得一件小事']]) {
+    const first = { ...gift, from: '阿宁', meta }
+    const url = linkFor(first, 'https://example.org/presents/')
+    const text = shareText(first, url)
+    assert.equal(text, line + '，点开拆：\n' + url)
+    for (const secret of [gift.to, gift.memory, gift.body, gift.hook]) assert.ok(!text.split('\n')[0].includes(secret))
+  }
+})
+
+test('the cover says one of four things, chosen by the writer and never read out of the words', () => {
+  const day = '202702060'
+  const said = (end: string, words: object = { memory: '去年已经够忙了，今年好好休息' }) => coverRows({ from: '阿宁', body: '', hook: '', ...words, meta: day + end })
+  assert.deepEqual(said('l'), ['阿宁给你留了', '一句话'])
+  assert.deepEqual(said('b'), ['阿宁给你回了', '一句话'])
+  assert.deepEqual(said('m'), ['阿宁还记得', '一件小事'])
+  assert.deepEqual(said('a'), ['阿宁也记得', '一件小事'])
+  for (const [plain, back, end] of [[true, false, 'l'], [true, true, 'b'], [false, false, 'm'], [false, true, 'a']] as const) {
+    assert.equal(styleFor(plain, back), end)
+    assert.equal(isPlain({ meta: day + end }), plain)
+    assert.equal(isReply({ meta: day + end }), back)
+    assert.equal(styleOf({ meta: day + end }), end)
+  }
+  for (const meta of ['', 'r', '02060', '02060r', undefined]) assert.equal(styleOf({ meta }), '')
+  // Sentences the writer wrote are counted; line breaks, spaces and marks alone are not.
+  const count = (memory: string, body = '', hook = '') => said('l', { memory, body, hook })[1]
+  for (const one of ['有你在真好', '今天看到这个，想给你看看。', '真的吗？？！', '面分了两碗，\n两半都在我这碗。', '😂', '我说「别急。」', '哈哈哈……', '好吃。😂'.slice(0, 3), 'Hello 小屿！', '嗯。\n\n。。。'])
+    assert.equal(count(one), '一句话', one)
+  for (const more of ['新年快乐！今年也请多关照。', '那天你说别急\n我听到了', '真的吗？真的呀～', 'Hi! 吃了吗？'])
+    assert.equal(count(more), '几句话', more)
+  assert.equal(count('有你在真好', '谢谢你。'), '几句话')
+  assert.equal(count('有你在真好', '', '猜猜看？'), '几句话')
 })
 
 test('a letter cuts into sentences that join back into exactly the same text', () => {
@@ -344,9 +403,9 @@ test('the postmark gives the wrapping day and time of day, and nothing for old o
   // Four times of day, at each edge.
   const hours: [number, number][] = [[4, 3], [5, 0], [8, 0], [9, 1], [16, 1], [17, 2], [21, 2], [22, 3], [0, 3]]
   for (const [hour, code] of hours) assert.equal(timeOfDay(hour), code, String(hour))
-  assert.equal(metaFor(new Date(2027, 1, 3, 23, 30)), '02033')
-  assert.equal(metaFor(new Date(2027, 0, 30, 5)), '01300')
-  assert.equal(metaFor(new Date(2027, 0, 30, 12), true), '01301r')
+  assert.equal(metaFor(new Date(2027, 1, 3, 23, 30), 'l'), '202702033l')
+  assert.equal(metaFor(new Date(2027, 0, 30, 5), 'm'), '202701300m')
+  assert.equal(metaFor(new Date(2027, 0, 30, 12), 'b'), '202701301b')
   const now = new Date(2027, 1, 6, 10)
   // 2027-02-03 was 腊月廿七 of the Chinese calendar.
   assert.deepEqual(postmark('02033', now), ['腊月廿七', '深夜写的'])
@@ -370,7 +429,13 @@ test('the postmark gives the wrapping day and time of day, and nothing for old o
   assert.equal(festival, '2027-02-06')
   for (let day = 1; day <= 14; day++) {
     const [year, month, date] = dayDate(festival, day).split('-').map(Number)
-    assert.equal(postmark(metaFor(new Date(year, month - 1, date, 10)), new Date(2027, 5, 1))?.[0], '正月' + dayLabel(festival, day))
+    assert.equal(postmark(metaFor(new Date(year, month - 1, date, 10), 'l'))?.[0], '正月' + dayLabel(festival, day))
+  }
+  // A link with the full date reads the same wherever and whenever it is opened: the day
+  // before in London, or years later.
+  for (const now of [new Date(2027, 1, 5, 16, 30), new Date(2027, 1, 6), new Date(2028, 1, 6), new Date(2035, 5, 1)]) {
+    assert.deepEqual(postmark('202702063l', now), ['正月初一', '深夜写的'])
+    assert.deepEqual(postmark('202612242b', now), ['十一月十六', '晚上写的'])
   }
   // These links carry no year. Up to the day before a year has passed it is still this year's letter.
   assert.deepEqual(postmark('12242', new Date(2027, 11, 23, 12)), ['十一月十六', '晚上写的'])

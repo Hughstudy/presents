@@ -3,10 +3,12 @@ import { art } from './art.js'
 import { encodeGift, decodeGift, linkFor, limits } from './link.js'
 import { byKind, stories } from './stories.js'
 import {
+  coverRows,
   coverTitle,
   detailHint,
   forgot,
   hookText,
+  isPlain,
   isReply,
   knowsWords,
   letterLines,
@@ -19,6 +21,8 @@ import {
   replyFor,
   segments,
   shareText,
+  styleFor,
+  styleOf,
   underlineSpans,
   wholes,
   wrapRows,
@@ -33,6 +37,8 @@ let received = null,
   writing = 'noodle',
   // The writer chose this cover; stop matching it to what they type.
   picked = false,
+  // The cover says words were left, unless the writer switches to a thing remembered.
+  plain = true,
   // Opened from the home page's write button (or #write), not from a letter.
   writeOnly = false,
   // Writing one back to the sender of the letter just read.
@@ -156,13 +162,20 @@ function goHome() {
 // whether it goes back to that sender or to someone else. Each pairing has a desk of
 // its own, so no one can be sent words meant for another. Desks live in this page only.
 const desks = new Map()
-const plain = 'to #write'
+const writePage = 'to #write'
 const sent = new Set()
-const newDesk = (id = Math.random().toString(36).slice(2)) => ({ id, re: false, draft: blank(), writing: stories[0].kind, picked: false })
+const newDesk = (id = Math.random().toString(36).slice(2)) => ({
+  id,
+  re: false,
+  draft: blank(),
+  writing: stories[0].kind,
+  picked: false,
+  plain: true,
+})
 function useDesk(next) {
-  if (desk) Object.assign(desk, { draft, writing, picked })
+  if (desk) Object.assign(desk, { draft, writing, picked, plain })
   desk = next
-  ;({ re, draft, writing, picked } = desk)
+  ;({ re, draft, writing, picked, plain } = desk)
 }
 // Sit down to write from the page in the address bar. True on the first visit, when
 // the usual names and picture should be laid out; later visits keep what was chosen.
@@ -194,10 +207,10 @@ function clearDesk() {
 function deskOf(letter) {
   const known = [...sent].find((one) => one.id === history.state.desk)
   if (known) {
-    const { draft: words, writing: kind } = known === desk ? { draft, writing } : known
-    if (kind === letter.kind && fields.every((field) => words[field].trim() === letter[field])) return known
+    const { draft: words, writing: kind, plain: says } = known === desk ? { draft, writing, plain } : known
+    if (kind === letter.kind && says === isPlain(letter) && fields.every((field) => words[field].trim() === letter[field])) return known
   }
-  return { ...newDesk(), re: isReply(letter) }
+  return { ...newDesk(), re: isReply(letter), plain: isPlain(letter) }
 }
 // What went into the link is wrapped; the form may already hold newer words.
 const markWrapped = () => (desk.wrapped = ['memory', 'body', 'hook'].map((field) => custom[field]).join('\n\n'))
@@ -207,7 +220,10 @@ function leaveWriting() {
 }
 const back = button('read', '回到信里', 'back')
 const sign = (s) => (s.from ? '—— ' + s.from : '新年好')
-const greeting = (s) => (s.to ? s.to + '，' : '') + '过年好！'
+// Letters open with the name alone: a New Year wish is the writer's to make. Those sent
+// before, and the examples, keep the one they came with.
+const greeting = (s) => (styleOf(s) ? (s.to ? s.to + '：' : '') : (s.to ? s.to + '，' : '') + '过年好！')
+const addressed = (s) => (s.to ? s.to + ' 亲启' : styleOf(s) ? '一封信' : '一封新年信')
 // The round postmark: the day it was wrapped in the Chinese calendar and the time
 // of day. Old links have none.
 function stampMark(s) {
@@ -223,9 +239,10 @@ function stampMark(s) {
     : ''
 }
 function cover(s) {
-  const note = s.to ? s.to + ' 亲启' : '一封新年信'
+  const note = addressed(s)
   // Public examples have their own teasers. Private covers never quote the story.
   const hook = !custom && !received && s.hook
+  const [lead, ...rows] = coverRows(s)
   return (
     bar(custom ? button('write', '修改内容', 'write') : received ? home : browse()) +
     '<main class="pack"><div class="body" data-go="tear"><div class="from' +
@@ -233,16 +250,14 @@ function cover(s) {
     '">' +
     esc(note) +
     '</div>' +
-    // One sentence for screen readers, three lines on screen.
+    // One sentence for screen readers, two or three lines on screen.
     '<h1 tabindex="-1" aria-label="' +
     esc(hook ? hook.join('') : coverTitle(s)) +
     '">' +
     (hook
       ? esc(hook[0]) + '<br>'
-      : isReply(s)
-        ? '<span class="lead">' + esc((s.from || '有人') + '也记得') + '</span>'
-        : '<span class="lead">' + esc((s.from || '有人') + '给你留了') + '</span>一件去年<br>') +
-    '<span class="hl">' + esc(hook ? hook[1] : isReply(s) ? '一件小事' : '没说的小事') + '<svg viewBox="0 0 200 20" preserveAspectRatio="none" aria-hidden="true"><path d="' +
+      : '<span class="lead">' + esc(lead) + '</span>' + rows.slice(0, -1).map((row) => esc(row) + '<br>').join('')) +
+    '<span class="hl">' + esc(hook ? hook[1] : rows.at(-1)) + '<svg viewBox="0 0 200 20" preserveAspectRatio="none" aria-hidden="true"><path d="' +
     swoosh +
     '" fill="currentColor"/></svg></span></h1>' +
     '<div class="stage">' +
@@ -250,16 +265,33 @@ function cover(s) {
     spark +
     pic(s.kind, byKind.get(s.kind).title) +
     '</div></div>' +
-    '<button id="strip" class="strip" data-go="tear" aria-label="拆开这件小事，点一下或向右撕开">拆开看看' +
+    '<button id="strip" class="strip" data-go="tear" aria-label="拆开这封信，点一下或向右撕开">拆开看看' +
     arrow +
     '</button></main>' +
     // A received letter offers nothing else before it is opened.
     (received && !custom
       ? ''
       : '<div class="foot">' +
-        (custom ? button('read', '预览正文', 'right') : button('write', '用这张图写一件', 'write')) +
+        (custom
+          ? '<button type="button" class="text-link" data-says>' +
+            otherWords() +
+            '</button>' +
+            button('read', '预览正文', 'right') +
+            '<span role="status" class="sr" id="cover-says"></span>'
+          : button('write', '用这张图写一件', 'write')) +
         '</div>')
   )
+}
+// The other thing the cover could say, one tap away while the writer looks at it. Nothing
+// is guessed from the words of the letter, and the choice stays when they are changed.
+const saying = (s, plain) => ({ ...s, meta: metaFor(new Date(), styleFor(plain, re)) })
+const otherWords = () => '封面改成「' + coverRows(saying(custom, !plain)).at(-1) + '」'
+function switchWords() {
+  plain = !plain
+  custom = saying(custom, plain)
+  show('cover', true)
+  app.querySelector('[data-says]').focus({ preventScroll: true })
+  app.querySelector('#cover-says').textContent = '封面现在写着：' + coverTitle(custom)
 }
 // A received, fully open letter lets the reader underline one sentence.
 const picking = () => !custom && !!received
@@ -310,7 +342,7 @@ function choiceRow(s) {
   return (
     '<div class="choices">' +
     (custom
-      ? button('share', '送出这件小事', 'right', 'action') + button('write', '修改内容', 'write', 'alt')
+      ? button('share', isPlain(s) ? '送出这封信' : '送出这件小事', 'right', 'action') + button('write', '修改内容', 'write', 'alt')
       : received
         ? mark
           ? button('marked', '把划了线的信发给' + from(s), 'image', 'action wide')
@@ -321,10 +353,10 @@ function choiceRow(s) {
 }
 // Optional links to write one too: back to the sender by name, or to someone else.
 function writeLinks(s) {
-  if (!received || custom || !s.from) return button('write', '我也写一件', 'write')
+  if (!received || custom || !s.from) return button('write', isPlain(s) ? '我也写一句' : '我也写一件', 'write')
   return (
     '<span class="write-back">' +
-    button('writeBack', '我也记得一件，写给' + esc(s.from), 'write', 'text-link') +
+    button('writeBack', isPlain(s) ? '也给' + esc(s.from) + '写一句' : '我也记得一件，写给' + esc(s.from), 'write', 'text-link') +
     button('write', '写给别人', '', 'text-link') +
     '</span>'
   )
@@ -354,9 +386,8 @@ function read(s) {
     '<main class="letter"><article class="sheet"><div class="print">' +
     spark +
     pic(s.kind) +
-    '</div><div class="note"><div class="to">' +
-    esc(greeting(s)) +
-    '</div>' +
+    '</div><div class="note">' +
+    (greeting(s) ? '<div class="to">' + esc(greeting(s)) + '</div>' : '') +
     (hookText(s) ? '<div class="hook' + (knowsWords() ? ' phrased' : '') + '">' + words(s, 'hook') + '</div>' : '') +
     '<div class="fold"><h1 tabindex="-1"' +
     wordy() +
@@ -405,8 +436,8 @@ function end(s) {
     '<main class="final">' +
     pic(s.kind) +
     '<h1 tabindex="-1">' +
-    (s.to ? esc(s.to) + '，' : '') +
-    '新年快乐。</h1><p class="small">合上这页就好。</p><div class="foot">' +
+    (styleOf(s) ? '就读到这里。' : (s.to ? esc(s.to) + '，' : '') + '新年快乐。') +
+    '</h1><p class="small">合上这页就好。</p><div class="foot">' +
     button('read', '再读一遍', 'back') +
     (custom ? button('write', '接着改', 'write') : writeLinks(s)) +
     '</div></main>'
@@ -416,8 +447,7 @@ function end(s) {
 const coverLine = () =>
   '封面：' +
   (draft.to.trim() ? draft.to.trim() + ' 亲启 · ' : '') +
-  (draft.from.trim() || '你的名字') +
-  '给你留了一件去年没说的小事' +
+  coverTitle({ ...draft, from: draft.from.trim() || '你的名字', meta: styleFor(plain, re) }) +
   (draft.to.trim() ? '' : '。写上称呼，更像只给 TA 的信')
 function coverSummary() {
   return (
@@ -434,7 +464,9 @@ function write() {
   return (
     bar(button(custom ? 'cover' : 'return', '返回', 'back')) +
     '<main class="panel compose"><h1 tabindex="-1" class="phrased">' +
-    (re
+    (re && plain
+      ? '想跟' + name(draft.to) + '<wbr>说句什么？'
+      : re
       ? '你也记得一件<wbr>和' + name(draft.to) + '有关的<wbr>小事吗？'
       : '去年有没有一个<wbr>很小的瞬间，<wbr>你到现在还记得？') +
     '</h1>' +
@@ -557,10 +589,17 @@ function answer(choice) {
     field.scrollIntoView({ block: 'nearest', behavior: reduced() ? 'auto' : 'smooth' })
   }
 }
-function save() {
+const keepsake = (s) => (styleOf(s) ? '小签' : '新春小签')
+function save(s) {
   return (
     bar(back) +
-    '<main class="center"><h1 tabindex="-1" style="font-size:23px">一张新春小签</h1><p class="small" style="margin-top:6px">含信中内容。可长按图片，也可下载。</p><p role="status" id="rendering">正在制作小签…</p><img hidden alt="新春小签" class="shot" id="png"><a class="action" hidden id="dl" download="有件小事.png">' +
+    '<main class="center"><h1 tabindex="-1" style="font-size:23px">一张' +
+    keepsake(s) +
+    '</h1><p class="small" style="margin-top:6px">含信中内容。可长按图片，也可下载。</p><p role="status" id="rendering">正在制作小签…</p><img hidden alt="' +
+    keepsake(s) +
+    '" class="shot" id="png"><a class="action" hidden id="dl" download="' +
+    (isPlain(s) ? '一封信' : '有件小事') +
+    '.png">' +
     icon('down') +
     '下载小签</a></main>'
   )
@@ -571,7 +610,9 @@ function share(s) {
   return (
     bar(back) +
     '<main class="panel send">' +
-    '<h1 class="center" tabindex="-1">把这件小事送给<wbr>' +
+    '<h1 class="center" tabindex="-1">把' +
+    (isPlain(s) ? '这封信' : '这件小事') +
+    '送给<wbr>' +
     name(s.to) +
     '</h1>' +
     // The cover picture is the default way to send: it is made as soon as the page opens.
@@ -586,7 +627,9 @@ function share(s) {
     '>长按图片，发给' +
     name(s.to) +
     '。扫码就能拆开。</p>' +
-    '<a class="alt full" id="poster-dl" download="一件小事-封面.png"' +
+    '<a class="alt full" id="poster-dl" download="' +
+    (isPlain(s) ? '一封信' : '一件小事') +
+    '-封面.png"' +
     (ready ? ' href="' + poster.uri + '"' : ' hidden') +
     '>' +
     icon('down') +
@@ -765,6 +808,7 @@ app.addEventListener('click', async (e) => {
     return
   }
   if (e.target.closest('nav a') && !mayLeave()) return e.preventDefault()
+  if (e.target.closest('[data-says]')) return switchWords()
   const pick = e.target.closest('[data-cover]')
   if (pick && byKind.has(pick.dataset.cover)) {
     picked = true
@@ -827,6 +871,8 @@ app.addEventListener('click', async (e) => {
       draft.from = received.to
       writing = received.kind
       picked = true
+      // "我也记得一件" was their own choice; words left for them are answered in kind.
+      plain = isPlain(received)
     }
     show('write')
     return
@@ -931,7 +977,7 @@ app.addEventListener('input', (e) => {
     if (text) document.getElementById('hint').textContent = ''
   }
   if (key === 'memory' || key === 'body') matchCover()
-  if (key === 'from' || key === 'to') document.getElementById('cover-line').textContent = coverLine()
+  document.getElementById('cover-line').textContent = coverLine()
 })
 // The one warning line moves to the field it is about.
 function warningBy(field) {
@@ -962,7 +1008,7 @@ app.addEventListener('submit', (e) => {
     if (draft[key].length > limits[key]) return stop(key, '这一栏最多 ' + limits[key] + ' 字，请缩短一点。')
   }
   // Wrapping again restamps it with the local date and time of day.
-  const gift = { ...draft, kind: writing, meta: metaFor(new Date(), re) }
+  const gift = saying({ ...draft, kind: writing }, plain)
   try {
     encodeGift(gift)
   } catch {
@@ -1069,7 +1115,9 @@ async function makePrint(s, status, line = null) {
   const paper = palette.getPropertyValue('--sun').trim()
   const border = palette.getPropertyValue('--border').trim()
   const hookHeight = hook.length ? hook.length * 64 + 22 : 0
-  c.height = 941 + hookHeight + parts.reduce((a, p) => a + p[1].length * p[4] + 35, 0)
+  // Without a name there is no greeting, and everything under it moves up.
+  const up = greeting(s) ? 0 : 84
+  c.height = 941 - up + hookHeight + parts.reduce((a, p) => a + p[1].length * p[4] + 35, 0)
   ctx.fillStyle = border
   ctx.fillRect(0, 0, 1080, c.height)
   ctx.fillStyle = '#fffaf0'
@@ -1088,11 +1136,11 @@ async function makePrint(s, status, line = null) {
   ctx.font = font(43, 650)
   ctx.fillText(greeting(s), 106, 634, 858)
   // The teasing line, in the greeting's red, before the memory.
-  underlineRows('hook', hook, 45, 716, 64)
+  underlineRows('hook', hook, 45, 716 - up, 64)
   ctx.font = font(45, 650)
-  hook.forEach((row, i) => ctx.fillText(row.text, 106, 716 + i * 64))
+  hook.forEach((row, i) => ctx.fillText(row.text, 106, 716 - up + i * 64))
   ctx.fillStyle = '#192649'
-  let y = 730 + hookHeight
+  let y = 730 - up + hookHeight
   for (const [part, rows, n, w, h] of parts) {
     underlineRows(part, rows, n, y, h)
     ctx.font = font(n, w)
@@ -1238,7 +1286,7 @@ async function drawCover(s, url) {
   ctx.textAlign = 'center'
   ctx.textBaseline = 'alphabetic'
   ctx.fillStyle = ink
-  const note = s.to ? s.to + ' 亲启' : '一封新年信'
+  const note = addressed(s)
   const noteSize = s.to ? 56 : 38
   ctx.font = font(noteSize, s.to ? 850 : 650)
   ctx.fillText(note, W / 2, 178, 640)
@@ -1271,8 +1319,9 @@ async function drawCover(s, url) {
     ctx.restore()
   }
   ctx.font = font(60, 800)
-  ctx.fillText((s.from || '有人') + (isReply(s) ? '也记得' : '给你留了'), W / 2, 284, 900)
-  const title = isReply(s) ? '一件小事' : '一件去年没说的小事'
+  const [lead, ...rows] = coverRows(s)
+  ctx.fillText(lead, W / 2, 284, 900)
+  const title = rows.join('')
   ctx.font = font(88, 900)
   const titleWidth = Math.min(ctx.measureText(title).width, 900)
   const top = 450,
@@ -1335,7 +1384,8 @@ async function drawCover(s, url) {
   ctx.stroke()
   ctx.globalAlpha = 0.82
   ctx.font = font(30, 600)
-  ctx.fillText(dense ? '岁岁有你 · 新年信' : '岁岁有你 · 一件我还记得的小事', tx, middle + 107, R - tx - 30)
+  const about = isPlain(s) || (dense && styleOf(s)) ? '' : dense ? ' · 新年信' : ' · 一件我还记得的小事'
+  ctx.fillText('岁岁有你' + about, tx, middle + 107, R - tx - 30)
   ctx.globalAlpha = 1
   const uri = c.toDataURL('image/png')
   if (!uri.startsWith('data:image/png')) throw Error('canvas')
@@ -1379,7 +1429,7 @@ function route(initial = false) {
   if (writeOnly) {
     // Going back or forward to the write page brings up its own unsent words, never the
     // letter on the page just left. Only "修改内容" (target, above) edits that letter.
-    if (page === 'share') wrapped ? desks.has(plain) || desks.set(plain, desk) : clearDesk()
+    if (page === 'share') wrapped ? desks.has(writePage) || desks.set(writePage, desk) : clearDesk()
     writeFrom(false)
     show('write', initial)
     return

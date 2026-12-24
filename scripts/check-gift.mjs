@@ -58,6 +58,8 @@ const draft = {
   body: '那天真的特别冷。\n谢谢你，等我上了车才走。',
   hook: '挥手那么用力，怕我看不见？',
 }
+// What a letter in the default wording is called; only the end of meta matters here.
+const plainly = { ...draft, meta: 'l' }
 const special = '“别急” 🍊\n<img src=x>#?&+ / 100%'
 const oldMessage = '过年一起去看海。'
 const old =
@@ -211,15 +213,15 @@ async function suite(browser, engine, width, height, path) {
   await a.locator('#hook').fill(draft.hook)
   // The name for the reader shows on the cover line as it is typed.
   assert.equal(await a.locator('#to').getAttribute('placeholder'), '你平时怎么叫 TA')
-  assert.equal(await a.locator('#cover-line').textContent(), '封面：小屿 亲启 · 阿宁给你留了一件去年没说的小事')
+  assert.equal(await a.locator('#cover-line').textContent(), '封面：小屿 亲启 · 阿宁给你留了几句话')
   await a.locator('#to').fill('')
-  assert.equal(await a.locator('#cover-line').textContent(), '封面：阿宁给你留了一件去年没说的小事。写上称呼，更像只给 TA 的信')
+  assert.equal(await a.locator('#cover-line').textContent(), '封面：阿宁给你留了几句话。写上称呼，更像只给 TA 的信')
   await a.locator('#to').fill(draft.to)
   await capture(a, '02-write')
   await a.locator('button[type=submit]').click()
   await capture(a, '03-preview')
   assert.ok(!(await a.locator('.sheet').count()))
-  assert.equal(await a.locator('.pack h1').textContent(), coverTitle(draft))
+  assert.equal(await a.locator('.pack h1').textContent(), coverTitle(plainly))
   await go(a, 'read')
   await opened(a)
   assert.equal(await a.locator('h1').textContent(), draft.memory)
@@ -243,20 +245,20 @@ async function suite(browser, engine, width, height, path) {
   await a.locator('#share-text').waitFor()
   await capture(a, '04-share-link')
   const url = await link(a)
-  assert.ok(url.startsWith(base + '#g2='))
+  assert.ok(url.startsWith(base + '#gift3='))
   const sent = decodeGift(new URL(url).hash)
-  // The link carries when it was wrapped: MMDD and a time of day, never the year or the hour.
-  assert.match(sent.meta, /^\d{4}[0-3]$/)
+  // The link carries the day it was wrapped, a time of day and what the cover says, never the hour.
+  assert.match(sent.meta, /^20\d{6}[0-3]l$/)
   assert.ok(postmark(sent.meta))
   assert.deepEqual(sent, { ...draft, meta: sent.meta })
-  assert.equal(await a.locator('#share-text').inputValue(), shareText(draft, url))
+  assert.equal(await a.locator('#share-text').inputValue(), shareText(plainly, url))
   // WeChat's own "send to friend" menu forwards the address and title of this page.
   assert.equal(a.url(), url)
-  assert.equal(await a.title(), coverTitle(draft))
+  assert.equal(await a.title(), coverTitle(plainly))
   if (engine === 'chromium') {
     await go(a, 'copyText')
     await a.getByText(/已复制。去微信里粘贴/).waitFor()
-    assert.equal(await a.evaluate(() => navigator.clipboard.readText()), shareText(draft, url))
+    assert.equal(await a.evaluate(() => navigator.clipboard.readText()), shareText(plainly, url))
     await go(a, 'copyLink')
     await a.getByText(/链接已复制/).waitFor()
     assert.ok((await a.evaluate(() => navigator.clipboard.readText())) === url)
@@ -289,7 +291,7 @@ async function suite(browser, engine, width, height, path) {
     const poster = a.locator('#poster-png:not([hidden])')
     await poster.waitFor()
     assert.deepEqual(await poster.evaluate((i) => [i.naturalWidth, i.naturalHeight]), [1080, 1440])
-    assert.equal(await poster.getAttribute('alt'), '封面图：' + coverTitle(draft))
+    assert.equal(await poster.getAttribute('alt'), '封面图：' + coverTitle(plainly))
     await capture(a, '05-poster')
     const saved = a.waitForEvent('download')
     await a.locator('#poster-dl').click()
@@ -329,8 +331,8 @@ async function suite(browser, engine, width, height, path) {
   await b.locator('#strip').waitFor()
   assert.ok(!(await b.locator('body').innerText()).includes(draft.body))
   // The title, which WeChat shows when the page is forwarded, holds the sender's name only.
-  assert.equal(await b.title(), coverTitle(draft))
-  assert.equal(await b.getByRole('heading', { level: 1 }).textContent(), coverTitle(draft))
+  assert.equal(await b.title(), coverTitle(plainly))
+  assert.equal(await b.getByRole('heading', { level: 1 }).textContent(), coverTitle(plainly))
   assert.equal(await b.locator('.pack .from').textContent(), draft.to + ' 亲启')
   assert.deepEqual(await b.locator('.postmark span').allTextContents(), postmark(decodeGift(new URL(url).hash).meta))
   assert.equal(await b.locator('[data-go=swap],[data-go=share],[data-go=write]').count(), 0)
@@ -433,7 +435,7 @@ async function suite(browser, engine, width, height, path) {
   await b.getByText(/长按文字/).waitFor()
   await capture(b, '09-reply')
   await go(b, 'finish')
-  assert.deepEqual(await b.locator('.final [data-go^=write]').allTextContents(), ['我也记得一件，写给' + draft.from, '写给别人'])
+  assert.deepEqual(await b.locator('.final [data-go^=write]').allTextContents(), ['也给' + draft.from + '写一句', '写给别人'])
   await capture(b, '10-end')
   await go(b, 'read')
   await go(b, 'finish')
@@ -495,7 +497,7 @@ async function suite(browser, engine, width, height, path) {
     await opened(recipient)
     assert.equal(await recipient.locator('.note h1').textContent(), special)
     assert.equal(await recipient.locator('.note h1 img,.note p').count(), 0)
-    assert.equal(await recipient.locator('.note .to').textContent(), '过年好！')
+    assert.equal(await recipient.locator('.note .to').count(), 0)
     await recipient.context().close()
     await p.context().close()
     const unknown = await client()
@@ -613,7 +615,7 @@ async function suite(browser, engine, width, height, path) {
     assert.equal(await writer.locator('#memory').inputValue(), '那天下大雨，你把伞都偏到我这边')
     await writer.locator('#from').fill('小川')
     await writer.locator('button[type=submit]').click()
-    await writer.getByRole('heading', { name: coverTitle({ from: '小川' }) }).waitFor()
+    await writer.getByRole('heading', { name: coverTitle({ from: '小川', memory: '一句', meta: 'l' }) }).waitFor()
     await go(writer, 'write')
     await writer.keyboard.press('Escape')
     await writer.locator('#strip').waitFor()
@@ -711,7 +713,7 @@ async function allStories(browser, engine) {
     await go(writer, 'share')
     const sent = await link(writer)
     assert.equal(decodeGift(new URL(sent).hash)?.kind, id)
-    assert.ok(sent.startsWith(base + '#g2='))
+    assert.ok(sent.startsWith(base + '#gift3='))
     const reader = await browser.newPage({
       viewport: { width: 320, height: 568 },
       hasTouch: true,
