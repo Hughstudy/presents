@@ -164,8 +164,11 @@ export const remembered = '原来你还记得。'
 // Offered on the reply page to a reader who had forgotten the moment.
 export const forgot = '我都忘了，你居然还记得。'
 
-export function replyFor(line) {
+// Where the letter says it remembers, the answer may say so too; otherwise it assumes no
+// shared past.
+export function replyFor(line, gift = {}) {
   const q = '“' + quote(line.text) + '”这句，'
+  if (isPlain(gift)) return q + '我很喜欢。'
   return q + (line.part === 'memory' ? '原来你还记得。' : '我看了好几遍。')
 }
 

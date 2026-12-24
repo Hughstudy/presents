@@ -349,6 +349,17 @@ test('an example joins its two cover lines into one teasing line; a letter keeps
   for (const story of stories) assert.ok(hookText(story).length <= limits.hook)
 })
 
+test('an answer about a line takes the voice of the letter it answers', () => {
+  const line = { part: 'memory', index: 0, text: '去年辛苦了。' }
+  const said = (meta: string, part = 'memory') => replyFor({ ...line, part }, { meta })
+  // Words left for the reader promise no shared past, so neither does the answer.
+  for (const end of ['l', 'b']) for (const part of ['hook', 'memory', 'body']) assert.equal(said('202702060' + end, part), '“去年辛苦了”这句，我很喜欢。')
+  for (const meta of ['', 'r', '02060', '202702060m', '202702060a']) {
+    assert.equal(said(meta), '“去年辛苦了”这句，原来你还记得。')
+    assert.equal(said(meta, 'body'), '“去年辛苦了”这句，我看了好几遍。')
+  }
+})
+
 import { wholes, wrapRows } from '../gift/words.js'
 
 test('lines turn between words, never at a mark, and the pieces join back into the same text', () => {

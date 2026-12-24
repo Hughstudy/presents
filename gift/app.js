@@ -48,6 +48,8 @@ let received = null,
   reply = '',
   // The quick answer the reader tapped on the reply page, or 'prefill'.
   chosen = null,
+  // The reader typed in the reply, or emptied it: from then on it is theirs.
+  typed = false,
   // The one sentence the reader underlined, as 'part:index' (see letterLines).
   // Kept on this page only, never stored or put in a link.
   mark = null,
@@ -333,10 +335,10 @@ function rest(s) {
   )
 }
 const from = (s) => (s.from ? esc(s.from) : ' TA')
+// Closing the page is enough. Underlining and replying are there for who wants them.
 function choices(s) {
-  return (
-    (picking() ? '<p class="small pick-hint">哪一句让你觉得，这是写给你的？点一下那句。</p>' : '') + choiceRow(s)
-  )
+  const hint = '看完合上就好。' + (letterLines(s).length ? '喜欢哪一句，点一下能划线。' : '')
+  return (picking() ? '<p class="small pick-hint">' + hint + '</p>' : '') + choiceRow(s)
 }
 function choiceRow(s) {
   return (
@@ -345,8 +347,8 @@ function choiceRow(s) {
       ? button('share', isPlain(s) ? '送出这封信' : '送出这件小事', 'right', 'action') + button('write', '修改内容', 'write', 'alt')
       : received
         ? mark
-          ? button('marked', '把划了线的信发给' + from(s), 'image', 'action wide')
-          : button('reply', '回一句「原来你还记得」', 'reply', 'action wide')
+          ? button('marked', '看看划了线的信', 'image', 'action wide')
+          : button('reply', '回一句', 'reply', 'alt wide')
         : button('save', '留张小签', 'keep', 'action') + button('write', '用这张图写一件', 'write', 'alt')) +
     '</div>'
   )
@@ -538,6 +540,11 @@ function matchCover() {
   const next = pickCover(draft.memory + '\n' + draft.body, writing)
   if (next !== writing) setCover(next)
 }
+// Quick answers: a key, its label and what it puts in the field.
+const quickAnswers = (s) =>
+  isPlain(s)
+    ? [['got', '收到啦', '收到啦。'], ['thanks', '谢谢你想着我', '谢谢你想着我。']]
+    : [['remember', '原来你还记得', remembered], ['forgot', '我都忘了', forgot]]
 function response(s) {
   return (
     bar(back) +
@@ -547,15 +554,13 @@ function response(s) {
     from(s) +
     '，不回也没关系。</p>' +
     '<div class="quick">' +
-    '<button type="button" class="chip" data-quick="remember" aria-pressed="' +
-    (chosen === 'remember') +
-    '">原来你还记得</button>' +
-    '<button type="button" class="chip" data-quick="forgot" aria-pressed="' +
-    (chosen === 'forgot') +
-    '">我都忘了</button>' +
-    '<button type="button" class="chip" data-quick="none" aria-pressed="' +
-    (chosen === 'none') +
-    '">都不是</button></div>' +
+    [...quickAnswers(s), ['none', '都不是']]
+      .map(
+        ([key, label]) =>
+          '<button type="button" class="chip" data-quick="' + key + '" aria-pressed="' + (chosen === key) + '">' + label + '</button>',
+      )
+      .join('') +
+    '</div>' +
     '<label for="reply">回给' +
     name(s.from) +
     '的话</label><textarea id="reply" maxlength="160" rows="3" placeholder="点上面一句，或者自己写">' +
@@ -576,7 +581,7 @@ function answer(choice) {
     return
   }
   chosen = choice
-  reply = { remember: remembered, forgot }[choice] || ''
+  reply = quickAnswers(current()).find(([key]) => key === choice)?.[2] || ''
   field.value = reply
   for (const el of app.querySelectorAll('[data-quick]'))
     el.setAttribute('aria-pressed', el.dataset.quick === String(choice))
@@ -701,11 +706,11 @@ function show(key, initial = false) {
   page = key
   address(key)
   document.body.className = byKind.get(s.kind).tone
-  // The reply starts from the underlined sentence.
-  if (key === 'reply' && !reply && chosen === null) {
+  // The reply starts from the sentence underlined now, until the reader makes it theirs.
+  if (key === 'reply' && !typed && (chosen === null || chosen === 'prefill')) {
     const line = markedLine(s)
-    reply = line ? replyFor(line) : ''
-    if (reply) chosen = 'prefill'
+    reply = line ? replyFor(line, s) : ''
+    chosen = reply ? 'prefill' : null
   }
   app.innerHTML = { cover, read, finish: end, write, reply: response, save, marked, share, invalid }[key](s)
   window.scrollTo(0, 0)
@@ -958,6 +963,7 @@ app.addEventListener('input', (e) => {
   if (field.id === 'reply') {
     reply = field.value
     chosen = null
+    typed = true
     for (const el of app.querySelectorAll('[data-quick]')) el.setAttribute('aria-pressed', 'false')
     app.querySelector('#reply-status').textContent = '复制后自己粘贴到聊天里，这里不会发送。'
     return
@@ -1425,6 +1431,7 @@ function route(initial = false) {
   custom = null
   reply = ''
   chosen = null
+  typed = false
   mark = null
   if (writeOnly) {
     // Going back or forward to the write page brings up its own unsent words, never the
