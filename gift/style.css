@@ -1009,7 +1009,8 @@ h1.center,
 .panel p {
   text-wrap: pretty;
 }
-.panel .center {
+.panel .center,
+.panel h1 + .small {
   text-wrap: balance;
 }
 #compose [aria-invalid='true'] {
