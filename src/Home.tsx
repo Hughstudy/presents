@@ -61,7 +61,7 @@ export function Home({ onWrite, onCreate, onCompose }: {
     <YearLetters />
     <section className="others" aria-label="其他做法">
       <p><button onClick={onCreate}>做一本十五天祝福历</button><span>从初一到元宵，每天拆一封</span></p>
-      <p><button onClick={onCompose}>写张贺卡</button><span>选好封面，定个日子打开</span></p>
+      <p><button onClick={onCompose}>写张新春贺卡</button><span>选好封面，定个日子打开</span></p>
     </section>
   </main>
 }

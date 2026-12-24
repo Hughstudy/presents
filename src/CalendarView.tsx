@@ -70,7 +70,7 @@ export function CalendarView({ book, invite, onCompose, onInvite, onImport, onGi
         <div className="actions">
           {!isFull && <button className="primary" onClick={onInvite}><Share2 />邀请亲友</button>}
           {!isFull && <button className="secondary" onClick={onImport}><MailPlus />导入回信</button>}
-          {isFull && <button className="secondary" onClick={onCompose}><PenLine />写张贺卡</button>}
+          {isFull && <button className="secondary" onClick={onCompose}><PenLine />写张新春贺卡</button>}
         </div>
       </>}
       {invite && <>

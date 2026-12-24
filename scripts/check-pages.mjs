@@ -48,7 +48,7 @@ try {
   page.setDefaultTimeout(5000)
   const btn = name => page.getByRole('button', { name, exact: true })
   await page.goto(base)
-  await btn('写张贺卡').waitFor()
+  await btn('写张新春贺卡').waitFor()
   await page.evaluate(() => document.fonts.ready)
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   await page.screenshot({ path: output + '/pages-home.png' })

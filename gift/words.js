@@ -4,12 +4,30 @@ import { stories } from './stories.js'
 
 const chars = (text) => Array.from(text)
 
-// Only the sender's name goes here: this line becomes the page title and the
-// line above the link in chat, so it must never carry the letter itself.
-// A letter written back (meta ends in r) says so.
-export const isReply = (gift) => /r$/.test(gift.meta || '')
-export const coverTitle = (gift) =>
-  (gift.from || '有人') + (isReply(gift) ? '也记得一件小事' : '给你留了一件去年没说的小事')
+// What the cover says is the last letter of meta: l, words left for the reader, true of any
+// letter; m, one thing the writer remembers; b and a, the same two in a letter written back.
+// Links from before end in a digit or r, and keep the wording they were sent with.
+export const styleOf = (gift) => /[lmba]$/.exec(gift.meta || '')?.[0] || ''
+export const isReply = (gift) => /[rba]$/.test(gift.meta || '')
+export const isPlain = (gift) => /[lb]$/.test(gift.meta || '')
+export const styleFor = (plain, back) => (plain ? (back ? 'b' : 'l') : back ? 'a' : 'm')
+
+// How many sentences the writer wrote. Counted, never judged; marks and emoji alone are none.
+const sentences = (gift) =>
+  [hookText(gift), gift.memory, gift.body].flatMap(segments).filter((piece) => /[\p{L}\p{N}]/u.test(piece)).length
+
+// The cover's words: who, then one or two large rows.
+export function coverRows(gift) {
+  const who = gift.from || '有人'
+  if (isPlain(gift)) return [who + (isReply(gift) ? '给你回了' : '给你留了'), sentences(gift) > 1 ? '几句话' : '一句话']
+  if (isReply(gift)) return [who + '也记得', '一件小事']
+  if (styleOf(gift)) return [who + '还记得', '一件小事']
+  return [who + '给你留了', '一件去年', '没说的小事']
+}
+
+// Only the sender's name and a count go here: this line becomes the page title and
+// the line above the link in chat, so it must never carry the letter itself.
+export const coverTitle = (gift) => coverRows(gift).join('')
 
 // The optional line the writer would tease the reader with face to face.
 // Examples keep theirs as two cover lines; a letter has one.
@@ -64,6 +82,69 @@ export function letterLines(gift) {
   return lines
 }
 
+// Where a line may turn: the text cut into pieces that stay whole, so a word is not split
+// over two lines, a number keeps what it counts, no line starts with a closing mark, none
+// ends with an opening one, and no sentence leaves its last character alone on a line. The
+// pieces join back into exactly the same text. Without Intl.Segmenter each character or
+// Latin word is a piece, with the same rules.
+const made = {}
+const segmenter = (granularity) =>
+  (made[granularity] ??= Intl.Segmenter ? new Intl.Segmenter('zh', { granularity }) : null)
+// Its stand-ins. One character as the eye sees it: a flag, or anything with the accents, skin
+// tone, tags and joined emoji that belong to it. A word: Latin letters and digits, or one of those.
+const seen = '\\p{RI}\\p{RI}|[^](?:\\u200d[^]|[\\p{M}\\p{EMod}\\u{e0020}-\\u{e007f}])*'
+const eachSeen = new RegExp(seen, 'gu')
+const eachWord = new RegExp('[\\p{Script=Latin}\\d][\\p{Script=Latin}\\p{M}\\d]*|' + seen, 'gu')
+const split = (text, by, each) => (by ? Array.from(by.segment(text), (s) => s.segment) : text.match(each) || [])
+const graphemes = (text, by = segmenter('grapheme')) => split(text, by, eachSeen)
+// The joiners of an emoji made of several count as marks on both sides.
+const closing = /^[\s，。！？、；：,.!?;:…—～~%）)」』”’》】"'\u200d\p{M}\p{EMod}]/u
+const opening = /[\d一二两三四五六七八九十百半几（(「『“‘《【"'\u200d]$/u
+const letters = (text) => chars(text.replace(/[^\p{L}\p{N}]/gu, '')).length
+export function wholes(text, by = segmenter('word')) {
+  return (text.match(/[^\n]*\n|[^\n]+$/g) || []).flatMap((line) => {
+    const out = []
+    for (const piece of split(line, by, eachWord)) {
+      if (out.length && (closing.test(piece) || opening.test(out[out.length - 1]))) out[out.length - 1] += piece
+      else out.push(piece)
+    }
+    while (out.length > 1 && letters(out[out.length - 1]) < 2) out[out.length - 2] += out.pop()
+    return out
+  })
+}
+export const knowsWords = () => !!segmenter('word')
+
+// The text in rows no wider than fits() allows, as { start, text } in the same text. A
+// piece too long for a row of its own is cut between whole characters, emoji included.
+export function wrapRows(text, fits, by, one) {
+  const rows = []
+  let at = 0
+  for (const para of text.split('\n')) {
+    let row = []
+    const lines = [row]
+    for (const piece of wholes(para, by)) {
+      const line = row.join('')
+      if (fits(line + piece)) row.push(piece)
+      else if (fits(piece)) lines.push((row = [piece]))
+      else
+        for (const ch of graphemes(piece, one)) {
+          if (row.length && !fits(row.join('') + ch)) {
+            // A mark takes the character before it along, so that it starts no row.
+            const last = closing.test(ch) && row.length > 1 && fits(row[row.length - 1] + ch) ? [row.pop()] : []
+            lines.push((row = last))
+          }
+          row.push(ch)
+        }
+    }
+    for (const line of lines) {
+      rows.push({ start: at, text: line.join('') })
+      at += line.join('').length
+    }
+    at += 1
+  }
+  return rows
+}
+
 // Where a piece [start, end) of a wrapped text falls on each row, as offsets inside
 // the row. rows are { start, text } in the same text, in order.
 export function underlineSpans(rows, start, end) {
@@ -82,10 +163,12 @@ export function underlineSpans(rows, start, end) {
 // A short quote for the reply: the first clause if the sentence is long.
 export function quote(sentence, max = 14) {
   const plain = sentence.replace(/\s*\n\s*/g, '').replace(/[。！？!?]+$/u, '').trim()
-  if (chars(plain).length <= max) return plain
+  const all = graphemes(plain)
+  if (all.length <= max) return plain
   const clause = plain.split(/[，,；;：:]/)[0]
-  if (chars(clause).length >= 4 && chars(clause).length <= max) return clause + '…'
-  return chars(plain).slice(0, max - 2).join('') + '…'
+  const { length } = graphemes(clause)
+  if (length >= 4 && length <= max) return clause + '…'
+  return all.slice(0, max - 2).join('') + '…'
 }
 
 export const remembered = '原来你还记得。'
@@ -93,13 +176,16 @@ export const remembered = '原来你还记得。'
 // Offered on the reply page to a reader who had forgotten the moment.
 export const forgot = '我都忘了，你居然还记得。'
 
-export function replyFor(line) {
+// Where the letter says it remembers, the answer may say so too; otherwise it assumes no
+// shared past.
+export function replyFor(line, gift = {}) {
   const q = '“' + quote(line.text) + '”这句，'
+  if (isPlain(gift)) return q + '我很喜欢。'
   return q + (line.part === 'memory' ? '原来你还记得。' : '我看了好几遍。')
 }
 
 // Stock New Year wishes and thank-you phrases. A memory made only of these
-// reads like a group message, so the writer gets a gentle nudge (never a block).
+// is enough as it is; the writer is told so, and that there is room for more.
 const stock = [
   '新年快乐', '新春快乐', '春节快乐', '节日快乐', '元宵快乐', '除夕快乐', '过年好', '新年好',
   '身体健康', '健康快乐', '健健康康', '平安喜乐', '平平安安', '岁岁平安', '平安顺遂', '诸事顺遂',
@@ -144,7 +230,7 @@ export function needsDetail(text) {
   return chars(rest).length <= 4
 }
 
-export const detailHint = '加一个只有你们知道的细节？比如那天在哪、TA 说了什么。'
+export const detailHint = '这一句就够了。想多写一点，也可以。'
 
 // Pick a cover that fits the story; longer words count for more. Once the
 // writer chooses a cover themselves, this is no longer consulted.
@@ -182,19 +268,25 @@ export function pickCover(text, fallback = stories[0].kind) {
   return top > 0 && score(fallback) === top ? fallback : best
 }
 
-// The postmark: when the letter was wrapped, kept in the link as MMDD plus a
-// time-of-day digit (meta). No year and no exact time.
+// The postmark: when the letter was wrapped, kept in the link as the writer's own
+// YYYYMMDD plus a time-of-day digit (meta). No exact time and no place.
 const times = ['清晨写的', '白天写的', '晚上写的', '深夜写的']
 // 0 early morning 5-8, 1 day 9-16, 2 evening 17-21, 3 late night 22-4.
 export const timeOfDay = (hour) => (hour >= 5 && hour <= 8 ? 0 : hour >= 9 && hour <= 16 ? 1 : hour >= 17 && hour <= 21 ? 2 : 3)
 const two = (n) => String(n).padStart(2, '0')
-export const metaFor = (date, back = false) =>
-  two(date.getMonth() + 1) + two(date.getDate()) + timeOfDay(date.getHours()) + (back ? 'r' : '')
+export const metaFor = (date, style) =>
+  date.getFullYear() + two(date.getMonth() + 1) + two(date.getDate()) + timeOfDay(date.getHours()) + style
 
 const lunarDays = (n) =>
   n === 10 ? '初十' : n === 20 ? '二十' : n === 30 ? '三十' : ['初', '十', '廿'][Math.floor(n / 10)] + '一二三四五六七八九'[(n % 10) - 1]
+// Browsers start 正月 of 2027 a day late and would stamp New Year's Day as 腊月三十, so
+// its 30 days are counted from the real 初一. Kept after the site moves on to another
+// year: a letter from 2027 may be opened again.
+const newYear2027 = Date.UTC(2027, 1, 6)
 // 腊月廿三 from the Chinese calendar, or 2月3日 where the browser cannot give one.
 function dateLine(date) {
+  const nth = (Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) - newYear2027) / 864e5 + 1
+  if (nth >= 1 && nth <= 30) return '正月' + lunarDays(nth)
   try {
     const parts = new Intl.DateTimeFormat('zh-CN-u-ca-chinese', { month: 'long', day: 'numeric' }).formatToParts(date)
     const month = parts.find((p) => p.type === 'month')?.value || ''
@@ -209,9 +301,12 @@ function dateLine(date) {
 }
 
 // Two lines for the round stamp, such as 腊月廿三 / 深夜写的, or null without a
-// usable meta (old links). The year is the latest one that does not put the
-// date after now.
+// usable meta (old links). A #g2= link has no year: it is taken to be the latest one that
+// does not put the date after now, which is wrong once a year has passed, or where it is
+// still the day before.
 export function postmark(meta, now = new Date()) {
+  const dated = /^(\d{4})(\d\d)(\d\d)([0-3])[lmba]$/.exec(meta || '')
+  if (dated) return [dateLine(new Date(+dated[1], dated[2] - 1, +dated[3])), times[+dated[4]]]
   const m = /^(\d\d)(\d\d)([0-3])r?$/.exec(meta || '')
   if (!m) return null
   const month = +m[1] - 1
