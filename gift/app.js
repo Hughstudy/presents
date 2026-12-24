@@ -195,8 +195,12 @@ function keepDesk() {
   if (!desks.has(place)) desks.set(place, desk)
 }
 // Words that only this page holds. Wrapped ones live on in their own link; names alone don't count.
-const wordsOf = (one) => ['memory', 'body', 'hook'].map((field) => (one === desk ? draft : one.draft)[field].trim())
-const unsent = (one) => wordsOf(one).some(Boolean) && one.wrapped !== wordsOf(one).join('\n\n')
+// A wrapped letter is the same one only if every field, the picture and the cover's words are.
+const sealed = (words, kind, plain) => JSON.stringify([...fields.map((field) => words[field].trim()), kind, plain])
+function unsent(one) {
+  const { draft: words, writing: kind, plain: says } = one === desk ? { draft, writing, plain } : one
+  return ['memory', 'body', 'hook'].some((field) => words[field].trim()) && one.wrapped !== sealed(words, kind, says)
+}
 const mayLeave = () =>
   ![...desks.values(), desk].some(unsent) || confirm('写的内容还没包好，回首页就没有了。确定离开吗？')
 // A letter that was sent is finished: the next one from the same place starts blank.
@@ -215,7 +219,7 @@ function deskOf(letter) {
   return { ...newDesk(), re: isReply(letter), plain: isPlain(letter) }
 }
 // What went into the link is wrapped; the form may already hold newer words.
-const markWrapped = () => (desk.wrapped = ['memory', 'body', 'hook'].map((field) => custom[field]).join('\n\n'))
+const markWrapped = () => (desk.wrapped = sealed(custom, custom.kind, isPlain(custom)))
 // Going home reloads the page, so a draft that was never wrapped would be lost.
 function leaveWriting() {
   if (mayLeave()) goHome()
