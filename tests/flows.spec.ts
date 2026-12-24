@@ -1151,10 +1151,12 @@ test('the cover says what the writer chose, through new words, another picture, 
   await wrap(page)
   await expect(cover(page)).toHaveAccessibleName('阿宁给你留了一句话')
 
+  // Going on comes first and stands out; other words for the cover are there for who wants them.
+  await expect(page.locator('.foot button')).toHaveText(['预览正文', '换成「我还记得」'])
   // One tap changes it; the button then offers the way back, and is still in focus.
-  await page.getByRole('button', { name: '封面改成「一件小事」' }).click()
+  await page.getByRole('button', { name: '封面换成「我还记得」' }).click()
   await expect(cover(page)).toHaveAccessibleName('阿宁还记得一件小事')
-  await expect(page.getByRole('button', { name: '封面改成「一句话」' })).toBeFocused()
+  await expect(page.getByRole('button', { name: '封面换成「一句话」' })).toBeFocused()
   await expect(page.getByRole('status')).toHaveText('封面现在写着：阿宁还记得一件小事')
 
   await page.getByRole('button', { name: '修改内容' }).click()
@@ -1169,12 +1171,12 @@ test('the cover says what the writer chose, through new words, another picture, 
   await page.reload()
   await page.getByRole('button', { name: '看封面' }).click()
   await expect(cover(page)).toHaveAccessibleName('阿宁还记得一件小事')
-  await page.getByRole('button', { name: '封面改成「一句话」' }).click()
+  await page.getByRole('button', { name: '封面换成「一句话」' }).click()
   await expect(cover(page)).toHaveAccessibleName('阿宁给你留了一句话')
   expect(await share(page)).toBe('阿宁给你留了一句话')
   const line = page.url()
   await page.getByRole('button', { name: '看封面' }).click()
-  await page.getByRole('button', { name: '封面改成「一件小事」' }).click()
+  await page.getByRole('button', { name: '封面换成「我还记得」' }).click()
   expect(await share(page)).toBe('阿宁还记得一件小事')
   const thing = page.url()
 
@@ -1195,7 +1197,7 @@ test('the cover says what the writer chose, through new words, another picture, 
     await visitor.locator('#memory').fill('我也是。')
     await wrap(visitor)
     await expect(cover(visitor)).toHaveAccessibleName(answer)
-    await visitor.getByRole('button', { name: /^封面改成/ }).click()
+    await visitor.getByRole('button', { name: other.endsWith('小事') ? '封面换成「我也记得」' : '封面换成「一句话」' }).click()
     await expect(cover(visitor)).toHaveAccessibleName(other)
   }
 })
@@ -1367,10 +1369,10 @@ test('a wrapped letter counts as changed when its words move, or its picture, na
   await page.locator('#covers summary').click()
   await page.locator('[data-cover=noodle]').click()
   await page.getByRole('button', { name: /包好/ }).click()
-  await page.getByRole('button', { name: '封面改成「一件小事」' }).click()
+  await page.getByRole('button', { name: '封面换成「我还记得」' }).click()
   await site.click()
   expect(asked).toBe(4)
-  await page.getByRole('button', { name: '封面改成「几句话」' }).click()
+  await page.getByRole('button', { name: '封面换成「几句话」' }).click()
   await site.click()
   await expect(page.getByRole('heading', { name: '你也记得一件这样的小事吧' })).toBeVisible()
   expect(asked).toBe(4)
@@ -1386,9 +1388,9 @@ test('switching the cover keeps the time it was wrapped; wrapping again takes th
   const mark = page.locator('.postmark')
   await expect(mark).toHaveAccessibleName(/腊月廿九.*深夜写的/)
   await page.clock.setFixedTime(new Date(2027, 1, 6, 9, 1))
-  for (const words of ['一件小事', '一句话', '一件小事']) {
-    await page.getByRole('button', { name: '封面改成「' + words + '」' }).click()
-    await expect(page.locator('.pack h1')).toHaveAccessibleName(new RegExp(words + '$'))
+  for (const words of [['我还记得', '一件小事'], ['一句话', '一句话'], ['我还记得', '一件小事']]) {
+    await page.getByRole('button', { name: '封面换成「' + words[0] + '」' }).click()
+    await expect(page.locator('.pack h1')).toHaveAccessibleName(new RegExp(words[1] + '$'))
     await expect(mark).toHaveAccessibleName(/腊月廿九.*深夜写的/)
   }
   await page.getByRole('button', { name: '修改内容' }).click()
@@ -1451,7 +1453,7 @@ test('older browsers without Array.at or Intl.Segmenter can write, read, underli
     await page.locator('#memory').fill(word)
     await page.locator('#from').fill('阿宁')
     await page.getByRole('button', { name: /包好/ }).click()
-    await page.getByRole('button', { name: '封面改成「一件小事」' }).click()
+    await page.getByRole('button', { name: '封面换成「我还记得」' }).click()
     await page.getByRole('button', { name: '预览正文' }).click()
     await page.getByRole('button', { name: '送出这件小事' }).click()
     await expect(page.locator('#poster-png')).toBeVisible()

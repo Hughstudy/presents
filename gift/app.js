@@ -279,11 +279,12 @@ function cover(s) {
       ? ''
       : '<div class="foot">' +
         (custom && styleOf(custom)
-          ? '<button type="button" class="text-link" data-says>封面改成「' +
+          ? button('read', '预览正文', 'right') +
+            '<button type="button" class="text-link quiet" data-says aria-label="封面' +
             otherWords() +
-            '」</button>' +
-            button('read', '预览正文', 'right') +
-            '<span role="status" class="sr" id="cover-says"></span>'
+            '">' +
+            otherWords() +
+            '</button><span role="status" class="sr" id="cover-says"></span>'
           : custom
             ? button('read', '预览正文', 'right')
             : button('write', '用这张图写一件', 'write')) +
@@ -294,7 +295,8 @@ function cover(s) {
 // is guessed from the words of the letter, and the choice stays when they are changed. The
 // postmark stays too: only wrapping stamps. A letter sent before keeps its own words.
 const saying = (s, plain) => ({ ...s, meta: s.meta.slice(0, -1) + styleFor(plain, re) })
-const otherWords = () => coverRows(saying(custom, !plain)).slice(-1)[0]
+const otherWords = () =>
+  '换成「' + (plain ? (re ? '我也记得' : '我还记得') : coverRows(saying(custom, true)).slice(-1)[0]) + '」'
 function switchWords() {
   plain = !plain
   custom = saying(custom, plain)

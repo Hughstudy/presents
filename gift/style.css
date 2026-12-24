@@ -1233,6 +1233,10 @@ h1.center,
   text-decoration: underline;
   text-underline-offset: 4px;
 }
+.text-link.quiet {
+  color: #675b51;
+  font-weight: 450;
+}
 .send #poster-png {
   max-height: 72svh;
   margin: 14px auto 4px;
