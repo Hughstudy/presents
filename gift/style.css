@@ -430,7 +430,9 @@ nav button {
   line-height: 1.38;
   letter-spacing: 0;
   white-space: pre-line;
-  text-wrap: pretty;
+  /* Rows are filled in order: browsers give up balance and pretty around the cloned boxes
+     of .pick, and then the writer's preview would turn elsewhere than the reader's page. */
+  text-wrap: wrap;
 }
 .note p {
   white-space: pre-line;
@@ -880,8 +882,11 @@ nav button {
   .brand {
     font-size: 15px;
   }
+  /* Two buttons share the row by the length of their words, so neither breaks. */
   .choices > * {
     min-width: 110px;
+    flex: 1 1 auto;
+    padding-inline: 9px;
   }
 }
 
@@ -987,8 +992,16 @@ main .later,
   font-size: 23px;
   line-height: 1.36;
 }
-/* Wrap only between phrases (marked with <wbr>), never inside a word. */
-.phrased {
+/* Wrap only between phrases (marked with <wbr>, or after a mark), never inside a word or a name. */
+.phrased,
+.small,
+.poster-hint,
+.final h1,
+.center h1,
+h1.center,
+.action,
+.alt,
+.foot button {
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
@@ -1118,6 +1131,7 @@ main .later,
 }
 .covers summary b {
   font-weight: 700;
+  white-space: nowrap;
 }
 .covers .swap {
   display: inline-flex;
@@ -1165,6 +1179,7 @@ main .later,
   text-decoration: underline dashed #b08a5266;
   text-decoration-thickness: 1px;
   text-underline-offset: 0.3em;
+  /* Each row gets a stroke of its own. */
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
   background: no-repeat 0 100% / 0 0.42em;

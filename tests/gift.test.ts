@@ -290,6 +290,53 @@ test('an example joins its two cover lines into one teasing line; a letter keeps
   for (const story of stories) assert.ok(hookText(story).length <= limits.hook)
 })
 
+import { wholes, wrapRows } from '../gift/words.js'
+
+test('lines turn between words, never at a mark, and the pieces join back into the same text', () => {
+  const eg = '上次你说只吃一口，最后把我半碗面都吃完了。'
+  // The same rules hold where the browser cannot tell words apart (null).
+  for (const by of [undefined, null]) {
+    for (const text of [
+      eg, '你说「再吃一口」🍜就把我的面吃完了！！', '我说"好的"，然后WiFi断了3次', '👨‍👩‍👧‍👦一家人（真的）100%开心👍🏽！', '一\n\n二\n', ' ', '',
+      ...stories.flatMap((s) => [s.memory, s.body]),
+    ]) {
+      const pieces = wholes(text, by)
+      assert.equal(pieces.join(''), text)
+      for (const [i, piece] of pieces.entries()) {
+        if (i) assert.doesNotMatch(piece, /^[，。！？、；：」』”’）》…\u200d]/u, piece)
+        assert.doesNotMatch(piece, /[「『“‘（《\u200d]$/u, piece)
+      }
+    }
+    // A sentence keeps more than its last character together; a number keeps what it counts.
+    assert.ok(wholes(eg, by).at(-1)!.length > 2, wholes(eg, by).at(-1))
+    assert.ok(wholes('加班到11点，买了2杯', by).includes('11点，'))
+  }
+  assert.ok(wholes(eg).includes('最后') && wholes(eg).at(-1) === '吃完了。', wholes(eg).join('|'))
+})
+
+test('rows of the picture hold the whole text in order, with offsets that still find a sentence', () => {
+  const wide = (row: string) => Array.from(row).reduce((sum, ch) => sum + (ch < '\u0100' ? 0.55 : 1), 0) <= 9
+  const eg = '上次你说只吃一口，最后把我半碗面都吃完了。'
+  assert.deepEqual(wrapRows(eg, wide).map((row) => row.text), ['上次你说只吃一口，', '最后把我半碗面都', '吃完了。'])
+  const family = '👨‍👩‍👧‍👦'
+  for (const text of [eg, '面分了两碗，\n两半溏心蛋都在我这碗。', '嗯\n\n好', 'W'.repeat(60), family.repeat(12), '哈'.repeat(40)]) {
+    const rows = wrapRows(text, wide)
+    for (const row of rows) {
+      assert.equal(text.slice(row.start, row.start + row.text.length), row.text)
+      assert.ok(wide(row.text), row.text)
+    }
+    assert.equal(rows.map((row) => row.text).join(''), text.replaceAll('\n', ''))
+  }
+  // An emoji made of several is never cut.
+  for (const row of wrapRows(family.repeat(12), wide)) assert.equal(row.text.replaceAll(family, ''), '')
+  // The stroke for the second sentence starts and ends where that sentence does.
+  const two = '那天其实我心情很差。你没追问，就陪我吃完了。'
+  const rows = wrapRows(two, wide)
+  const start = two.indexOf('你没')
+  const marked = underlineSpans(rows, start, two.length).map((s) => rows[s.row].text.slice(s.from, s.to)).join('')
+  assert.equal(marked, '你没追问，就陪我吃完了。')
+})
+
 import { metaFor, postmark, timeOfDay } from '../gift/words.js'
 import { dayDate, dayLabel, festival } from '../mini/shared/calendar.js'
 

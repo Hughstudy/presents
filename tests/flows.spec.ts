@@ -1070,3 +1070,55 @@ test('a reader underlines one sentence by keyboard, and the reply starts from wh
   }
   expect(await visitor.context().storageState()).toEqual({ cookies: [], origins: [] })
 })
+
+test('the lines the writer previews are the lines the reader gets, with or without word breaking', async ({ page, visitor }) => {
+  // The rows as laid out, read from where each character sits.
+  const rows = (p: Page) => p.evaluate(() => ['.note .hook', '.note h1', '.rest p'].map((part) => {
+    const out: { y: number; text: string }[] = []
+    const walk = document.createTreeWalker(document.querySelector(part)!, NodeFilter.SHOW_TEXT)
+    for (let node = walk.nextNode() as Text | null; node; node = walk.nextNode() as Text | null) {
+      for (let i = 0; i < node.length; i++) {
+        const range = document.createRange()
+        range.setStart(node, i)
+        range.setEnd(node, i + 1)
+        const box = range.getBoundingClientRect()
+        if (!box.width) continue
+        const last = out.at(-1)
+        if (last && Math.abs(last.y - box.bottom) < 9) last.text += node.data[i]
+        else out.push({ y: box.bottom, text: node.data[i] })
+      }
+    }
+    return out.map((row) => row.text)
+  }))
+  for (const p of [page, visitor]) await p.emulateMedia({ reducedMotion: 'reduce' })
+  const letters = [
+    ['上次你说只吃一口，最后把我半碗面都吃完了。', '那天加班到十一点，你给我留了一盏灯和半个红薯。', '你管这叫一人一半？'],
+    ['十个手指头都冻僵了……你说，手给我。', '你说「再吃一口」就把我的面吃完了！！谢谢你。', '你在火车站送我，车开了还一直跟着跑。'],
+    ['W'.repeat(60), '妈，你每次挂电话都说没事，其实我听得出来。', '真的吗？'],
+  ]
+  for (const words of [true, false]) {
+    if (!words) for (const p of [page, visitor]) await p.addInitScript(() => delete (Intl as any).Segmenter)
+    for (const width of [320, 390]) {
+      for (const p of [page, visitor]) await p.setViewportSize({ width, height: 700 })
+      for (const [memory, body, hook] of letters) {
+        await page.goto('about:blank')
+        await page.goto('./#write')
+        await page.locator('#memory').fill(memory)
+        await page.locator('#from').fill('阿宁')
+        await page.locator('#extras > summary').click()
+        await page.locator('#body').fill(body)
+        await page.locator('#hook').fill(hook)
+        await page.getByRole('button', { name: /包好/ }).click()
+        await page.getByRole('button', { name: '预览正文' }).click()
+        const preview = await rows(page)
+        await visitor.goto('about:blank')
+        await visitor.goto(new URL('./', page.url()).href + encodeGift({ kind: 'noodle', to: '', from: '阿宁', memory, body, hook, meta: '12242' }))
+        await visitor.locator('#strip').click()
+        await opened(visitor)
+        expect(await rows(visitor)).toEqual(preview)
+        expect(await visitor.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+        if (words) for (const part of preview) if (part.length > 1 && !part[0].startsWith('W')) expect(part.at(-1)!.replace(/\p{P}/gu, '').length, part.join(' / ')).toBeGreaterThan(1)
+      }
+    }
+  }
+})

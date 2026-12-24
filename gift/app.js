@@ -8,6 +8,7 @@ import {
   forgot,
   hookText,
   isReply,
+  knowsWords,
   letterLines,
   metaFor,
   needsDetail,
@@ -19,6 +20,8 @@ import {
   segments,
   shareText,
   underlineSpans,
+  wholes,
+  wrapRows,
 } from './words.js'
 
 const brandTitle = '岁岁有你 · 一件我还记得的小事'
@@ -260,14 +263,18 @@ function cover(s) {
 }
 // A received, fully open letter lets the reader underline one sentence.
 const picking = () => !custom && !!received
-// One part of the letter, with each sentence the reader may underline as a button.
+// The text with a place to turn between words, or left to the browser where it cannot tell.
+const flowing = (text) => (knowsWords() ? wholes(text).map(esc).join('<wbr>') : esc(text))
+const wordy = () => (knowsWords() ? ' class="phrased"' : '')
+// One part of the letter, with each sentence the reader may underline as a button. The
+// writer's preview has the same spans, so its lines turn where the reader's will.
 function words(s, part) {
   const text = part === 'hook' ? hookText(s) : s[part]
-  if (!picking()) return esc(text)
   return segments(text)
     .map((piece, index) => {
-      if (!pickable(piece)) return esc(piece)
+      if (!pickable(piece)) return flowing(piece)
       const core = piece.trimEnd()
+      if (!picking()) return '<span>' + flowing(core) + '</span>' + esc(piece.slice(core.length))
       const key = part + ':' + index
       return (
         // A span with the button role, not <button>: a button always lays out as an
@@ -277,7 +284,7 @@ function words(s, part) {
         '" aria-pressed="' +
         (mark === key) +
         '">' +
-        esc(core) +
+        flowing(core) +
         '</span>' +
         esc(piece.slice(core.length))
       )
@@ -286,7 +293,7 @@ function words(s, part) {
 }
 function rest(s) {
   return (
-    (s.body ? '<p>' + words(s, 'body') + '</p>' : '') +
+    (s.body ? '<p' + wordy() + '>' + words(s, 'body') + '</p>' : '') +
     (s.sign ? '<p>' + esc(s.sign) + '</p>' : '') +
     '<div class="by"><b>' +
     esc(sign(s)) +
@@ -350,8 +357,10 @@ function read(s) {
     '</div><div class="note"><div class="to">' +
     esc(greeting(s)) +
     '</div>' +
-    (hookText(s) ? '<div class="hook">' + words(s, 'hook') + '</div>' : '') +
-    '<div class="fold"><h1 tabindex="-1">' +
+    (hookText(s) ? '<div class="hook' + (knowsWords() ? ' phrased' : '') + '">' + words(s, 'hook') + '</div>' : '') +
+    '<div class="fold"><h1 tabindex="-1"' +
+    wordy() +
+    '>' +
     words(s, 'memory') +
     '</h1><div class="rest">' +
     rest(s) +
@@ -500,9 +509,9 @@ function matchCover() {
 function response(s) {
   return (
     bar(back) +
-    '<main class="panel ask"><h1 tabindex="-1">想回' +
+    '<main class="panel ask"><h1 tabindex="-1" class="phrased">想回' +
     name(s.from) +
-    '一句吗？</h1><p class="small">复制后到聊天里发给' +
+    '<wbr>一句吗？</h1><p class="small">复制后到聊天里发给' +
     from(s) +
     '，不回也没关系。</p>' +
     '<div class="quick">' +
@@ -562,7 +571,7 @@ function share(s) {
   return (
     bar(back) +
     '<main class="panel send">' +
-    '<h1 class="center" tabindex="-1">把这件小事送给' +
+    '<h1 class="center" tabindex="-1">把这件小事送给<wbr>' +
     name(s.to) +
     '</h1>' +
     // The cover picture is the default way to send: it is made as soon as the page opens.
@@ -1015,22 +1024,7 @@ async function makePrint(s, status, line = null) {
   // Wrapped rows, each with where it starts in str, so a sentence can be found again.
   function lines(str, n, w = 500) {
     ctx.font = font(n, w)
-    const rows = []
-    let at = 0
-    for (const para of str.split('\n')) {
-      let row = { start: at, text: '' }
-      for (const ch of Array.from(para)) {
-        if (ctx.measureText(row.text + ch).width > 863) {
-          rows.push(row)
-          row = { start: at, text: '' }
-        }
-        row.text += ch
-        at += ch.length
-      }
-      rows.push(row)
-      at += 1
-    }
-    return rows
+    return wrapRows(str, (row) => ctx.measureText(row).width <= 863)
   }
   const hook = hookText(s) ? lines(hookText(s), 45, 650) : []
   const parts = [

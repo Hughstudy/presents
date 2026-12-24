@@ -64,6 +64,59 @@ export function letterLines(gift) {
   return lines
 }
 
+// Where a line may turn: the text cut into pieces that stay whole, so a word is not split
+// over two lines, a number keeps what it counts, no line starts with a closing mark, none
+// ends with an opening one, and no sentence leaves its last character alone on a line. The
+// pieces join back into exactly the same text. Without Intl.Segmenter each character or
+// Latin word is a piece, with the same rules.
+const made = {}
+const segmenter = (granularity) =>
+  (made[granularity] ??= Intl.Segmenter ? new Intl.Segmenter('zh', { granularity }) : null)
+const split = (text, by) => (by ? Array.from(by.segment(text), (s) => s.segment) : text.match(/[a-z\d]+|[^]/giu) || [])
+// The joiners of an emoji made of several count as marks on both sides.
+const closing = /^[\s，。！？、；：,.!?;:…—～~%）)」』”’》】"'\u200d\ufe0f\u20e3\p{EMod}]/u
+const opening = /[\d一二两三四五六七八九十百半几（(「『“‘《【"'\u200d]$/u
+const letters = (text) => chars(text.replace(/[^\p{L}\p{N}]/gu, '')).length
+export function wholes(text, by = segmenter('word')) {
+  return (text.match(/[^\n]*\n|[^\n]+$/g) || []).flatMap((line) => {
+    const out = []
+    for (const piece of split(line, by)) {
+      if (out.length && (closing.test(piece) || opening.test(out.at(-1)))) out[out.length - 1] += piece
+      else out.push(piece)
+    }
+    while (out.length > 1 && letters(out.at(-1)) < 2) out[out.length - 2] += out.pop()
+    return out
+  })
+}
+export const knowsWords = () => !!segmenter('word')
+
+// The text in rows no wider than fits() allows, as { start, text } in the same text. A
+// piece too long for a row of its own is cut between whole characters, emoji included.
+export function wrapRows(text, fits, by) {
+  const rows = []
+  let at = 0
+  for (const para of text.split('\n')) {
+    let row = []
+    const lines = [row]
+    for (const piece of wholes(para, by)) {
+      const line = row.join('')
+      if (fits(line + piece)) row.push(piece)
+      else if (fits(piece)) lines.push((row = [piece]))
+      else
+        for (const ch of split(piece, segmenter('grapheme'))) {
+          if (row.length && !fits(row.join('') + ch)) lines.push((row = []))
+          row.push(ch)
+        }
+    }
+    for (const line of lines) {
+      rows.push({ start: at, text: line.join('') })
+      at += line.join('').length
+    }
+    at += 1
+  }
+  return rows
+}
+
 // Where a piece [start, end) of a wrapped text falls on each row, as offsets inside
 // the row. rows are { start, text } in the same text, in order.
 export function underlineSpans(rows, start, end) {
