@@ -733,7 +733,8 @@ function show(key, initial = false) {
   if (!initial) app.querySelector('h1').focus({ preventScroll: true })
   // Fetch only the generator while the sender previews. The image stays local
   // and can still be made if the connection drops before they tap Share.
-  if (key === 'cover' && custom) loadQR().catch(() => {})
+  // WebKit can remember a failed offline import even after reconnecting.
+  if (key === 'cover' && custom && navigator.onLine !== false) loadQR().catch(() => {})
   if (key === 'share') makePoster()
   if (key === 'save' || key === 'marked') {
     const status = document.querySelector('#rendering')
