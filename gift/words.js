@@ -235,7 +235,7 @@ export const detailHint = '这一句就够了。想多写一点，也可以。'
 // Pick a cover that fits the story; longer words count for more. Once the
 // writer chooses a cover themselves, this is no longer consulted.
 const coverWords = {
-  noodle: ['面', '碗', '饭', '蛋', '吃', '火锅', '夜宵', '食堂', '外卖', '烧烤'],
+  noodle: ['面条', '面馆', '拉面', '碗', '饭', '蛋', '吃', '火锅', '夜宵', '食堂', '外卖', '烧烤'],
   lamp: ['灯', '加班', '深夜', '熬夜', '办公室', '台灯', '值班'],
   dumplings: ['饺子', '年夜饭', '馄饨', '姥姥', '奶奶', '外婆', '包饺'],
   tangerine: ['橘', '橙', '柚', '水果', '剥'],
@@ -248,7 +248,7 @@ const coverWords = {
   scarf: ['围巾', '降温', '外套', '手套', '下雪', '好冷', '冻'],
   camera: ['照片', '拍照', '合照', '相机', '自拍', '相册', '拍'],
   snack: ['糖', '零食', '口袋', '巧克力', '饼干'],
-  note: ['纸条', '字条', '便利贴', '冰箱', '留言', '信'],
+  note: ['纸条', '字条', '便利贴', '冰箱', '留言', '封信', '写信'],
   firework: ['烟花', '仙女棒', '跨年', '倒数', '倒计时', '零点', '除夕', '视频'],
 }
 

@@ -51,16 +51,16 @@ export function Home({ onWrite, onCreate, onCompose }: {
     </figure>
     <section className="ask">
       <div>
-        <h1>你也记得一件这样的小事吧</h1>
+        <h1>这一刻，你想起了谁？</h1>
       </div>
       <div className="go">
-        <button className="primary" onClick={onWrite}>写一件小事给 TA</button>
+        <button className="primary" onClick={onWrite}>给 TA 写一句</button>
         <button className="look" ref={look} onClick={() => openSample('noodle', { look: true })}>先拆一封看看</button>
       </div>
     </section>
     <YearLetters />
     <section className="others" aria-label="其他做法">
-      <p><button onClick={onCreate}>做一本十五天祝福历</button><span>从初一到元宵，每天拆一封</span></p>
+      <p><button onClick={onCreate}>做一本十五天祝福历</button><span>从初一到元宵，一封也能送</span></p>
       <p><button onClick={onCompose}>写张新春贺卡</button><span>选好封面，定个日子打开</span></p>
     </section>
   </main>

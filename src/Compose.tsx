@@ -2,7 +2,7 @@ import { useRef, useState, type FormEvent } from 'react'
 import { Check, Copy, Gift, Mail, PenLine, Send, Share2, Smile } from 'lucide-react'
 import { QRCodeCanvas } from 'qrcode.react'
 import {
-  fromHash, makeInvite, newId, today, toHash,
+  firstLetterDate, fromHash, makeInvite, newId, today, toHash,
   type Calendar, type Invite, type Payload, type Reply, type Theme,
 } from './data'
 import { dayLabel, festival, themes } from './festival'
@@ -85,7 +85,7 @@ export function Compose({ mode, onReady }: {
       <label>{creating ? '开始日期' : '开启日期'}
         <input type="date" name="date" required min="1900-01-01" max="9999-12-17" defaultValue={creating ? festival : today()} />
       </label>
-      {creating && <p className="field-tip">从这天起连续 15 天，每天零点开启一封（北京时间）。想试拆，可将日期改为今天。</p>}
+      {creating && <p className="field-tip">连续 15 天，每天可放一封。写好的祝福从当天零点起可拆（北京时间）。</p>}
       <Designs value={theme} change={setTheme} />
     </>}
     {!own && <p className="field-tip">{gifting ? '草稿只保存在此浏览器。写好后生成一个链接，私发给对方就能收下。'
@@ -128,8 +128,8 @@ function wording(payload: Payload) {
     }
     case 'gift': return {
       title: '祝福历包好啦',
-      guide: '把链接私发给 ' + recipient + '，对方收下后，从 ' + payload.start + ' 起每天可以拆一封。',
-      chat: recipient + '，这是为你准备的新春祝福历，每天拆开一封：',
+      guide: '第一封从 ' + firstLetterDate(payload) + ' 零点起可拆（北京时间）。链接里有全部 ' + payload.letters.length + ' 封祝福，请只发给 ' + recipient + '。',
+      chat: recipient + '，给你准备了一本新春祝福历，里面有 ' + payload.letters.length + ' 封祝福：',
     }
   }
 }
@@ -151,8 +151,14 @@ export function Share({ payload, close, create }: { payload: Payload, close: () 
       area.readOnly = true
       input.current!.after(area)
       area.select()
-      const done = document.execCommand('copy')
-      area.remove()
+      let done = false
+      try {
+        done = document.execCommand('copy')
+      } catch {
+        // Some embedded browsers disable both clipboard methods.
+      } finally {
+        area.remove()
+      }
       if (!done) input.current!.select()
       setCopied(done)
     }

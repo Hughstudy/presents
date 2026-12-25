@@ -227,6 +227,11 @@ export function makeGift({ id, recipient, start, theme, maker = '', entries }: C
   return { kind: 'gift', recipient, maker, id, start, theme, letters }
 }
 
+// A gift can start with an empty day. Older links need not be in date order.
+export function firstLetterDate({ start, letters }: Gift) {
+  return dayDate(start, Math.min(...letters.map(letter => letter.day)))
+}
+
 /** Letters in a gift link that this copy of the calendar doesn't hold yet. */
 export function newLetters({ letters }: Gift, book?: Calendar) {
   if (!book) return letters

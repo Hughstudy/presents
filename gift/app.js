@@ -28,7 +28,7 @@ import {
   wrapRows,
 } from './words.js'
 
-const brandTitle = '岁岁有你 · 一件我还记得的小事'
+const brandTitle = '岁岁有你 · 想起你了'
 const fields = Object.keys(limits)
 const blank = () => Object.fromEntries(fields.map((field) => [field, '']))
 let received = null,
@@ -170,7 +170,7 @@ const newDesk = (id = Math.random().toString(36).slice(2)) => ({
   id,
   re: false,
   draft: blank(),
-  writing: stories[0].kind,
+  writing: 'tangerine',
   picked: false,
   plain: true,
 })
@@ -461,11 +461,12 @@ const coverLine = () =>
   coverTitle({ ...draft, from: draft.from.trim() || '你的名字', meta: styleFor(plain, re) }) +
   (draft.to.trim() ? '' : '。写上称呼，更像只给 TA 的信')
 function coverSummary() {
+  const { title, tone } = byKind.get(writing)
   return (
-    '<img alt="" src="' +
+    '<span class="swatch ' + tone + '"><img alt="" src="' +
     art[writing] +
-    '"><span>封面 · <b>' +
-    esc(byKind.get(writing).title) +
+    '"></span><span><small>封面</small><b>' +
+    esc(title) +
     '</b></span><span class="swap">换一张' +
     icon('more', 16) +
     '</span>'
@@ -479,11 +480,11 @@ function write() {
       ? '想跟' + name(draft.to) + '<wbr>说句什么？'
       : re
       ? '你也记得一件<wbr>和' + name(draft.to) + '有关的<wbr>小事吗？'
-      : '去年有没有一个<wbr>很小的瞬间，<wbr>你到现在还记得？') +
+      : '想跟 TA 说点什么？') +
     '</h1>' +
-    '<p class="small">想到一个瞬间，或今天想说的一句，都行。</p>' +
+    '<p class="small">那天的小事，或今天的一句问候。</p>' +
     '<form id="compose" autocomplete="off" novalidate><label for="memory" class="sr">想对 TA 说的话</label>' +
-    '<textarea id="memory" name="memory" rows="4" maxlength="60" aria-describedby="nudge" placeholder="哪天、在哪、TA 说了句什么……&#10;比如：上次你说只吃一口，最后把我半碗面都吃完了。">' +
+    '<textarea id="memory" name="memory" rows="3" aria-required="true" maxlength="60" aria-describedby="nudge" placeholder="比如：刚剥了个橘子，突然想起你。">' +
     esc(draft.memory) +
     '</textarea><div class="row under"><button type="button" class="text-link" data-hint>给我个提示</button>' +
     '<span class="counter" id="memory-count">' +
@@ -495,10 +496,13 @@ function write() {
     '<div class="sign-row"><label for="from">你的署名</label><input id="from" name="from" autocomplete="off" maxlength="8" aria-required="true" placeholder="TA 平时怎么叫你" value="' +
     esc(draft.from) +
     '"></div>' +
-    // Everything optional waits here. It opens by itself when something in it is already written.
+    // Show the picture as the writer types. Only the optional words are tucked away.
+    '<details class="covers" id="covers"><summary>' +
+    coverSummary() +
+    '</summary><div class="cover-grid" role="group" aria-label="选一张封面"></div></details>' +
     '<details class="extras" id="extras"' +
     (draft.body || draft.hook || (draft.to && !re) ? ' open' : '') +
-    '><summary>再加一点<small>称呼、心里话、换封面</small>' +
+    '><summary>再加一点<small>称呼、心里话、开场白</small>' +
     icon('more', 18) +
     '</summary>' +
     '<label for="to">写给谁</label><input name="to" id="to" autocomplete="off" maxlength="8" aria-describedby="cover-line" placeholder="你平时怎么叫 TA" value="' +
@@ -506,21 +510,18 @@ function write() {
     '"><p class="small cover-line" id="cover-line">' +
     esc(coverLine()) +
     '</p>' +
-    '<label for="body">其实那天我…<span class="counter" id="body-count">' +
+    '<label for="body">还想说的话<span class="counter" id="body-count">' +
     draft.body.length +
     ' / 96</span></label>' +
-    '<textarea id="body" name="body" rows="2" maxlength="96" placeholder="那天其实我心情很差。你没追问，就陪我吃完了。谢谢你。">' +
+    '<textarea id="body" name="body" rows="2" maxlength="96" placeholder="比如：下次见面，换我带给你。">' +
     esc(draft.body) +
     '</textarea>' +
-    '<label for="hook">当面提起，你会怎么逗 TA 一句？<span class="counter" id="hook-count">' +
+    '<label for="hook">拆开先看到的一句<span class="counter" id="hook-count">' +
     draft.hook.length +
     ' / 24</span></label>' +
-    '<input id="hook" name="hook" autocomplete="off" maxlength="24" placeholder="你管这叫一人一半？" value="' +
+    '<input id="hook" name="hook" autocomplete="off" maxlength="24" placeholder="猜猜我今天碰见了谁？" value="' +
     esc(draft.hook) +
-    '">' +
-    '<details class="covers" id="covers"><summary>' +
-    coverSummary() +
-    '</summary><div class="cover-grid" role="group" aria-label="选一张封面"></div></details></details>' +
+    '"></details>' +
     '<div id="warning" role="alert"></div><button type="submit" class="action full">包好，看看 TA 收到的样子' +
     icon('right') +
     '</button></form></main>'
@@ -534,13 +535,19 @@ function setCover(kind) {
 }
 // One question under the words. A picture the writer chose sets the scene: the first
 // question is about that one.
+const questions = [
+  '今天看到什么，让你想起了 TA？',
+  'TA 最近有什么小变化，是你留意到的？',
+  ...stories.map((story) => story.prompt),
+]
 function suggest() {
   const hint = document.getElementById('hint')
   const scene = picked ? writing : ''
   const same = hint.dataset.scene === scene
-  const next = same ? (Number(hint.dataset.at) + 1) % stories.length : Math.max(0, stories.findIndex((story) => story.kind === scene))
+  const first = scene ? questions.indexOf(byKind.get(scene).prompt) : 0
+  const next = same ? (Number(hint.dataset.at) + 1) % questions.length : first
   Object.assign(hint.dataset, { scene, at: next })
-  hint.textContent = stories[next].prompt
+  hint.textContent = questions[next]
   document.getElementById('nudge').textContent = ''
 }
 // Until the writer picks one, the cover follows the words in the letter.
@@ -938,8 +945,8 @@ app.addEventListener(
     if (grid.childElementCount) return
     grid.innerHTML = stories
       .map(
-        ({ kind, title }) =>
-          '<button type="button" data-cover="' +
+        ({ kind, title, tone }) =>
+          '<button type="button" class="' + tone + '" data-cover="' +
           kind +
           '" aria-pressed="' +
           (kind === writing) +

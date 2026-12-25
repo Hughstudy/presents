@@ -120,7 +120,7 @@ export function CalendarView({ book, invite, onCompose, onInvite, onImport, onGi
         })}
       </div>
       {invite && <p className="note">可选日期以这次邀请为准。若选了同一天，收信时会自动分到下一个空位。</p>}
-      {draft && <p className="note">草稿保存在当前浏览器中 · 送出后，对方从 {start} 起每天拆开一封</p>}
+      {draft && <p className="note">写好一封就能送 · 草稿保存在当前浏览器中</p>}
       {book && !draft && <>
         {openedCount > 0 && <div className="actions"><button className="secondary" onClick={onKeepsake}><ImageIcon />生成新春纪念图</button></div>}
         <p className="note">按北京时间开启 · 祝福历保存在当前浏览器中</p>

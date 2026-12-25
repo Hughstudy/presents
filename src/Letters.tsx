@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { Check, Gift as GiftIcon, LockKeyhole, Mail, Plus, Trash2 } from 'lucide-react'
-import { type Calendar, type Card, type Gift, type Reply, addReply, newLetters } from './data'
+import { type Calendar, type Card, type Gift, type Reply, addReply, firstLetterDate, newLetters } from './data'
 import { dateRange, dayLabel, themes } from './festival'
 import { PacketArt, Ornament, Unseal } from './CalendarView'
 import { linkFor } from './Compose'
@@ -112,7 +112,7 @@ export function GiftBox({ gift, book, accept, visit, share }: {
       <p>{book ? '这个链接里还有 ' + newLetters(gift, book).length + ' 封祝福没有收进来'
         : gift.maker + ' 为你准备了 ' + gift.letters.length + ' 封祝福'}</p>
       <button className="primary" onClick={accept}><GiftIcon />收下祝福{!book && '历'}</button>
-      <p className="field-tip">从 {gift.start} 起，每天零点可以拆开一封（北京时间）。祝福历会保存在这个浏览器里，之后点开同一个链接就能回来。</p>
+      <p className="field-tip">{book ? '按收进祝福历后的日期拆开。' : '第一封从 ' + firstLetterDate(gift) + ' 零点起可拆（北京时间）。'}祝福历会保存在这个浏览器里，请留好原链接。</p>
       {book && <button className="text-link" onClick={visit}>直接打开祝福历</button>}
     </>}
   </main>
@@ -138,7 +138,7 @@ export function Library({ books, create, remove, visit }: {
       </button>
       <button aria-label={'删除' + b.recipient + '的祝福历'} onClick={() => setDeleting(b.id)}><Trash2 size={17} /></button>
     </div>)}
-    <p className="field-tip">祝福历只保存在这个浏览器里。换了手机或清除过网站数据，把亲友的回信链接再打开一次就能重建，所以请留好聊天记录。</p>
+    <p className="field-tip">祝福历只保存在这里。换设备时请留好原礼物链接或带日历信息的回信。只写在本机草稿里的祝福无法找回。</p>
     <button className="primary wide" onClick={create}><Plus />创建祝福历</button>
   </>
 }
@@ -147,14 +147,13 @@ export function Help({ close }: { close: () => void }) {
   return <>
     <h2>怎么玩？</h2>
     <div className="help">
-      <h3>一 · 创建祝福历</h3>
-      <p>选「给自己」，把邀请链接或二维码发给亲友，收集他们的祝福。选「送给家人」，由你来写，也可以邀亲友一起写，写好后用一个链接送出。想先体验？首页列出的信都是示例，随时可以拆开，也可以用喜欢的插画写一封。</p>
-      <h3>二 · 亲友写祝福</h3>
-      <p>亲友选一天写祝福，生成回信链接，单独发回给你。这里的红包只装祝福，没有金钱交易。</p>
-      <h3>三 · 收下红包</h3>
-      <p>在创建祝福历的浏览器里打开或导入回信，确认收下。连续十五天，每天北京时间零点可拆一封。拆开的祝福可以做成一张新春纪念图。</p>
-      <h3>也可以写张新春贺卡</h3>
-      <p>一对一分享，对方点开链接就能在指定日期查看，无需创建祝福历。</p>
+      <h3>给 TA 写一句</h3>
+      <p>写一句话，署上名字。喜欢哪张插画就选哪张，包好后私发封面图或链接。对方撕开就能读，看完合上就好。</p>
+      <h3>约个日子拆贺卡</h3>
+      <p>写张新春贺卡，选好开启日期，单独发给对方。</p>
+      <h3>做一本十五天祝福历</h3>
+      <p>选「给自己」邀请亲友写。选「送给家人」可以自己写，也可以请亲友一起写，写好一封就能送。</p>
+      <p>亲友选一天，把回信链接私发给你。在创建时的浏览器打开或导入回信，收进祝福历。每封从对应日期的北京时间零点起可拆。红包只装祝福，不涉及金钱。</p>
     </div>
     <p className="field-tip">试用版使用本机时间，祝福历仅存在此浏览器，无云端同步。贺卡、回信和礼物链接未经加密，拿到链接的人可以提前读取。请勿填写敏感信息。</p>
     <button className="primary wide" onClick={close}>知道了</button>
