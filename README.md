@@ -28,7 +28,8 @@
 
 | 你在找什么 | 从这里开始 |
 | --- | --- |
-| 参与产品讨论，评审新想法 | [产品内核、情感体验和体验原则](docs/prd/core.md) · [评审问题](docs/prd/README.md#一起评审前三层) |
+| 参与产品讨论，评审新想法 | [产品内核、情感体验和体验原则](docs/prd/core.md) · [前三层评审问题](docs/prd/README.md#一起评审前三层) |
+| 讨论怎样帮人说出感谢 | [第四层 · 表达机制](docs/prd/expression.md) · [下一轮评审](docs/prd/expression.md#下一轮评审) |
 | 首页为什么这样排，改完如何验收 | [当前网页版](docs/prd/README.md#首页怎样引导用户) · [小事信](docs/prd/letters.md) |
 | 改一句文案、一个按钮、一段拆信动画 | [按功能查文件和函数](docs/README.md) |
 | 换首页插画、改某一天的故事或纸色 | [视觉与素材](docs/design/README.md) · [十五封年信对照表](docs/design/stories.md) |

@@ -58,7 +58,7 @@
 
 | 目录 | 放什么 |
 | --- | --- |
-| [prd/](prd/README.md) | [前三层产品定义](prd/core.md) · [产品机制](prd/README.md#第四层-产品机制) · [产品形态与现有功能验收](prd/README.md#第五层-产品形态) |
+| [prd/](prd/README.md) | [前三层产品定义](prd/core.md) · [产品机制](prd/README.md#第四层-产品机制) · [表达机制与感谢选句](prd/expression.md) · [产品形态与现有功能验收](prd/README.md#第五层-产品形态) |
 | [design/](design/README.md) | 画面取舍、素材位置、故事与配色对照 |
 | [development/](development/README.md) | 链接协议、存储、Web 与小程序开发、自动化测试和部署 |
 | [testing/](testing/wechat.md) | 需要微信客户端与两台手机配合的测试步骤 |
