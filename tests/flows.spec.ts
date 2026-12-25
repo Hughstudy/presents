@@ -1003,13 +1003,17 @@ test('keyboard users return to the same date and scroll position with motion red
 test('one tear opens the whole letter, and a tap on the way finishes it', async ({ page }) => {
   await page.goto('./#little=lamp')
   await page.locator('#strip').click()
-  await expect(page.locator('.fold.folding')).toHaveCount(1)
-  await expect(page.locator('.note h1')).toBeFocused()
-  // Only transform and opacity move while it opens.
-  const moved = await page.locator('.fold.folding').evaluate((el) =>
-    el.getAnimations().flatMap((a) => (a.effect as KeyframeEffect).getKeyframes().flatMap((k) => Object.keys(k))))
+  // Inspect and tap in the same frame. The cover lasts only 905ms and can
+  // disappear between separate round trips to the browser on a busy runner.
+  const { focused, moved } = await page.locator('.fold.folding').evaluate((el) => {
+    const focused = document.activeElement === document.querySelector('.note h1')
+    const moved = el.getAnimations().flatMap((a) =>
+      (a.effect as KeyframeEffect).getKeyframes().flatMap((k) => Object.keys(k)))
+    document.querySelector<HTMLElement>('.lift')!.click()
+    return { focused, moved }
+  })
+  expect(focused).toBe(true)
   expect(new Set(moved.filter((k) => !['offset', 'easing', 'composite', 'computedOffset'].includes(k)))).toEqual(new Set(['transform', 'opacity']))
-  await page.locator('.lift').dispatchEvent('click')
   await expect(page.locator('.lift,.folding,.later')).toHaveCount(0)
   // Nothing to answer and nothing left to open.
   await expect(page.locator('.note h1')).toHaveText(/耳机/)
