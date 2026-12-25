@@ -12,7 +12,7 @@ main.home:not(.single) { width: 100%; }
 .line figcaption { font-size: 15px; font-weight: 600; }
 .line figcaption span { margin-left: 10px; padding: 2px 7px; border: 1px solid #182a5866; border-radius: 4px; font-size: 12px; font-weight: 500; }
 .line blockquote { margin: 8px 0 0; font-size: min(9.4vw, 46px); font-weight: 700; line-height: 1.34; letter-spacing: -.01em; }
-.line blockquote span { display: block; white-space: nowrap; }
+.line blockquote span { display: block; word-break: keep-all; overflow-wrap: anywhere; text-wrap: balance; }
 .said p { margin-top: 6px; font-size: 15px; font-weight: 600; }
 /* On a phone the picture is drawn larger than its frame: the desk runs off the
    right and bottom edges. A wide screen shows all of it. */
@@ -55,7 +55,7 @@ main.home:not(.single) { width: 100%; }
   .on-mint nav { height: 72px; }
   .line { position: relative; min-height: 380px; }
   .said { padding: 54px 0 96px; }
-  .line blockquote { margin-top: 14px; font-size: clamp(40px, 4.6vw, 54px); }
+  .line blockquote { max-width: 50%; margin-top: 14px; font-size: clamp(40px, 4.6vw, 54px); }
   .said p { margin-top: 14px; }
   .line img { position: absolute; bottom: 0; left: 52%; width: max(48%, 560px); min-width: 0; height: auto; margin: 0; }
   .home .ask { display: flex; align-items: center; justify-content: space-between; gap: 32px; padding-top: 34px; }

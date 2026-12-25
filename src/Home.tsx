@@ -44,23 +44,27 @@ export function Home({ onWrite, onCreate, onCompose }: {
       <div className="said">
         <figcaption>哥，过年好！<span>示例</span></figcaption>
         {/* The words of the 剥好的橘子 letter, broken by phrase for large type. */}
-        <blockquote><span>你把橘子</span><span>剥成一瓣一瓣，</span><span>排在我的键盘旁边。</span></blockquote>
+        <blockquote>
+          <span>你把橘子</span>
+          <span>剥成一瓣<wbr />一瓣，</span>
+          <span>排在我的<wbr />键盘<wbr />旁边。</span>
+        </blockquote>
         <p>—— 小七</p>
       </div>
       <img src={desk} width="1440" height="562" alt="桌角上，四瓣剥好的橘子在键盘旁边排成一排，旁边还有一小段橘子皮" />
     </figure>
     <section className="ask">
       <div>
-        <h1>你也记得一件这样的小事吧</h1>
+        <h1>这一刻，你想起了谁？</h1>
       </div>
       <div className="go">
-        <button className="primary" onClick={onWrite}>写一件小事给 TA</button>
+        <button className="primary" onClick={onWrite}>给 TA 写一句</button>
         <button className="look" ref={look} onClick={() => openSample('noodle', { look: true })}>先拆一封看看</button>
       </div>
     </section>
     <YearLetters />
     <section className="others" aria-label="其他做法">
-      <p><button onClick={onCreate}>做一本十五天祝福历</button><span>从初一到元宵，每天拆一封</span></p>
+      <p><button onClick={onCreate}>做一本十五天祝福历</button><span>从初一到元宵，一封也能送</span></p>
       <p><button onClick={onCompose}>写张新春贺卡</button><span>选好封面，定个日子打开</span></p>
     </section>
   </main>

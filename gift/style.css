@@ -220,17 +220,23 @@ nav button {
   max-width: 100%;
 }
 .from.addressed {
+  word-break: keep-all;
   font-size: clamp(17px, 5.8vw, 22px);
   font-weight: 800;
   letter-spacing: 0.04em;
 }
 .postmark {
-  position: absolute;
-  top: 0;
+  position: relative;
+  place-self: start end;
   right: 2%;
+  /* Keep the usual overlap with the art. A larger seal gets its own space. */
+  margin-bottom: calc(-1 * var(--seal));
   z-index: 1;
-  width: 82px;
-  height: 82px;
+  /* Let the seal grow with the lettering in large-text WebViews. */
+  width: max(var(--seal), 5.75em);
+  height: max(var(--seal), 5.75em);
+  white-space: nowrap;
+  background: var(--sun);
   display: grid;
   place-content: center;
   gap: 1px;
@@ -240,7 +246,7 @@ nav button {
     inset 0 0 0 3px var(--sun),
     inset 0 0 0 4px currentColor;
   transform: rotate(-11deg);
-  opacity: 0.82;
+  opacity: 0.94;
   font-size: 12px;
   line-height: 1.25;
   font-weight: 750;
@@ -291,13 +297,19 @@ nav button {
   z-index: -1;
 }
 .stage {
+  --seal: 82px;
+  --art-height: clamp(203px, 32svh, 290px);
   width: 100%;
   flex: 1;
   display: grid;
   place-items: center;
   position: relative;
-  min-height: clamp(203px, 32svh, 290px);
+  grid-template-rows: auto minmax(var(--art-height), 1fr);
   margin: 13px auto 0;
+}
+.stage .spark,
+.stage img {
+  grid-row: 2 / 3;
 }
 .stage:before {
   position: absolute;
@@ -624,7 +636,7 @@ figure {
     margin-top: 8px;
   }
   .stage {
-    min-height: clamp(180px, 32svh, 224px);
+    --art-height: clamp(180px, 32svh, 224px);
   }
   nav {
     min-height: 44px;
@@ -669,7 +681,7 @@ figure {
     font-size: 16px;
   }
   .stage {
-    min-height: 181px;
+    --art-height: 181px;
   }
   .foot {
     gap: 10px;
@@ -1107,17 +1119,17 @@ h1.center,
   overflow-wrap: anywhere;
 }
 .covers {
-  margin-top: 14px;
-  border: 1px solid #dbcbaf;
-  background: #fff5d9;
-  border-radius: 12px;
+  margin-top: 12px;
+}
+.covers + .extras {
+  margin-top: 8px;
 }
 .covers summary {
   display: flex;
   align-items: center;
   gap: 10px;
   min-height: 52px;
-  padding: 4px 12px 4px 8px;
+  padding: 2px 0;
   cursor: pointer;
   list-style: none;
   font-size: 15px;
@@ -1126,14 +1138,31 @@ h1.center,
 .covers summary::-webkit-details-marker {
   display: none;
 }
-.covers summary img {
-  width: 42px;
-  height: 42px;
+.covers .swatch {
+  flex: none;
+  width: 46px;
+  height: 54px;
+  display: grid;
+  place-items: center;
+  background: var(--sun);
+  border-radius: 4px;
+  box-shadow: 0 2px 4px #683a071f;
+  transform: rotate(-4deg);
+}
+.swatch img {
+  width: 100%;
+  height: 40px;
   object-fit: contain;
+}
+.covers small {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 12px;
+  color: #675b51;
 }
 .covers summary b {
   font-weight: 700;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .covers .swap {
   display: inline-flex;
@@ -1149,14 +1178,14 @@ h1.center,
 }
 .cover-grid {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 6px;
-  padding: 2px 8px 10px;
+  grid-template-columns: repeat(auto-fit, minmax(max(44px, 17%), 1fr));
+  gap: 7px;
+  padding: 10px 0 4px;
 }
 .cover-grid button {
-  min-height: 0;
   padding: 3px;
-  border-radius: 10px;
+  border-radius: 8px;
+  background: var(--sun);
   aspect-ratio: 1;
 }
 .cover-grid img {
@@ -1164,9 +1193,9 @@ h1.center,
   height: 100%;
   object-fit: contain;
 }
-.cover-grid [aria-pressed='true'] {
-  background: #fffdf6;
-  box-shadow: inset 0 0 0 2px var(--red);
+.cover-grid [aria-pressed='true']:not(:focus-visible) {
+  box-shadow: inset 0 0 0 2px #fff;
+  outline: 2px solid var(--red);
 }
 
 /* Replying: which line was written for you. */
@@ -1249,8 +1278,12 @@ h1.center,
 }
 .by-link {
   margin-top: 18px;
+  border: 1px solid #dbcbaf;
+  background: #fff5d9;
+  border-radius: 12px;
 }
 .by-link summary {
+  padding: 4px 12px 4px 8px;
   font-weight: 700;
   color: #66381f;
 }

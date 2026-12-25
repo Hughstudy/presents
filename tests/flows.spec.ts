@@ -55,7 +55,7 @@ test('the first screen shows one remembered line and the way to write your own',
   const main = page.locator('main')
   await expect(main.locator('blockquote')).toHaveText('你把橘子剥成一瓣一瓣，排在我的键盘旁边。')
   await expect(main.getByText('示例', { exact: true })).toBeVisible()
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('你也记得一件这样的小事吧')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('这一刻，你想起了谁？')
   // The smallest phones, and a common one inside WeChat's own top and bottom bars.
   for (const [width, height] of [[320, 568], [390, 664], [844, 390], [1280, 800]]) {
     await page.setViewportSize({ width, height })
@@ -64,12 +64,26 @@ test('the first screen shows one remembered line and the way to write your own',
     for (const box of await main.locator('blockquote span').evaluateAll(els => els.map(el => {
       const range = document.createRange()
       range.selectNodeContents(el)
-      return { rows: range.getClientRects().length, right: range.getBoundingClientRect().right }
+      const rows = new Set([...range.getClientRects()].filter(r => r.width).map(r => r.top))
+      return { rows: rows.size, right: range.getBoundingClientRect().right }
     }))) {
       expect(box.rows).toBe(1)
       expect(box.right).toBeLessThanOrEqual(width)
     }
-    if (height > 400) await expect(page.getByRole('button', { name: '写一件小事给 TA' })).toBeInViewport({ ratio: 1 })
+    if (height > 400) await expect(page.locator('.go')).toBeInViewport({ ratio: 1 })
+  }
+  // The picture is cropped by design. Check the quote itself inside that frame.
+  await page.setViewportSize({ width: 320, height: 568 })
+  for (const scale of [1.3, 2]) {
+    expect(await main.locator('blockquote').evaluate((quote, scale) => {
+      const width = quote.getBoundingClientRect()
+      quote.style.fontSize = parseFloat(getComputedStyle(quote).fontSize) * scale + 'px'
+      const range = document.createRange()
+      range.selectNodeContents(quote)
+      const fits = [...range.getClientRects()].every(r => r.left >= width.left - 1 && r.right <= width.right + 1)
+      quote.style.removeProperty('font-size')
+      return fits
+    }, scale)).toBe(true)
   }
   // A letter opened from the first screen comes back to the first screen.
   await page.getByRole('button', { name: '先拆一封看看' }).click()
@@ -107,35 +121,43 @@ test('music started at the foot of the home page is still shown as playing insid
 test('the home page asks for one small thing, and the reader can say which line was theirs', async ({ page, visitor }) => {
   const title = '阿宁给你留了几句话'
   await expect(page.getByRole('button', { name: '做一本十五天祝福历' })).toBeVisible()
-  await page.getByRole('button', { name: '写一件小事给 TA' }).click()
+  await page.getByRole('button', { name: '给 TA 写一句' }).click()
   await expect(page).toHaveURL(/#write$/)
-  await expect(page.getByRole('heading', { name: '去年有没有一个很小的瞬间，你到现在还记得？' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '想跟 TA 说点什么？' })).toBeVisible()
   const memory = page.getByLabel('想对 TA 说的话')
   // A question to jog the memory comes only when asked for, and stays out of the letter.
   await expect(page.locator('#hint')).toBeHidden()
   await page.getByRole('button', { name: '给我个提示' }).click()
-  await expect(page.locator('#hint')).toHaveText('那顿饭，对方偷偷多给了你什么？')
+  await expect(page.locator('#hint')).toHaveText('今天看到什么，让你想起了 TA？')
   await page.getByRole('button', { name: '给我个提示' }).click()
-  await expect(page.locator('#hint')).toHaveText('有哪次陪伴，是你后来才发现的？')
+  await expect(page.locator('#hint')).toHaveText('TA 最近有什么小变化，是你留意到的？')
   await expect(memory).toHaveValue('')
   await memory.fill('新年快乐，万事如意！')
   await expect(page.locator('#nudge')).toHaveText('这一句就够了。想多写一点，也可以。')
   await memory.fill('上次你说只吃一口，最后把我半碗面都吃完了。')
   await expect(page.locator('#nudge')).toBeEmpty()
-  // Only the memory and the name are on screen; the rest waits behind one fold.
+  // The picture follows the text without asking for another field or opening the picker.
+  await expect(page.locator('#covers summary')).toBeVisible()
+  await expect(page.locator('#covers summary')).toContainText('半碗面')
+  await expect(page.locator('#covers img')).toHaveCount(1)
   await expect(page.locator('#compose').locator('input:visible,textarea:visible')).toHaveCount(2)
   await page.getByText('再加一点').click()
-  await page.getByLabel(/其实那天我/).fill('那天其实我心情很差。你没追问，就陪我吃完了。谢谢你。')
+  await page.getByLabel(/还想说的话/).fill('那天其实我心情很差。你没追问，就陪我吃完了。谢谢你。')
   await page.getByRole('button', { name: /包好/ }).click()
   await expect(page.getByRole('alert')).toHaveText('署个名吧，TA 会在封面上看到是谁写的。')
   await page.getByLabel('你的署名').fill('阿宁')
   await page.getByLabel(/写给谁/).fill('小屿')
+  // No additional request is needed to make the sender's first QR image.
+  await page.locator('#covers summary img').evaluate((img: HTMLImageElement) => img.decode())
+  await page.context().setOffline(true)
   await page.getByRole('button', { name: /包好/ }).click()
   await expect(page.getByRole('heading', { name: title })).toBeVisible()
   await page.locator('#strip').click()
   await opened(page)
   await page.getByRole('button', { name: /^送出这/ }).click()
   await expect(page).toHaveTitle(title)
+  await expect(page.locator('#poster-png')).toHaveJSProperty('naturalWidth', 1080)
+  await page.context().setOffline(false)
   const [line, link] = (await page.getByLabel('发到微信的话').inputValue()).split('\n')
   expect(line).toBe(title + '，点开拆：')
   await expect(page).toHaveURL(link)
@@ -193,7 +215,7 @@ async function writeLetter(page: Page) {
 }
 
 test('share is a separate sender history entry and a clean link still opens sealed', async ({page, visitor}) => {
-  await page.getByRole('button', { name: '写一件小事给 TA' }).click()
+  await page.getByRole('button', { name: '给 TA 写一句' }).click()
   const outgoing = await writeLetter(page)
   expect(await page.evaluate(() => history.state)).toEqual({ giftShare: 'write', desk: expect.any(String) })
   await page.goBack()
@@ -214,7 +236,7 @@ test('share is a separate sender history entry and a clean link still opens seal
   await expect(visitor.getByRole('button', { name: '也给小屿写一句' })).toBeVisible()
   await visitor.getByRole('button', { name: '收好啦' }).click()
   await visitor.getByRole('button', { name: '写给别人' }).click()
-  await expect(visitor.getByRole('heading', { name: /去年有没有一个很小的瞬间/ })).toBeVisible()
+  await expect(visitor.getByRole('heading', { name: /想跟 TA 说点什么/ })).toBeVisible()
   await expect(visitor.locator('#to')).toHaveValue('')
   await visitor.getByRole('button', { name: '返回' }).click()
   await visitor.getByRole('button', { name: '也给小屿写一句' }).click()
@@ -249,7 +271,7 @@ test('share is a separate sender history entry and a clean link still opens seal
 })
 
 test('a letter to someone else and one back to the sender never share their words', async ({ page, visitor }) => {
-  await page.getByRole('button', { name: '写一件小事给 TA' }).click()
+  await page.getByRole('button', { name: '给 TA 写一句' }).click()
   await page.locator('#memory').fill('那天你把靠窗的位子让给我。')
   await page.locator('#from').fill('阿宁')
   await page.getByRole('button', { name: /包好/ }).click()
@@ -460,7 +482,7 @@ test('an edit begun after a refresh is kept, and going home never drops unsent w
     return decodeGift(new URL(page.url()).hash)
   }
   const home = page.getByRole('button', { name: '回到首页' })
-  await page.getByRole('button', { name: '写一件小事给 TA' }).click()
+  await page.getByRole('button', { name: '给 TA 写一句' }).click()
   await memory.fill('只给阿白的橘子。')
   await page.locator('#from').fill('小屿')
   await send()
@@ -489,7 +511,7 @@ test('an edit begun after a refresh is kept, and going home never drops unsent w
   // Everything is wrapped now, so leaving asks nothing.
   leave = true
   await home.click()
-  await expect(page.getByRole('heading', { name: '你也记得一件这样的小事吧' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '这一刻，你想起了谁？' })).toBeVisible()
   expect(asked).toHaveLength(1)
 })
 
@@ -532,7 +554,7 @@ test('sharing an earlier envelope does not count newer words in the form as wrap
   await page.goBack()
   await expect(memory).toHaveValue('有花的那张卡片我也留着。')
   await page.getByRole('button', { name: '返回' }).click()
-  await expect(page.getByRole('heading', { name: '你也记得一件这样的小事吧' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '这一刻，你想起了谁？' })).toBeVisible()
   expect(asked).toBe(2)
 })
 
@@ -556,7 +578,7 @@ test('leaving a sample or tapping the site name asks first only when words are u
   // A name alone is not worth a question.
   await memory.fill('')
   await page.getByRole('link', { name: '岁岁有你 首页' }).click()
-  await expect(page.getByRole('heading', { name: '你也记得一件这样的小事吧' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '这一刻，你想起了谁？' })).toBeVisible()
   expect(asked).toHaveLength(2)
 })
 
@@ -590,8 +612,10 @@ test('one suggestion at a time, and the first is about the picture the writer ch
     await page.locator('#covers summary').click()
     await page.locator(`[data-cover=${kind}]`).click()
   }
-  await page.locator('#extras > summary').click()
+  await expect(page.locator('#covers summary')).toContainText('剥好的橘子')
   await cover('scarf')
+  await expect(page.locator('#extras')).not.toHaveAttribute('open')
+  await expect(page.locator('#covers summary')).toBeFocused()
   await expect(hint).toBeEmpty()
   await ask.click()
   await expect(hint).toHaveText('有什么借来的小东西，你一直记到现在？')
@@ -809,6 +833,31 @@ test('a reply rebuilds a lost calendar, and a deleted letter can be collected ag
   await expect(visitor.getByRole('button', { name: /2099-02-05 待开启 阿玲/ })).toBeVisible()
 })
 
+test('one letter on the last day promises only that day, even if copying is blocked', async ({ page, visitor }) => {
+  await page.getByRole('button', { name: '做一本十五天祝福历' }).click()
+  await page.getByRole('button', { name: /送给家人/ }).click()
+  await page.getByLabel('收件人').fill('外婆')
+  await page.getByLabel('你的署名').fill('小七')
+  await page.getByLabel('开始日期').fill('2027-02-06')
+  await page.getByRole('button', { name: '开始写祝福' }).click()
+  await page.locator('button.packet').last().click()
+  await page.getByLabel('祝福内容').fill('给你留了一碗汤圆。')
+  await page.getByRole('button', { name: '放进红包' }).click()
+  await page.getByRole('button', { name: '送出祝福历' }).click()
+  const gift = await shareLink(page)
+  await expect(page.locator('.share')).toContainText('第一封从 2027-02-20')
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: undefined })
+    document.execCommand = () => { throw new Error('copy blocked') }
+  })
+  await page.getByRole('button', { name: '复制文案和链接' }).click()
+  await expect(page.getByText('请长按上面的链接复制')).toBeVisible()
+  await expect(page.locator('.share textarea')).toHaveCount(0)
+  await visitor.goto(gift.href)
+  await expect(visitor.getByText('小七 为你准备了 1 封祝福')).toBeVisible()
+  await expect(visitor.getByText(/第一封从 2027-02-20/)).toBeVisible()
+})
+
 test('a card opens directly from its URL in a different browser', async ({ page, visitor }) => {
   const message = '祝你岁岁平安，常有好事发生！'
   await page.getByRole('button', { name: '写张新春贺卡' }).click()
@@ -972,14 +1021,30 @@ test('keyboard users return to the same date and scroll position with motion red
 
 test('one tear opens the whole letter, and a tap on the way finishes it', async ({ page }) => {
   await page.goto('./#little=lamp')
-  await page.locator('#strip').click()
-  await expect(page.locator('.fold.folding')).toHaveCount(1)
-  await expect(page.locator('.note h1')).toBeFocused()
-  // Only transform and opacity move while it opens.
-  const moved = await page.locator('.fold.folding').evaluate((el) =>
-    el.getAnimations().flatMap((a) => (a.effect as KeyframeEffect).getKeyframes().flatMap((k) => Object.keys(k))))
+  // Observe the real click after the app handles it, before the 905ms cover
+  // can disappear while the browser is waiting for another test command.
+  const strip = page.locator('#strip')
+  const opening = await strip.evaluateHandle(() => {
+    const result = { focused: false, moved: [] as string[], tapped: false }
+    document.addEventListener('click', () => {
+      const folds = document.querySelectorAll('.fold.folding')
+      if (folds.length !== 1) return
+      result.focused = document.activeElement === document.querySelector('.note h1')
+      result.moved = folds[0].getAnimations().flatMap((a) =>
+        (a.effect as KeyframeEffect).getKeyframes().flatMap((k) => Object.keys(k)))
+      const cover = document.querySelector<HTMLElement>('.lift')
+      if (cover) {
+        cover.click()
+        result.tapped = true
+      }
+    }, { once: true })
+    return result
+  })
+  await strip.click()
+  const { focused, moved, tapped } = await opening.jsonValue()
+  expect(tapped).toBe(true)
+  expect(focused).toBe(true)
   expect(new Set(moved.filter((k) => !['offset', 'easing', 'composite', 'computedOffset'].includes(k)))).toEqual(new Set(['transform', 'opacity']))
-  await page.locator('.lift').dispatchEvent('click')
   await expect(page.locator('.lift,.folding,.later')).toHaveCount(0)
   // Nothing to answer and nothing left to open.
   await expect(page.locator('.note h1')).toHaveText(/耳机/)
@@ -998,8 +1063,13 @@ test('one tear opens the whole letter, and a tap on the way finishes it', async 
   await expect(save).toBeFocused()
   // With the cover gone and the letter still unfolding, one press of a button is enough.
   await page.reload()
-  await page.locator('#strip').press('Enter')
-  await page.locator('.fold').evaluate(el => el.getAnimations({ subtree: true }).forEach(a => a.pause()))
+  // Pause during the click generated by Enter, before the fold can finish.
+  await strip.evaluate(() => {
+    document.addEventListener('click', () => {
+      document.querySelector('.fold')!.getAnimations({ subtree: true }).forEach(a => a.pause())
+    }, { once: true })
+  })
+  await strip.press('Enter')
   await expect(page.locator('.lift')).toHaveCount(0)
   await expect(page.locator('.fold.folding')).toHaveCount(1)
   await page.keyboard.press('Tab')
@@ -1367,14 +1437,14 @@ test('a wrapped letter counts as changed when its words move, or its picture, na
   await site.click()
   expect(asked).toBe(3)
   await page.locator('#covers summary').click()
-  await page.locator('[data-cover=noodle]').click()
+  await page.locator('[data-cover=tangerine]').click()
   await page.getByRole('button', { name: /包好/ }).click()
   await page.getByRole('button', { name: '封面换成「我还记得」' }).click()
   await site.click()
   expect(asked).toBe(4)
   await page.getByRole('button', { name: '封面换成「几句话」' }).click()
   await site.click()
-  await expect(page.getByRole('heading', { name: '你也记得一件这样的小事吧' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '这一刻，你想起了谁？' })).toBeVisible()
   expect(asked).toBe(4)
 })
 

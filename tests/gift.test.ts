@@ -342,6 +342,8 @@ test('the cover follows the story until the writer picks one, and ties keep the 
   assert.equal(pickCover('跨年那晚的烟花'), 'firework')
   assert.equal(pickCover('你帮我搬家那天，钥匙落在你车上了'), 'key')
   assert.equal(pickCover('', 'lamp'), 'lamp')
+  assert.equal(pickCover('下次见面，相信你会认出我。', 'tangerine'), 'tangerine')
+  assert.equal(pickCover('楼下的面馆又开了。', 'tangerine'), 'noodle')
   assert.equal(pickCover('那天的事', 'scarf'), 'scarf')
   assert.equal(pickCover('雨', 'umbrella'), 'umbrella')
   for (const story of stories) assert.ok(stories.some(s => s.kind === pickCover(story.memory + story.body)))

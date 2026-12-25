@@ -75,7 +75,7 @@ async function opened(p) {
   await p.locator('.note h1').waitFor()
   await p.locator('.lift,.folding').first().waitFor({ state: 'detached' })
 }
-// Everything optional on the writing page waits behind "再加一点".
+// Optional words on the writing page wait behind "再加一点".
 async function extras(p) {
   if (!(await p.locator('#extras').evaluate((el) => el.open))) await p.locator('#extras > summary').click()
 }
@@ -142,9 +142,9 @@ async function suite(browser, engine, width, height, path) {
     assert.ok(await a.locator('.home .primary').evaluate((el) => el.getBoundingClientRect().bottom <= innerHeight))
   await a.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished)))
   await capture(a, '00-home')
-  assert.equal(await a.title(), '岁岁有你 · 一件我还记得的小事')
-  await a.getByRole('button', { name: '写一件小事给 TA' }).click()
-  await a.getByRole('heading', { name: /去年有没有一个很小的瞬间/ }).waitFor()
+  assert.equal(await a.title(), '岁岁有你 · 想起你了')
+  await a.getByRole('button', { name: '给 TA 写一句' }).click()
+  await a.getByRole('heading', { name: /想跟 TA 说点什么/ }).waitFor()
   assert.equal(new URL(a.url()).hash, '#write')
   assert.equal(await a.locator('.cover-grid img').count(), 0)
   await go(a, 'return')
@@ -191,8 +191,8 @@ async function suite(browser, engine, width, height, path) {
   assert.match(await a.locator('h1').textContent(), /耳机/)
   await go(a, 'write')
   assert.match(await a.locator('#covers summary').textContent(), /留灯/)
-  assert.equal(await a.locator('.panel .small').first().textContent(), '想到一个瞬间，或今天想说的一句，都行。')
-  assert.equal(await a.locator('#hook').getAttribute('placeholder'), '你管这叫一人一半？')
+  assert.equal(await a.locator('.panel .small').first().textContent(), '那天的小事，或今天的一句问候。')
+  assert.equal(await a.locator('#hook').getAttribute('placeholder'), '猜猜我今天碰见了谁？')
   // One question and a name; the optional fields are folded away.
   assert.deepEqual(
     await a.locator('#compose input, #compose textarea').evaluateAll((els) =>
@@ -591,7 +591,7 @@ async function suite(browser, engine, width, height, path) {
     // #write opens straight on the question, nudges stock wishes and matches a cover.
     const writer = await client()
     await writer.goto(base + '#write')
-    await writer.getByRole('heading', { name: /去年有没有一个很小的瞬间/ }).waitFor()
+    await writer.getByRole('heading', { name: /想跟 TA 说点什么/ }).waitFor()
     assert.equal(await writer.locator('#nudge').textContent(), '')
     await writer.locator('#memory').fill('祝你新年快乐，身体健康，万事如意！')
     await writer.getByText('这一句就够了。想多写一点，也可以。').waitFor()
