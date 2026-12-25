@@ -226,13 +226,15 @@ nav button {
   letter-spacing: 0.04em;
 }
 .postmark {
-  position: absolute;
-  top: 0;
+  position: relative;
+  place-self: start end;
   right: 2%;
+  /* Keep the usual overlap with the art. A larger seal gets its own space. */
+  margin-bottom: calc(-1 * var(--seal));
   z-index: 1;
   /* Let the seal grow with the lettering in large-text WebViews. */
-  width: max(82px, 5.75em);
-  height: max(82px, 5.75em);
+  width: max(var(--seal), 5.75em);
+  height: max(var(--seal), 5.75em);
   white-space: nowrap;
   background: var(--sun);
   display: grid;
@@ -295,13 +297,19 @@ nav button {
   z-index: -1;
 }
 .stage {
+  --seal: 82px;
+  --art-height: clamp(203px, 32svh, 290px);
   width: 100%;
   flex: 1;
   display: grid;
   place-items: center;
   position: relative;
-  min-height: clamp(203px, 32svh, 290px);
+  grid-template-rows: auto minmax(var(--art-height), 1fr);
   margin: 13px auto 0;
+}
+.stage .spark,
+.stage img {
+  grid-row: 2 / 3;
 }
 .stage:before {
   position: absolute;
@@ -628,7 +636,7 @@ figure {
     margin-top: 8px;
   }
   .stage {
-    min-height: clamp(180px, 32svh, 224px);
+    --art-height: clamp(180px, 32svh, 224px);
   }
   nav {
     min-height: 44px;
@@ -673,7 +681,7 @@ figure {
     font-size: 16px;
   }
   .stage {
-    min-height: 181px;
+    --art-height: 181px;
   }
   .foot {
     gap: 10px;
