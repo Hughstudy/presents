@@ -1,4 +1,7 @@
 import './style.css'
+// Keep the generator in this lazy letter bundle. WebKit caches a failed
+// import, so a separate fetch at preview or share time can strand the writer.
+import qrcode from 'qrcode-generator'
 import { art } from './art.js'
 import { encodeGift, decodeGift, linkFor, limits } from './link.js'
 import { byKind, stories } from './stories.js'
@@ -731,10 +734,6 @@ function show(key, initial = false) {
   app.innerHTML = { cover, read, finish: end, write, reply: response, save, marked, share, invalid }[key](s)
   window.scrollTo(0, 0)
   if (!initial) app.querySelector('h1').focus({ preventScroll: true })
-  // Fetch only the generator while the sender previews. The image stays local
-  // and can still be made if the connection drops before they tap Share.
-  // WebKit can remember a failed offline import even after reconnecting.
-  if (key === 'cover' && custom && navigator.onLine !== false) loadQR().catch(() => {})
   if (key === 'share') makePoster()
   if (key === 'save' || key === 'marked') {
     const status = document.querySelector('#rendering')
@@ -1246,11 +1245,9 @@ function qrImage(qr, maxWidth, margin = 4) {
   return canvas
 }
 
-const loadQR = () => import('qrcode-generator')
-
 // The names are printed. The QR carries the complete letter URL.
 async function drawCover(s, url) {
-  const [{ default: qrcode }, img] = await Promise.all([loadQR(), loaded(art[s.kind])])
+  const img = await loaded(art[s.kind])
   const qr = qrcode(0, url.length > 500 ? 'L' : 'M')
   qr.addData(url)
   qr.make()

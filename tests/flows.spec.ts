@@ -64,12 +64,26 @@ test('the first screen shows one remembered line and the way to write your own',
     for (const box of await main.locator('blockquote span').evaluateAll(els => els.map(el => {
       const range = document.createRange()
       range.selectNodeContents(el)
-      return { rows: range.getClientRects().length, right: range.getBoundingClientRect().right }
+      const rows = new Set([...range.getClientRects()].filter(r => r.width).map(r => r.top))
+      return { rows: rows.size, right: range.getBoundingClientRect().right }
     }))) {
       expect(box.rows).toBe(1)
       expect(box.right).toBeLessThanOrEqual(width)
     }
     if (height > 400) await expect(page.locator('.go')).toBeInViewport({ ratio: 1 })
+  }
+  // The picture is cropped by design. Check the quote itself inside that frame.
+  await page.setViewportSize({ width: 320, height: 568 })
+  for (const scale of [1.3, 2]) {
+    expect(await main.locator('blockquote').evaluate((quote, scale) => {
+      const width = quote.getBoundingClientRect()
+      quote.style.fontSize = parseFloat(getComputedStyle(quote).fontSize) * scale + 'px'
+      const range = document.createRange()
+      range.selectNodeContents(quote)
+      const fits = [...range.getClientRects()].every(r => r.left >= width.left - 1 && r.right <= width.right + 1)
+      quote.style.removeProperty('font-size')
+      return fits
+    }, scale)).toBe(true)
   }
   // A letter opened from the first screen comes back to the first screen.
   await page.getByRole('button', { name: '先拆一封看看' }).click()
@@ -133,12 +147,17 @@ test('the home page asks for one small thing, and the reader can say which line 
   await expect(page.getByRole('alert')).toHaveText('署个名吧，TA 会在封面上看到是谁写的。')
   await page.getByLabel('你的署名').fill('阿宁')
   await page.getByLabel(/写给谁/).fill('小屿')
+  // No additional request is needed to make the sender's first QR image.
+  await page.locator('#covers summary img').evaluate((img: HTMLImageElement) => img.decode())
+  await page.context().setOffline(true)
   await page.getByRole('button', { name: /包好/ }).click()
   await expect(page.getByRole('heading', { name: title })).toBeVisible()
   await page.locator('#strip').click()
   await opened(page)
   await page.getByRole('button', { name: /^送出这/ }).click()
   await expect(page).toHaveTitle(title)
+  await expect(page.locator('#poster-png')).toHaveJSProperty('naturalWidth', 1080)
+  await page.context().setOffline(false)
   const [line, link] = (await page.getByLabel('发到微信的话').inputValue()).split('\n')
   expect(line).toBe(title + '，点开拆：')
   await expect(page).toHaveURL(link)
@@ -1002,16 +1021,28 @@ test('keyboard users return to the same date and scroll position with motion red
 
 test('one tear opens the whole letter, and a tap on the way finishes it', async ({ page }) => {
   await page.goto('./#little=lamp')
-  await page.locator('#strip').click()
-  // Inspect and tap in the same frame. The cover lasts only 905ms and can
-  // disappear between separate round trips to the browser on a busy runner.
-  const { focused, moved } = await page.locator('.fold.folding').evaluate((el) => {
-    const focused = document.activeElement === document.querySelector('.note h1')
-    const moved = el.getAnimations().flatMap((a) =>
-      (a.effect as KeyframeEffect).getKeyframes().flatMap((k) => Object.keys(k)))
-    document.querySelector<HTMLElement>('.lift')!.click()
-    return { focused, moved }
+  // Observe the real click after the app handles it, before the 905ms cover
+  // can disappear while the browser is waiting for another test command.
+  const strip = page.locator('#strip')
+  const opening = await strip.evaluateHandle(() => {
+    const result = { focused: false, moved: [] as string[], tapped: false }
+    document.addEventListener('click', () => {
+      const folds = document.querySelectorAll('.fold.folding')
+      if (folds.length !== 1) return
+      result.focused = document.activeElement === document.querySelector('.note h1')
+      result.moved = folds[0].getAnimations().flatMap((a) =>
+        (a.effect as KeyframeEffect).getKeyframes().flatMap((k) => Object.keys(k)))
+      const cover = document.querySelector<HTMLElement>('.lift')
+      if (cover) {
+        cover.click()
+        result.tapped = true
+      }
+    }, { once: true })
+    return result
   })
+  await strip.click()
+  const { focused, moved, tapped } = await opening.jsonValue()
+  expect(tapped).toBe(true)
   expect(focused).toBe(true)
   expect(new Set(moved.filter((k) => !['offset', 'easing', 'composite', 'computedOffset'].includes(k)))).toEqual(new Set(['transform', 'opacity']))
   await expect(page.locator('.lift,.folding,.later')).toHaveCount(0)

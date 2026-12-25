@@ -44,7 +44,11 @@ export function Home({ onWrite, onCreate, onCompose }: {
       <div className="said">
         <figcaption>哥，过年好！<span>示例</span></figcaption>
         {/* The words of the 剥好的橘子 letter, broken by phrase for large type. */}
-        <blockquote><span>你把橘子</span><span>剥成一瓣一瓣，</span><span>排在我的键盘旁边。</span></blockquote>
+        <blockquote>
+          <span>你把橘子</span>
+          <span>剥成一瓣<wbr />一瓣，</span>
+          <span>排在我的<wbr />键盘<wbr />旁边。</span>
+        </blockquote>
         <p>—— 小七</p>
       </div>
       <img src={desk} width="1440" height="562" alt="桌角上，四瓣剥好的橘子在键盘旁边排成一排，旁边还有一小段橘子皮" />
