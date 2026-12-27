@@ -1,8 +1,8 @@
 # 贺卡与数字礼物研究笔记
 
-[PRD 讨论入口](README.md) · [产品架构](architecture.md) · [验证顺序](roadmap.md)
+[PRD 讨论入口](README.md) · [产品架构](architecture.md) · [验证顺序](roadmap.md) · [讨论沿革](#附录-讨论沿革)
 
-**讨论资料 · 2026-12-26**　先看人们怎样表达和收礼，再对照已有产品，最后用反例检查方案。下文的「建议」都是待验证的推论。论文描述特定情境，产品文档说明已有做法，二者都不能替代「岁岁有你」的用户试用。
+**讨论资料**　从表达、创作、收礼到微信交付，按要解决的问题查阅来源。下文的「建议」都是待验证的推论。论文描述特定情境，产品文档说明已有做法，二者都不能替代「岁岁有你」的用户试用。
 
 ## 怎样让人觉得这是自己做的
 
@@ -61,3 +61,26 @@
 - [GOV.UK 核对与修改模式](https://design-system.service.gov.uk/patterns/check-answers/)建议返回时带回已填内容。借鉴到[预览与修改](pages.md#状态与反馈)时，只保留用户已经决定的内容，避免把创作变成核对表。
 - [GOV.UK 原型阶段](https://www.gov.uk/service-manual/agile-delivery/how-the-alpha-phase-works)与[主持式可用性测试](https://www.gov.uk/service-manual/user-research/using-moderated-usability-testing)帮助选择最有风险的假设，设计不暗示答案的任务。[版本建议](roadmap.md)据此提出验证顺序，仍需用户试用。
 - 中文排版、无障碍及浏览器能力分别随[视觉设计](visual.md)和[技术验收](acceptance.md)维护。它们约束作品能否被顺利使用，审美和情感效果需要另外评审。
+
+
+## 微信与上线核对
+
+| 核对资料 | 对当前方案有什么影响 | 不能据此认定什么 |
+| --- | --- | --- |
+| [微信团队的页面类型定义](https://github.com/wechat-miniprogram/api-typings/blob/master/types/wx/lib.wx.page.d.ts) | 转发内容可指定标题、路径和图片。默认截图存在提前露出内容的风险。应单独检查聊天封面与直达作品。 | 发起转发无法用来证明对方已收到或已读。 |
+| [微信团队的 API 类型定义](https://github.com/wechat-miniprogram/api-typings/blob/master/types/wx/lib.wx.api.d.ts) | 关注本地存储、私密消息校验和隐私授权等能力。若拟限制访问范围，需单独设计与实测。 | 本机存储不等于跨设备保存，普通分享也不能保证仅指定对象可见。 |
+| [腾讯云开发新手指引](https://cloud.tencent.com/document/product/876/56375)与[小程序接入说明](https://docs.cloudbase.net/quick-start/frameworks/wechat-miniprogram) | 无需自购服务器也可以评估数据库和云函数。接入需小程序 AppID 及云环境。 | 仍涉及后端、费用和用户内容处理。技术可选不代表已同意使用。 |
+| [工信部备案通知](https://www.miit.gov.cn/zwgk/zcwj/wjfb/tz/art/2023/art_920db564162e4312916a01bed6540ad8.html)及[个人信息保护法](https://www.cac.gov.cn/2021-08/20/c_1631050028355286.htm) | 发布前按主体与实际服务核对适用备案事项，梳理最小必要信息、用途、保存期限及删除方式。 | 尚未完成具体主体的备案、服务类目、内容安全和隐私审核。 |
+
+以上资料支持[技术与验收](acceptance.md)中的检查。上线前仍需结合平台当时的文档、账号权限和真机结果重新核对。
+
+---
+
+## 附录 讨论沿革
+
+### 2026-12-26 · 研究如何进入 PRD
+
+- 第一轮对照贺卡、感谢表达与定制研究，保留直接选用的价值。第二轮从数字礼物与现有产品找反例，区分作品惊喜和关系中的心意。第三轮从收礼人倒推，补充预览、误转发与跨设备验收。
+- 小程序讨论增加微信团队的接口定义、云开发与上线核对资料。研究发现、产品假设和实测结果分开管理。未把论文中的样本比例或其他产品的做法写成本项目的转化目标。
+
+[查看整理前全文](https://github.com/Hughstudy/presents/blob/e986e114532182fd0793f168b79e31a81d3eaab2/docs/prd/research.md)
