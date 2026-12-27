@@ -1,0 +1,248 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1233 954" width="1233" height="954" role="img" aria-labelledby="name desc">
+  <title id="name">把话折起来 · 关键帧标注</title>
+  <desc id="desc">从可选用的示例到纸花，再到完整展开的原句。底部比较纸花与纸船两种折法。设计标尺为 375 逻辑像素。</desc>
+  <defs>
+    <linearGradient id="paperRed" x1="0%" y1="0%" x2="100%" y2="60%">
+      <stop stop-color="#FBD4AD"/>
+      <stop offset="1" stop-color="#DA7155"/>
+    </linearGradient>
+    <linearGradient id="ivory" x1="0%" y1="0%" x2="85%" y2="100%">
+      <stop stop-color="#FFFDF7"/>
+      <stop offset=".7" stop-color="#FFF9EF"/>
+      <stop offset="1" stop-color="#FBF2E2"/>
+    </linearGradient>
+  </defs>
+  <rect x="0" y="0" width="1233" height="954" rx="0" fill="#FFFEFA" stroke="none"/>
+  <text x="30" y="43" font-family="'Noto Serif CJK SC','Songti SC','SimSun',serif" font-size="24" fill="#234F45" text-anchor="start" font-weight="bold">把话折起来</text>
+  <text x="1203" y="41" font-family="'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif" font-size="15" fill="#625E54" text-anchor="end" font-weight="normal">关键帧标注   /   375 px   ·   不含系统栏</text>
+  <text x="30" y="93" font-family="'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif" font-size="18" fill="#292823" text-anchor="start" font-weight="bold">第一眼 · S0</text>
+  <text x="429" y="93" font-family="'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif" font-size="18" fill="#292823" text-anchor="start" font-weight="bold">折好 · R0</text>
+  <text x="828" y="93" font-family="'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif" font-size="18" fill="#292823" text-anchor="start" font-weight="bold">读完 · R1</text>
+  <g transform="translate(30 116) scale(1)">
+    <rect x="0" y="0" width="375" height="664" rx="16" fill="#F4F1E9" stroke="#DBD8D1"/>
+    <text x="187.5" y="41" font-family="'Noto Serif CJK SC','Songti SC','SimSun',serif" font-size="16" fill="#292823" text-anchor="middle" font-weight="bold">岁岁有你</text>
+    <rect x="24" y="84" width="331" height="405" rx="2" fill="#E5DECF" stroke="none"/>
+    <rect x="22" y="80" width="331" height="405" rx="2" fill="url(#ivory)" stroke="#E8DFCE"/>
+    <path d="M22 80L97 80 22 155Z M353 485L278 485 353 410Z" fill="#FAEAD9"/>
+    <path d="M22 155 L97 80 M278 485L353 410 M22 224L166 80 M353 341L209 485" stroke="#EDE4D6" fill="none"/>
+    <path d="M22 155L97 80 M278 485L353 410" stroke="#D8C4AB" fill="none"/>
+    <g transform="translate(309 442) scale(0.164)">
+      <g transform="rotate(31)">
+        <g transform="rotate(0)">
+          <path d="M0 0 L-42 -43 -32 -98 0 -75 46 -103 52 -40 Z" fill="url(#paperRed)"/>
+          <path d="M0 0 L0 -75 46 -103 25 -43 Z" fill="#D26D56"/>
+          <path d="M0 0 L-32 -98 0 -75Z" fill="#FFE3C5"/>
+          <path d="M0 0 L25 -43 52 -40Z" fill="#9F3E2D"/>
+          <path d="M46 -103 L52 -40 25 -43Z" fill="#E89475"/>
+          <path d="M0 0 L-42 -43 -32 -98Z" fill="#F2AC8E"/>
+          <path d="M0 0L-32 -98 M0 0L46 -103" stroke="#FFDEBF" stroke-width=".85" fill="none"/>
+        </g>
+        <g transform="rotate(90)">
+          <path d="M0 0 L-42 -43 -32 -98 0 -75 46 -103 52 -40 Z" fill="url(#paperRed)"/>
+          <path d="M0 0 L0 -75 46 -103 25 -43 Z" fill="#D26D56"/>
+          <path d="M0 0 L-32 -98 0 -75Z" fill="#FFE3C5"/>
+          <path d="M0 0 L25 -43 52 -40Z" fill="#9F3E2D"/>
+          <path d="M46 -103 L52 -40 25 -43Z" fill="#E89475"/>
+          <path d="M0 0 L-42 -43 -32 -98Z" fill="#F2AC8E"/>
+          <path d="M0 0L-32 -98 M0 0L46 -103" stroke="#FFDEBF" stroke-width=".85" fill="none"/>
+        </g>
+        <g transform="rotate(180)">
+          <path d="M0 0 L-42 -43 -32 -98 0 -75 46 -103 52 -40 Z" fill="url(#paperRed)"/>
+          <path d="M0 0 L0 -75 46 -103 25 -43 Z" fill="#D26D56"/>
+          <path d="M0 0 L-32 -98 0 -75Z" fill="#FFE3C5"/>
+          <path d="M0 0 L25 -43 52 -40Z" fill="#9F3E2D"/>
+          <path d="M46 -103 L52 -40 25 -43Z" fill="#E89475"/>
+          <path d="M0 0 L-42 -43 -32 -98Z" fill="#F2AC8E"/>
+          <path d="M0 0L-32 -98 M0 0L46 -103" stroke="#FFDEBF" stroke-width=".85" fill="none"/>
+        </g>
+        <g transform="rotate(270)">
+          <path d="M0 0 L-42 -43 -32 -98 0 -75 46 -103 52 -40 Z" fill="url(#paperRed)"/>
+          <path d="M0 0 L0 -75 46 -103 25 -43 Z" fill="#D26D56"/>
+          <path d="M0 0 L-32 -98 0 -75Z" fill="#FFE3C5"/>
+          <path d="M0 0 L25 -43 52 -40Z" fill="#9F3E2D"/>
+          <path d="M46 -103 L52 -40 25 -43Z" fill="#E89475"/>
+          <path d="M0 0 L-42 -43 -32 -98Z" fill="#F2AC8E"/>
+          <path d="M0 0L-32 -98 M0 0L46 -103" stroke="#FFDEBF" stroke-width=".85" fill="none"/>
+        </g>
+        <path d="M0 -20 20 0 0 20 -20 0Z" fill="#B7672A"/>
+        <path d="M0 -20 20 0 -20 0Z" fill="#F1BC62"/>
+        <path d="M0 -20 0 0 -20 0Z" fill="#FFE4A4"/>
+      </g>
+    </g>
+    <text x="188" y="262" font-family="'Noto Serif CJK SC','Songti SC','SimSun',serif" font-size="28" fill="#292823" text-anchor="middle" font-weight="normal">我随口一说，</text>
+    <text x="188" y="312" font-family="'Noto Serif CJK SC','Songti SC','SimSun',serif" font-size="28" fill="#292823" text-anchor="middle" font-weight="normal">你却记得那么认真。</text>
+    <text x="188" y="134" font-family="'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif" font-size="14" fill="#625E54" text-anchor="middle" font-weight="normal">示例</text>
+    <text x="264" y="448" font-family="'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif" font-size="14" fill="#234F45" text-anchor="middle" font-weight="normal">试折</text>
+    <rect x="22" y="511" width="202" height="48" rx="24" fill="#234F45" stroke="#234F45"/>
+    <text x="123" y="541" font-family="'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif" font-size="16" fill="white" text-anchor="middle" font-weight="normal">用这句</text>
+    <rect x="236" y="511" width="117" height="48" rx="24" fill="none" stroke="#ACB7AC"/>
+    <text x="294.5" y="541" font-family="'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif" font-size="16" fill="#234F45" text-anchor="middle" font-weight="normal">自己写</text>
+    <text x="187.5" y="598" font-family="'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif" font-size="16" fill="#234F45" text-anchor="middle" font-weight="normal">我想好好地谢谢你</text>
+    <text x="187.5" y="638" font-family="'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif" font-size="13" fill="#625E54" text-anchor="middle" font-weight="normal">都能发成品图、当面拆。精选原句还能发互动卡。</text>
+  </g>
+  <g transform="translate(429 116) scale(1)">
+    <rect x="0" y="0" width="375" height="664" rx="16" fill="#F4F1E9" stroke="#DBD8D1"/>
+    <text x="187.5" y="41" font-family="'Noto Serif CJK SC','Songti SC','SimSun',serif" font-size="16" fill="#292823" text-anchor="middle" font-weight="bold">岁岁有你</text>
+    <ellipse cx="189" cy="411" rx="72" ry="5" fill="#EAE5DC"/>
+    <g transform="translate(187 271) scale(1.1)">
+      <g transform="rotate(31)">
+        <g transform="rotate(0)">
+          <path d="M0 0 L-42 -43 -32 -98 0 -75 46 -103 52 -40 Z" fill="url(#paperRed)"/>
+          <path d="M0 0 L0 -75 46 -103 25 -43 Z" fill="#D26D56"/>
+          <path d="M0 0 L-32 -98 0 -75Z" fill="#FFE3C5"/>
+          <path d="M0 0 L25 -43 52 -40Z" fill="#9F3E2D"/>
+          <path d="M46 -103 L52 -40 25 -43Z" fill="#E89475"/>
+          <path d="M0 0 L-42 -43 -32 -98Z" fill="#F2AC8E"/>
+          <path d="M0 0L-32 -98 M0 0L46 -103" stroke="#FFDEBF" stroke-width=".85" fill="none"/>
+        </g>
+        <g transform="rotate(90)">
+          <path d="M0 0 L-42 -43 -32 -98 0 -75 46 -103 52 -40 Z" fill="url(#paperRed)"/>
+          <path d="M0 0 L0 -75 46 -103 25 -43 Z" fill="#D26D56"/>
+          <path d="M0 0 L-32 -98 0 -75Z" fill="#FFE3C5"/>
+          <path d="M0 0 L25 -43 52 -40Z" fill="#9F3E2D"/>
+          <path d="M46 -103 L52 -40 25 -43Z" fill="#E89475"/>
+          <path d="M0 0 L-42 -43 -32 -98Z" fill="#F2AC8E"/>
+          <path d="M0 0L-32 -98 M0 0L46 -103" stroke="#FFDEBF" stroke-width=".85" fill="none"/>
+        </g>
+        <g transform="rotate(180)">
+          <path d="M0 0 L-42 -43 -32 -98 0 -75 46 -103 52 -40 Z" fill="url(#paperRed)"/>
+          <path d="M0 0 L0 -75 46 -103 25 -43 Z" fill="#D26D56"/>
+          <path d="M0 0 L-32 -98 0 -75Z" fill="#FFE3C5"/>
+          <path d="M0 0 L25 -43 52 -40Z" fill="#9F3E2D"/>
+          <path d="M46 -103 L52 -40 25 -43Z" fill="#E89475"/>
+          <path d="M0 0 L-42 -43 -32 -98Z" fill="#F2AC8E"/>
+          <path d="M0 0L-32 -98 M0 0L46 -103" stroke="#FFDEBF" stroke-width=".85" fill="none"/>
+        </g>
+        <g transform="rotate(270)">
+          <path d="M0 0 L-42 -43 -32 -98 0 -75 46 -103 52 -40 Z" fill="url(#paperRed)"/>
+          <path d="M0 0 L0 -75 46 -103 25 -43 Z" fill="#D26D56"/>
+          <path d="M0 0 L-32 -98 0 -75Z" fill="#FFE3C5"/>
+          <path d="M0 0 L25 -43 52 -40Z" fill="#9F3E2D"/>
+          <path d="M46 -103 L52 -40 25 -43Z" fill="#E89475"/>
+          <path d="M0 0 L-42 -43 -32 -98Z" fill="#F2AC8E"/>
+          <path d="M0 0L-32 -98 M0 0L46 -103" stroke="#FFDEBF" stroke-width=".85" fill="none"/>
+        </g>
+        <path d="M0 -20 20 0 0 20 -20 0Z" fill="#B7672A"/>
+        <path d="M0 -20 20 0 -20 0Z" fill="#F1BC62"/>
+        <path d="M0 -20 0 0 -20 0Z" fill="#FFE4A4"/>
+      </g>
+    </g>
+    <rect x="66" y="511" width="243" height="48" rx="24" fill="#234F45" stroke="#234F45"/>
+    <text x="187.5" y="541" font-family="'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif" font-size="16" fill="white" text-anchor="middle" font-weight="normal">拆开</text>
+    <text x="187.5" y="598" font-family="'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif" font-size="16" fill="#234F45" text-anchor="middle" font-weight="normal">直接读</text>
+  </g>
+  <g transform="translate(828 116) scale(1)">
+    <rect x="0" y="0" width="375" height="664" rx="16" fill="#F4F1E9" stroke="#DBD8D1"/>
+    <text x="187.5" y="41" font-family="'Noto Serif CJK SC','Songti SC','SimSun',serif" font-size="16" fill="#292823" text-anchor="middle" font-weight="bold">岁岁有你</text>
+    <rect x="24" y="84" width="331" height="405" rx="2" fill="#E5DECF" stroke="none"/>
+    <rect x="22" y="80" width="331" height="405" rx="2" fill="url(#ivory)" stroke="#E8DFCE"/>
+    <path d="M22 80L97 80 22 155Z M353 485L278 485 353 410Z" fill="#FAEAD9"/>
+    <path d="M22 155 L97 80 M278 485L353 410 M22 224L166 80 M353 341L209 485" stroke="#EDE4D6" fill="none"/>
+    <path d="M22 155L97 80 M278 485L353 410" stroke="#D8C4AB" fill="none"/>
+    <g transform="translate(309 442) scale(0.164)">
+      <g transform="rotate(31)">
+        <g transform="rotate(0)">
+          <path d="M0 0 L-42 -43 -32 -98 0 -75 46 -103 52 -40 Z" fill="url(#paperRed)"/>
+          <path d="M0 0 L0 -75 46 -103 25 -43 Z" fill="#D26D56"/>
+          <path d="M0 0 L-32 -98 0 -75Z" fill="#FFE3C5"/>
+          <path d="M0 0 L25 -43 52 -40Z" fill="#9F3E2D"/>
+          <path d="M46 -103 L52 -40 25 -43Z" fill="#E89475"/>
+          <path d="M0 0 L-42 -43 -32 -98Z" fill="#F2AC8E"/>
+          <path d="M0 0L-32 -98 M0 0L46 -103" stroke="#FFDEBF" stroke-width=".85" fill="none"/>
+        </g>
+        <g transform="rotate(90)">
+          <path d="M0 0 L-42 -43 -32 -98 0 -75 46 -103 52 -40 Z" fill="url(#paperRed)"/>
+          <path d="M0 0 L0 -75 46 -103 25 -43 Z" fill="#D26D56"/>
+          <path d="M0 0 L-32 -98 0 -75Z" fill="#FFE3C5"/>
+          <path d="M0 0 L25 -43 52 -40Z" fill="#9F3E2D"/>
+          <path d="M46 -103 L52 -40 25 -43Z" fill="#E89475"/>
+          <path d="M0 0 L-42 -43 -32 -98Z" fill="#F2AC8E"/>
+          <path d="M0 0L-32 -98 M0 0L46 -103" stroke="#FFDEBF" stroke-width=".85" fill="none"/>
+        </g>
+        <g transform="rotate(180)">
+          <path d="M0 0 L-42 -43 -32 -98 0 -75 46 -103 52 -40 Z" fill="url(#paperRed)"/>
+          <path d="M0 0 L0 -75 46 -103 25 -43 Z" fill="#D26D56"/>
+          <path d="M0 0 L-32 -98 0 -75Z" fill="#FFE3C5"/>
+          <path d="M0 0 L25 -43 52 -40Z" fill="#9F3E2D"/>
+          <path d="M46 -103 L52 -40 25 -43Z" fill="#E89475"/>
+          <path d="M0 0 L-42 -43 -32 -98Z" fill="#F2AC8E"/>
+          <path d="M0 0L-32 -98 M0 0L46 -103" stroke="#FFDEBF" stroke-width=".85" fill="none"/>
+        </g>
+        <g transform="rotate(270)">
+          <path d="M0 0 L-42 -43 -32 -98 0 -75 46 -103 52 -40 Z" fill="url(#paperRed)"/>
+          <path d="M0 0 L0 -75 46 -103 25 -43 Z" fill="#D26D56"/>
+          <path d="M0 0 L-32 -98 0 -75Z" fill="#FFE3C5"/>
+          <path d="M0 0 L25 -43 52 -40Z" fill="#9F3E2D"/>
+          <path d="M46 -103 L52 -40 25 -43Z" fill="#E89475"/>
+          <path d="M0 0 L-42 -43 -32 -98Z" fill="#F2AC8E"/>
+          <path d="M0 0L-32 -98 M0 0L46 -103" stroke="#FFDEBF" stroke-width=".85" fill="none"/>
+        </g>
+        <path d="M0 -20 20 0 0 20 -20 0Z" fill="#B7672A"/>
+        <path d="M0 -20 20 0 -20 0Z" fill="#F1BC62"/>
+        <path d="M0 -20 0 0 -20 0Z" fill="#FFE4A4"/>
+      </g>
+    </g>
+    <text x="188" y="262" font-family="'Noto Serif CJK SC','Songti SC','SimSun',serif" font-size="28" fill="#292823" text-anchor="middle" font-weight="normal">我随口一说，</text>
+    <text x="188" y="312" font-family="'Noto Serif CJK SC','Songti SC','SimSun',serif" font-size="28" fill="#292823" text-anchor="middle" font-weight="normal">你却记得那么认真。</text>
+    <text x="187.5" y="550" font-family="'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif" font-size="15" fill="#234F45" text-anchor="middle" font-weight="normal">再看一次</text>
+    <text x="187.5" y="638" font-family="'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif" font-size="14" fill="#625E54" text-anchor="middle" font-weight="normal">我也做一份</text>
+  </g>
+  <path d="M30 815H1203" stroke="#DFDBD0"/>
+  <g transform="translate(86 879) scale(0.42)">
+    <g transform="rotate(31)">
+      <g transform="rotate(0)">
+        <path d="M0 0 L-42 -43 -32 -98 0 -75 46 -103 52 -40 Z" fill="url(#paperRed)"/>
+        <path d="M0 0 L0 -75 46 -103 25 -43 Z" fill="#D26D56"/>
+        <path d="M0 0 L-32 -98 0 -75Z" fill="#FFE3C5"/>
+        <path d="M0 0 L25 -43 52 -40Z" fill="#9F3E2D"/>
+        <path d="M46 -103 L52 -40 25 -43Z" fill="#E89475"/>
+        <path d="M0 0 L-42 -43 -32 -98Z" fill="#F2AC8E"/>
+        <path d="M0 0L-32 -98 M0 0L46 -103" stroke="#FFDEBF" stroke-width=".85" fill="none"/>
+      </g>
+      <g transform="rotate(90)">
+        <path d="M0 0 L-42 -43 -32 -98 0 -75 46 -103 52 -40 Z" fill="url(#paperRed)"/>
+        <path d="M0 0 L0 -75 46 -103 25 -43 Z" fill="#D26D56"/>
+        <path d="M0 0 L-32 -98 0 -75Z" fill="#FFE3C5"/>
+        <path d="M0 0 L25 -43 52 -40Z" fill="#9F3E2D"/>
+        <path d="M46 -103 L52 -40 25 -43Z" fill="#E89475"/>
+        <path d="M0 0 L-42 -43 -32 -98Z" fill="#F2AC8E"/>
+        <path d="M0 0L-32 -98 M0 0L46 -103" stroke="#FFDEBF" stroke-width=".85" fill="none"/>
+      </g>
+      <g transform="rotate(180)">
+        <path d="M0 0 L-42 -43 -32 -98 0 -75 46 -103 52 -40 Z" fill="url(#paperRed)"/>
+        <path d="M0 0 L0 -75 46 -103 25 -43 Z" fill="#D26D56"/>
+        <path d="M0 0 L-32 -98 0 -75Z" fill="#FFE3C5"/>
+        <path d="M0 0 L25 -43 52 -40Z" fill="#9F3E2D"/>
+        <path d="M46 -103 L52 -40 25 -43Z" fill="#E89475"/>
+        <path d="M0 0 L-42 -43 -32 -98Z" fill="#F2AC8E"/>
+        <path d="M0 0L-32 -98 M0 0L46 -103" stroke="#FFDEBF" stroke-width=".85" fill="none"/>
+      </g>
+      <g transform="rotate(270)">
+        <path d="M0 0 L-42 -43 -32 -98 0 -75 46 -103 52 -40 Z" fill="url(#paperRed)"/>
+        <path d="M0 0 L0 -75 46 -103 25 -43 Z" fill="#D26D56"/>
+        <path d="M0 0 L-32 -98 0 -75Z" fill="#FFE3C5"/>
+        <path d="M0 0 L25 -43 52 -40Z" fill="#9F3E2D"/>
+        <path d="M46 -103 L52 -40 25 -43Z" fill="#E89475"/>
+        <path d="M0 0 L-42 -43 -32 -98Z" fill="#F2AC8E"/>
+        <path d="M0 0L-32 -98 M0 0L46 -103" stroke="#FFDEBF" stroke-width=".85" fill="none"/>
+      </g>
+      <path d="M0 -20 20 0 0 20 -20 0Z" fill="#B7672A"/>
+      <path d="M0 -20 20 0 -20 0Z" fill="#F1BC62"/>
+      <path d="M0 -20 0 0 -20 0Z" fill="#FFE4A4"/>
+    </g>
+  </g>
+  <text x="155" y="868" font-family="'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif" font-size="18" fill="#292823" text-anchor="start" font-weight="bold">纸花   /   四向打开</text>
+  <text x="155" y="901" font-family="'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif" font-size="16" fill="#625E54" text-anchor="start" font-weight="normal">四片从中心向外舒展，花痕留在纸角。</text>
+  <g transform="translate(689 888) scale(0.45)">
+    <path d="M-128 0 L-9 -24 128 0 76 54 -76 54Z" fill="#204E57"/>
+    <path d="M-77 0 L-11 -98 -13 14Z" fill="#8CAEA9"/>
+    <path d="M-11 -98 L73 12 -13 14Z" fill="#C4DCD2"/>
+    <path d="M-11 -98 L-42 6 -13 14Z" fill="#F3F3DC"/>
+    <path d="M-128 0 L-39 7 128 0 76 54 -76 54Z" fill="#518389"/>
+    <path d="M-128 0 L-39 7 76 54Z" fill="#A7C4B7"/>
+    <path d="M-76 54 L128 0 76 54Z" fill="#336568"/>
+    <path d="M-76 54 L128 0" stroke="#F0EBCD" fill="none"/>
+  </g>
+  <text x="781" y="868" font-family="'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif" font-size="18" fill="#292823" text-anchor="start" font-weight="bold">纸船   /   横向铺开</text>
+  <text x="781" y="901" font-family="'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif" font-size="16" fill="#625E54" text-anchor="start" font-weight="normal">船舷向两侧展开，帆线留在纸角。</text>
+</svg>

@@ -72,6 +72,16 @@
 | [腾讯云开发新手指引](https://cloud.tencent.com/document/product/876/56375)与[小程序接入说明](https://docs.cloudbase.net/quick-start/frameworks/wechat-miniprogram) | 无需自购服务器也可以评估数据库和云函数。接入需小程序 AppID 及云环境。 | 仍涉及后端、费用和用户内容处理。技术可选不代表已同意使用。 |
 | [工信部备案通知](https://www.miit.gov.cn/zwgk/zcwj/wjfb/tz/art/2023/art_920db564162e4312916a01bed6540ad8.html)及[个人信息保护法](https://www.cac.gov.cn/2021-08/20/c_1631050028355286.htm) | 发布前按主体与实际服务核对适用备案事项，梳理最小必要信息、用途、保存期限及删除方式。 | 尚未完成具体主体的备案、服务类目、内容安全和隐私审核。 |
 
+### 首件作品的接口核对
+
+| 依据 | 在方案里的用法 | 需要实测 |
+| --- | --- | --- |
+| [微信团队页面类型定义，ICustomShareContent](https://github.com/wechat-miniprogram/api-typings/blob/master/types/wx/lib.wx.page.d.ts) | 独立指定标题、以斜线开头的路径和 5∶4 的本地封面。提前生成两张封面，避免默认截图 | 实际裁切、热启动、按钮及菜单入口，检查改字后不会发出上一版 |
+| [微信团队 API 定义，CanvasToTempFilePathOption 和 ShowShareImageMenuOption](https://github.com/wechat-miniprogram/api-typings/blob/master/types/wx/lib.wx.api.d.ts) | 由画布生成 PNG，传本地临时路径给图片菜单。类型定义记录基础库 3.8.2 起入口选项默认行为有变化，显式设置 `needShowEntrance: false` | 确认图片没有附带编辑页入口，核对不同手机、压缩、取消及不支持时的处理 |
+| [微信团队 API 定义，hideShareMenu、saveImageToPhotosAlbum 和 getEnterOptionsSync](https://github.com/wechat-miniprogram/api-typings/blob/master/types/wx/lib.wx.api.d.ts) | 页面菜单与按钮分别检查。相册保存由用户另行点选。新卡进入时核对本次入口与原页面的状态 | 菜单行为、新卡热启动、保存拒绝或不支持。用当前客户端复测后才承诺可用 |
+
+检索日期为 2026-12-26。接口类型是技术设计线索，无法替代真机、开发者后台或实际上架审核。接口行为可能随基础库和客户端变化。未引入托管后端。
+
 以上资料支持[技术与验收](acceptance.md)中的检查。上线前仍需结合平台当时的文档、账号权限和真机结果重新核对。
 
 ---
@@ -84,3 +94,7 @@
 - 小程序讨论增加微信团队的接口定义、云开发与上线核对资料。研究发现、产品假设和实测结果分开管理。未把论文中的样本比例或其他产品的做法写成本项目的转化目标。
 
 [查看整理前全文](https://github.com/Hughstudy/presents/blob/e986e114532182fd0793f168b79e31a81d3eaab2/docs/prd/research.md)
+
+### 2026-12-26 · 微信交付核对
+
+补入纸艺成品图、互动卡封面与热启动相关的接口核对项。保留既有论文、案例及平台边界，接口说明不作为两台设备通过的证据。 [调整前全文](https://github.com/Hughstudy/presents/blob/6358ba581783bc1bf677d29e159a6f03d958eb8a/docs/prd/research.md)

@@ -1,0 +1,162 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1233 954" width="1233" height="954" role="img" aria-labelledby="name desc">
+  <title id="name">自写稿与成品图 · 关键帧标注</title>
+  <desc id="desc">将随口一说改成随口一提，折成船，最后导出不含界面元素的成品图。</desc>
+  <defs>
+    <linearGradient id="paperRed" x1="0%" y1="0%" x2="100%" y2="60%">
+      <stop stop-color="#FBD4AD"/>
+      <stop offset="1" stop-color="#DA7155"/>
+    </linearGradient>
+    <linearGradient id="ivory" x1="0%" y1="0%" x2="85%" y2="100%">
+      <stop stop-color="#FFFDF7"/>
+      <stop offset=".7" stop-color="#FFF9EF"/>
+      <stop offset="1" stop-color="#FBF2E2"/>
+    </linearGradient>
+  </defs>
+  <rect x="0" y="0" width="1233" height="954" rx="0" fill="#FFFEFA" stroke="none"/>
+  <text x="30" y="43" font-family="'Noto Serif CJK SC','Songti SC','SimSun',serif" font-size="24" fill="#234F45" text-anchor="start" font-weight="bold">改字之后，纸船还在</text>
+  <text x="1203" y="41" font-family="'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif" font-size="15" fill="#625E54" text-anchor="end" font-weight="normal">关键帧标注   /   375 px   ·   不含系统栏</text>
+  <text x="30" y="93" font-family="'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif" font-size="18" fill="#292823" text-anchor="start" font-weight="bold">改了一个字 · S2</text>
+  <text x="429" y="93" font-family="'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif" font-size="18" fill="#292823" text-anchor="start" font-weight="bold">折成一只船 · S3</text>
+  <text x="828" y="93" font-family="'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif" font-size="18" fill="#292823" text-anchor="start" font-weight="bold">实际要发送的图 · S4</text>
+  <g transform="translate(30 116) scale(1)">
+    <rect x="0" y="0" width="375" height="664" rx="16" fill="#F4F1E9" stroke="#DBD8D1"/>
+    <text x="187.5" y="41" font-family="'Noto Serif CJK SC','Songti SC','SimSun',serif" font-size="16" fill="#292823" text-anchor="middle" font-weight="bold">写一句话</text>
+    <text x="44" y="41" font-family="'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif" font-size="14" fill="#234F45" text-anchor="middle" font-weight="normal">返回</text>
+    <text x="321" y="41" font-family="'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif" font-size="14" fill="#234F45" text-anchor="middle" font-weight="normal">找一句</text>
+    <rect x="22" y="72" width="331" height="254" rx="2" fill="url(#ivory)" stroke="#E8DFCE"/>
+    <path d="M22 140L90 72M270 326L353 271" fill="none" stroke="#B0C7C2"/>
+    <text x="187" y="183" font-family="'Noto Serif CJK SC','Songti SC','SimSun',serif" font-size="28" fill="#292823" text-anchor="middle" font-weight="normal">我随口一提，</text>
+    <text x="187" y="233" font-family="'Noto Serif CJK SC','Songti SC','SimSun',serif" font-size="28" fill="#292823" text-anchor="middle" font-weight="normal">你却记得那么认真。</text>
+    <path d="M316 207 V238" stroke="#234F45" stroke-width="2"/>
+    <g transform="translate(311 292) scale(0.135)">
+      <path d="M-128 0 L-9 -24 128 0 76 54 -76 54Z" fill="#204E57"/>
+      <path d="M-77 0 L-11 -98 -13 14Z" fill="#8CAEA9"/>
+      <path d="M-11 -98 L73 12 -13 14Z" fill="#C4DCD2"/>
+      <path d="M-11 -98 L-42 6 -13 14Z" fill="#F3F3DC"/>
+      <path d="M-128 0 L-39 7 128 0 76 54 -76 54Z" fill="#518389"/>
+      <path d="M-128 0 L-39 7 76 54Z" fill="#A7C4B7"/>
+      <path d="M-76 54 L128 0 76 54Z" fill="#336568"/>
+      <path d="M-76 54 L128 0" stroke="#F0EBCD" fill="none"/>
+    </g>
+    <text x="22" y="360" font-family="'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif" font-size="13" fill="#625E54" text-anchor="start" font-weight="normal">点正文可改字</text>
+    <text x="353" y="360" font-family="'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif" font-size="13" fill="#625E54" text-anchor="end" font-weight="normal">15 / 80</text>
+    <rect x="22" y="393" width="155" height="63" rx="9" fill="#FFFAF1" stroke="#DEDACF"/>
+    <rect x="198" y="393" width="155" height="63" rx="9" fill="#F0F7F2" stroke="#234F45"/>
+    <g transform="translate(62 424) scale(0.182)">
+      <g transform="rotate(31)">
+        <g transform="rotate(0)">
+          <path d="M0 0 L-42 -43 -32 -98 0 -75 46 -103 52 -40 Z" fill="url(#paperRed)"/>
+          <path d="M0 0 L0 -75 46 -103 25 -43 Z" fill="#D26D56"/>
+          <path d="M0 0 L-32 -98 0 -75Z" fill="#FFE3C5"/>
+          <path d="M0 0 L25 -43 52 -40Z" fill="#9F3E2D"/>
+          <path d="M46 -103 L52 -40 25 -43Z" fill="#E89475"/>
+          <path d="M0 0 L-42 -43 -32 -98Z" fill="#F2AC8E"/>
+          <path d="M0 0L-32 -98 M0 0L46 -103" stroke="#FFDEBF" stroke-width=".85" fill="none"/>
+        </g>
+        <g transform="rotate(90)">
+          <path d="M0 0 L-42 -43 -32 -98 0 -75 46 -103 52 -40 Z" fill="url(#paperRed)"/>
+          <path d="M0 0 L0 -75 46 -103 25 -43 Z" fill="#D26D56"/>
+          <path d="M0 0 L-32 -98 0 -75Z" fill="#FFE3C5"/>
+          <path d="M0 0 L25 -43 52 -40Z" fill="#9F3E2D"/>
+          <path d="M46 -103 L52 -40 25 -43Z" fill="#E89475"/>
+          <path d="M0 0 L-42 -43 -32 -98Z" fill="#F2AC8E"/>
+          <path d="M0 0L-32 -98 M0 0L46 -103" stroke="#FFDEBF" stroke-width=".85" fill="none"/>
+        </g>
+        <g transform="rotate(180)">
+          <path d="M0 0 L-42 -43 -32 -98 0 -75 46 -103 52 -40 Z" fill="url(#paperRed)"/>
+          <path d="M0 0 L0 -75 46 -103 25 -43 Z" fill="#D26D56"/>
+          <path d="M0 0 L-32 -98 0 -75Z" fill="#FFE3C5"/>
+          <path d="M0 0 L25 -43 52 -40Z" fill="#9F3E2D"/>
+          <path d="M46 -103 L52 -40 25 -43Z" fill="#E89475"/>
+          <path d="M0 0 L-42 -43 -32 -98Z" fill="#F2AC8E"/>
+          <path d="M0 0L-32 -98 M0 0L46 -103" stroke="#FFDEBF" stroke-width=".85" fill="none"/>
+        </g>
+        <g transform="rotate(270)">
+          <path d="M0 0 L-42 -43 -32 -98 0 -75 46 -103 52 -40 Z" fill="url(#paperRed)"/>
+          <path d="M0 0 L0 -75 46 -103 25 -43 Z" fill="#D26D56"/>
+          <path d="M0 0 L-32 -98 0 -75Z" fill="#FFE3C5"/>
+          <path d="M0 0 L25 -43 52 -40Z" fill="#9F3E2D"/>
+          <path d="M46 -103 L52 -40 25 -43Z" fill="#E89475"/>
+          <path d="M0 0 L-42 -43 -32 -98Z" fill="#F2AC8E"/>
+          <path d="M0 0L-32 -98 M0 0L46 -103" stroke="#FFDEBF" stroke-width=".85" fill="none"/>
+        </g>
+        <path d="M0 -20 20 0 0 20 -20 0Z" fill="#B7672A"/>
+        <path d="M0 -20 20 0 -20 0Z" fill="#F1BC62"/>
+        <path d="M0 -20 0 0 -20 0Z" fill="#FFE4A4"/>
+      </g>
+    </g>
+    <g transform="translate(235 429) scale(0.179)">
+      <path d="M-128 0 L-9 -24 128 0 76 54 -76 54Z" fill="#204E57"/>
+      <path d="M-77 0 L-11 -98 -13 14Z" fill="#8CAEA9"/>
+      <path d="M-11 -98 L73 12 -13 14Z" fill="#C4DCD2"/>
+      <path d="M-11 -98 L-42 6 -13 14Z" fill="#F3F3DC"/>
+      <path d="M-128 0 L-39 7 128 0 76 54 -76 54Z" fill="#518389"/>
+      <path d="M-128 0 L-39 7 76 54Z" fill="#A7C4B7"/>
+      <path d="M-76 54 L128 0 76 54Z" fill="#336568"/>
+      <path d="M-76 54 L128 0" stroke="#F0EBCD" fill="none"/>
+    </g>
+    <text x="114" y="430" font-family="'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif" font-size="15" fill="#625E54" text-anchor="middle" font-weight="normal">纸花</text>
+    <text x="295" y="430" font-family="'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif" font-size="15" fill="#234F45" text-anchor="middle" font-weight="normal">纸船</text>
+    <path d="M327 425l4 4 8 -10" stroke="#234F45" stroke-width="2" fill="none"/>
+    <text x="187" y="502" font-family="'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif" font-size="14" fill="#625E54" text-anchor="middle" font-weight="normal">发图会直接看到文字，也可以当面拆开。</text>
+    <rect x="22" y="534" width="331" height="48" rx="24" fill="#234F45" stroke="#234F45"/>
+    <text x="187.5" y="564" font-family="'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif" font-size="16" fill="white" text-anchor="middle" font-weight="normal">折起来</text>
+    <text x="187" y="623" font-family="'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif" font-size="13" fill="#625E54" text-anchor="middle" font-weight="normal">草稿仅在本次制作中保留</text>
+  </g>
+  <g transform="translate(429 116) scale(1)">
+    <rect x="0" y="0" width="375" height="664" rx="16" fill="#F4F1E9" stroke="#DBD8D1"/>
+    <text x="187.5" y="41" font-family="'Noto Serif CJK SC','Songti SC','SimSun',serif" font-size="16" fill="#292823" text-anchor="middle" font-weight="bold">折好了</text>
+    <ellipse cx="189" cy="327" rx="78" ry="4" fill="#E1E5DC"/>
+    <g transform="translate(187 248) scale(1)">
+      <path d="M-128 0 L-9 -24 128 0 76 54 -76 54Z" fill="#204E57"/>
+      <path d="M-77 0 L-11 -98 -13 14Z" fill="#8CAEA9"/>
+      <path d="M-11 -98 L73 12 -13 14Z" fill="#C4DCD2"/>
+      <path d="M-11 -98 L-42 6 -13 14Z" fill="#F3F3DC"/>
+      <path d="M-128 0 L-39 7 128 0 76 54 -76 54Z" fill="#518389"/>
+      <path d="M-128 0 L-39 7 76 54Z" fill="#A7C4B7"/>
+      <path d="M-76 54 L128 0 76 54Z" fill="#336568"/>
+      <path d="M-76 54 L128 0" stroke="#F0EBCD" fill="none"/>
+    </g>
+    <text x="187" y="393" font-family="'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif" font-size="16" fill="#234F45" text-anchor="middle" font-weight="normal">拆开看看</text>
+    <rect x="22" y="488" width="331" height="48" rx="24" fill="#234F45" stroke="#234F45"/>
+    <text x="187.5" y="518" font-family="'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif" font-size="16" fill="white" text-anchor="middle" font-weight="normal">发成品图</text>
+    <rect x="22" y="555" width="331" height="48" rx="24" fill="none" stroke="#ACB7AC"/>
+    <text x="187.5" y="585" font-family="'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif" font-size="16" fill="#234F45" text-anchor="middle" font-weight="normal">当面拆</text>
+    <text x="187" y="640" font-family="'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif" font-size="15" fill="#234F45" text-anchor="middle" font-weight="normal">继续改</text>
+  </g>
+  <g transform="translate(828 116) scale(1)">
+    <rect x="0" y="0" width="375" height="664" rx="16" fill="#F4F1E9" stroke="#DBD8D1"/>
+    <text x="187.5" y="41" font-family="'Noto Serif CJK SC','Songti SC','SimSun',serif" font-size="16" fill="#292823" text-anchor="middle" font-weight="bold">成品图</text>
+    <text x="62" y="41" font-family="'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif" font-size="14" fill="#234F45" text-anchor="middle" font-weight="normal">返回作品</text>
+    <g transform="translate(15 0) scale(0.92)">
+      <rect x="24" y="84" width="331" height="405" rx="2" fill="#E5DECF" stroke="none"/>
+      <rect x="22" y="80" width="331" height="405" rx="2" fill="url(#ivory)" stroke="#E8DFCE"/>
+      <path d="M22 80L97 80 22 155Z M353 485L271 485 353 431Z" fill="#E6EDE5"/>
+      <path d="M22 155 L97 80 M271 485L353 431 M22 205L144 80 M353 402L161 485" stroke="#EDE4D6" fill="none"/>
+      <path d="M22 155L97 80 M271 485L353 431" stroke="#B0C7C2" fill="none"/>
+      <g transform="translate(309 442) scale(0.165)">
+        <path d="M-128 0 L-9 -24 128 0 76 54 -76 54Z" fill="#204E57"/>
+        <path d="M-77 0 L-11 -98 -13 14Z" fill="#8CAEA9"/>
+        <path d="M-11 -98 L73 12 -13 14Z" fill="#C4DCD2"/>
+        <path d="M-11 -98 L-42 6 -13 14Z" fill="#F3F3DC"/>
+        <path d="M-128 0 L-39 7 128 0 76 54 -76 54Z" fill="#518389"/>
+        <path d="M-128 0 L-39 7 76 54Z" fill="#A7C4B7"/>
+        <path d="M-76 54 L128 0 76 54Z" fill="#336568"/>
+        <path d="M-76 54 L128 0" stroke="#F0EBCD" fill="none"/>
+      </g>
+      <text x="188" y="262" font-family="'Noto Serif CJK SC','Songti SC','SimSun',serif" font-size="28" fill="#292823" text-anchor="middle" font-weight="normal">我随口一提，</text>
+      <text x="188" y="312" font-family="'Noto Serif CJK SC','Songti SC','SimSun',serif" font-size="28" fill="#292823" text-anchor="middle" font-weight="normal">你却记得那么认真。</text>
+    </g>
+    <text x="187" y="493" font-family="'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif" font-size="14" fill="#625E54" text-anchor="middle" font-weight="normal">图片会直接显示全文，可以被保存或转发。</text>
+    <rect x="22" y="534" width="331" height="48" rx="24" fill="#234F45" stroke="#234F45"/>
+    <text x="187.5" y="564" font-family="'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif" font-size="16" fill="white" text-anchor="middle" font-weight="normal">分享图片</text>
+    <text x="187" y="626" font-family="'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif" font-size="15" fill="#234F45" text-anchor="middle" font-weight="normal">保存到相册</text>
+  </g>
+  <path d="M30 815H1203" stroke="#DFDBD0"/>
+  <text x="30" y="863" font-family="'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif" font-size="17" fill="#234F45" text-anchor="start" font-weight="bold">01   只改动想改的地方</text>
+  <text x="30" y="901" font-family="'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif" font-size="15" fill="#625E54" text-anchor="start" font-weight="normal">保留折法，清除原句编号及旧分享配置。</text>
+  <text x="429" y="863" font-family="'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif" font-size="17" fill="#234F45" text-anchor="start" font-weight="bold">02   做好就可以停下</text>
+  <text x="429" y="901" font-family="'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif" font-size="15" fill="#625E54" text-anchor="start" font-weight="normal">当面拆从折好开始。自写稿不展示互动卡。</text>
+  <text x="828" y="863" font-family="'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif" font-size="17" fill="#234F45" text-anchor="start" font-weight="bold">03   分享前看到完整成品</text>
+  <text x="828" y="901" font-family="'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif" font-size="15" fill="#625E54" text-anchor="start" font-weight="normal">导出范围仅含信纸、原话和纸船折痕。</text>
+</svg>
