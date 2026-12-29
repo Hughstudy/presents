@@ -1,26 +1,33 @@
 import { demo, groups, theme } from '../../fold/catalog.js'
-import { blank, selection, snapshot, edit, problem } from '../../fold/work.js'
+import { publicPath, blank, selection, snapshot, edit, problem } from '../../fold/work.js'
 import { session, discard } from '../../fold/session.js'
 import { render, settle, stop } from '../../fold/view.js'
+import { delivery, hideMenus, withdraw } from '../../fold/delivery.js'
 
 const count = text => Array.from(text).length
 const example = fold => ({ ...blank(fold), text: selection(demo, fold).text })
 
 Page({
   data: { stage: 'sample', scale: 1, theme, fold: 'flower', reduced: false },
-  onLoad() { wx.hideShareMenu() },
+  ...delivery,
+  onLoad() { hideMenus() },
   onReady() { this.restore() },
   onShow() {
-    if (this.owner && this.owner !== session()) this.restore()
+    if (this.owner && (this.owner !== session() || (this.hiddenDraft && this.hiddenDraft !== this.owner.draft))) this.restore()
+    this.hiddenDraft = null
   },
   onResize() {
     const run = this.frame
     if (run) render(this, run.work, run.opened)
   },
-  onHide() { settle(this) },
-  onUnload() { stop(this) },
+  onHide() {
+    if (this.owner) this.hiddenDraft = this.owner.draft
+    settle(this)
+  },
+  onUnload() { this.job = null; stop(this) },
 
   restore() {
+    withdraw(this)
     this.owner = session()
     this.variants = {}
     this.round = 0
@@ -39,15 +46,17 @@ Page({
     render(this, this.sampleWork, !this.data.opened, { trial: true }, 'fold')
   },
   write() {
+    if (!['sample', 'picker'].includes(this.data.stage)) return
     if (this.data.stage === 'picker' && this.source === 'edit') return this.editor(true)
     this.owner.draft = blank(this.owner.draft.fold)
     this.editor(true)
   },
   editor(focus) {
+    withdraw(this)
     stop(this)
     this.work = this.reviewed = null
     const d = this.owner.draft
-    this.setData({ stage: 'edit', opened: false, drawing: false, words: '', busy: false,
+    this.setData({ stage: 'edit', changedFold: false, opened: false, drawing: false, words: '', busy: false,
       text: d.text, fold: d.fold, origin: d.origin, warning: d.text ? problem(d.text) : '',
       undoable: !!this.owner.previous, count: count(d.text), focus, keyboard: false })
   },
@@ -74,7 +83,7 @@ Page({
     } else {
       this.owner.previous = d
       this.owner.draft = { ...d, fold, rev: d.rev + 1 }
-      this.setData({ fold, undoable: true })
+      this.setData({ fold, changedFold: true, undoable: true })
     }
   },
   undo() {
@@ -108,6 +117,7 @@ Page({
   },
   adopt(e) {
     const d = this.owner.draft
+    if (!['sample', 'picker'].includes(this.data.stage)) return
     const chosen = selection(e.currentTarget.dataset.sid || demo, d.fold)
     const stage = this.data.stage
     const use = () => {
@@ -121,7 +131,12 @@ Page({
       confirmText: '替换', cancelText: '保留原稿', success: r => { if (r.confirm) use() } })
   },
   leave() {
-    const reset = () => { discard(); this.restore() }
+    const d = this.owner.draft
+    const reset = () => {
+      if (this.owner !== session() || d !== this.owner.draft || this.data.stage !== 'edit') return
+      discard()
+      this.restore()
+    }
     if (!this.owner.draft.text) return reset()
     wx.showModal({ title: '还要继续写吗？', content: '离开后这份草稿不会保留。',
       confirmText: '继续写', cancelText: '放弃这份', success: r => { if (r.cancel) reset() } })
@@ -134,14 +149,17 @@ Page({
     const close = () => {
       if (this.owner.draft !== d || this.data.stage !== 'edit') return
       this.work = work
-      render(this, work, false, { stage: 'done', text: '', options: [] }, 'fold')
+      render(this, work, false, { stage: 'done', text: '', options: [], interactive: !!publicPath(work) }, 'fold')
     }
     if (this.data.keyboard) wx.hideKeyboard({ complete: close })
     else close()
   },
   continueEdit() { this.editor(false) },
   hand() { if (this.work) render(this, this.work, false, { stage: 'hand', text: '', options: [] }) },
-  done() { if (this.work) render(this, this.work, false, { stage: 'done' }) },
+  done() {
+    withdraw(this)
+    if (this.work) render(this, this.work, false, { stage: 'done' })
+  },
   open() {
     if (this.work && !this.data.busy && !this.data.opened) render(this, this.work, true, {}, 'fold')
   },

@@ -24,6 +24,7 @@ export function stop(page) {
 
 export function render(page, work, opened, patch = {}, motion = '') {
   stop(page)
+  page.sheet = null
   const run = page.frame = { work, opened }
   const screen = dimensions()
   const stage = patch.stage || page.data.stage
@@ -34,7 +35,10 @@ export function render(page, work, opened, patch = {}, motion = '') {
     run.id = null
     page.setData({ drawing: !failed, busy: false, paperError: failed, opened,
       words: opened ? work.text : '' })
-    if (opened && !failed && (stage === 'done' || stage === 'preview')) page.reviewed = work
+    if (opened && !failed && (stage === 'done' || stage === 'preview')) {
+      page.reviewed = work
+      if (stage === 'preview') page.setData({ approved: true })
+    }
   }
   const width = Math.min(420, screen.width - (screen.width < 360 ? 32 : 44))
   page.setData({ ...patch, width, height: page.data.height || 405, scale: screen.scale,
@@ -51,9 +55,16 @@ export function render(page, work, opened, patch = {}, motion = '') {
           Math.min(405, screen.height - 276 * screen.scale))
         page.sheet = sheet
         const height = sheet.height
-        canvas.width = Math.round(width * screen.ratio)
-        canvas.height = Math.round(height * screen.ratio)
-        c.scale(screen.ratio, screen.ratio)
+        const w = Math.round(width * screen.ratio)
+        const h = Math.round(height * screen.ratio)
+        // Avoid clearing the backing store between a sealed frame and the
+        // first animation frame on the same canvas.
+        if (page.surface !== canvas || canvas.width !== w || canvas.height !== h) {
+          canvas.width = w
+          canvas.height = h
+          c.scale(screen.ratio, screen.ratio)
+          page.surface = canvas
+        }
         run.canvas = canvas
         const finish = () => {
           frame(c, sheet, work.fold, opened ? 1 : 0)

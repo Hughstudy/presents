@@ -10,7 +10,10 @@ export function session() {
 export function discard() { current = null }
 export function makeAnother() {
   const start = () => wx.navigateTo({ url: '/pages/fold/index' })
-  if (!current || !current.draft.text) return start()
+  if (!current || !current.draft.text) {
+    discard()
+    return start()
+  }
   wx.showActionSheet({
     itemList: ['继续上次制作', '放弃并新建'],
     success({ tapIndex }) {
