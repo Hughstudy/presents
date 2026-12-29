@@ -34,9 +34,16 @@ function ease(t, start = 0, end = 1) {
 
 // Project a rigid face about a local horizontal crease. As its normal turns
 // away from the light the coloured face narrows, then shows the paper back.
-function hinge(c, pivot, t, direction, front, back) {
+function hinge(c, pivot, t, direction, front, back, half = 40) {
   const angle = t * Math.PI
   c.save()
+  if (t > 0 && t < 1) {
+    c.save()
+    c.globalAlpha *= Math.sin(angle)
+    line(c, 'rgba(92,65,43,.24)', -half, pivot + 1, half, pivot + 1)
+    line(c, 'rgba(255,255,234,.75)', -half, pivot, half, pivot)
+    c.restore()
+  }
   c.translate(0, pivot)
   c.scale(1, Math.cos(angle))
   c.translate(0, -pivot)
@@ -49,7 +56,7 @@ function hinge(c, pivot, t, direction, front, back) {
   c.restore()
 }
 
-function petalBack(c, shade = '#f8e6cf') {
+function petalBack(c, shade = '#f5dac3') {
   face(c, shade, 0,0, -42,-43, -32,-98, 0,-75, 46,-103, 52,-40)
 }
 
@@ -59,7 +66,7 @@ function flower(c, p) {
     const t = ease(p, .24 + i * .035, .73 + i * .035)
     if (t < 1) {
       c.save()
-      c.translate(0, -54 * t)
+      c.translate(0, -44 * t)
       c.globalAlpha = 1 - ease(t, .72, 1)
       hinge(c, -69, t, i < 2 ? 1 : -1, petal, petalBack)
       c.restore()
@@ -90,8 +97,10 @@ function hull(c, tip, color) {
 
 function boat(c, p) {
   const loosen = ease(p, 0, .24)
-  const mast = ease(p, .24, .74)
-  const keel = ease(p, .18, .82)
+  // Stagger the two edge-on crossings so the hull still supports the
+  // sail as it falls. Both faces flattening together loses the silhouette.
+  const mast = ease(p, .29, .82)
+  const keel = ease(p, .12, .76)
   c.translate(0, 22)
   c.save()
   const tip = 128 + 12 * loosen
@@ -102,12 +111,12 @@ function boat(c, p) {
   c.save()
   c.translate(0, -148 * mast * mast)
   c.globalAlpha = 1 - ease(mast, .76, 1)
-  hinge(c, 8, mast, -1, sail, (ctx, color = '#e3ebe1') => face(ctx, color, -77,0, -11,-98, 73,12))
+  hinge(c, 8, mast, -1, sail, (ctx, color = '#bdd7cc') => face(ctx, color, -77,0, -11,-98, 73,12), 62)
   c.restore()
   c.save()
-  c.translate(0, 6 * loosen + 36 * keel)
+  c.translate(0, 6 * loosen + 20 * keel)
   c.globalAlpha = 1 - ease(keel, .76, 1)
-  hinge(c, 54, keel, 1, ctx => hull(ctx, tip), (ctx, color = '#d5e3d9') => hull(ctx, tip, color))
+  hinge(c, 54, keel, 1, ctx => hull(ctx, tip), (ctx, color = '#afcdc2') => hull(ctx, tip, color), 76)
   c.restore()
 }
 
@@ -183,7 +192,7 @@ export function frame(c, sheet, fold, p, closing = false) {
   c.fillStyle = '#f4f1e9'
   c.fillRect(0, 0, w, h)
   const boatFold = fold === 'boat'
-  const spread = ease(p, boatFold ? .12 : .21, .84)
+  const spread = ease(p, boatFold ? .12 : .16, .84)
   if (spread > 0) {
     const x = (w / 2 - (boatFold ? 84 : 32)) * (1 - spread)
     const y = (h / 2 - (boatFold ? 12 : 32)) * (1 - spread)

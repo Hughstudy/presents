@@ -34,10 +34,15 @@ function wrap(text, width, measure) {
       while (fit < rest.length && measure(rest.slice(0, fit + 1).join('')) <= width) fit++
       if (!fit) throw Error('glyph too wide')
       if (fit < rest.length) {
+        // Balance the last pair of short CJK lines, without isolating a
+        // single character and a full stop when the font is enlarged.
+        const balance = rest.length <= 2 * fit && !/[a-z0-9\s]/i.test(rest.join(''))
+        const length = rest.length - (closing.test(rest[rest.length - 1]) ? 1 : 0)
         let best = fit
         let score = -Infinity
         for (let k = 1; k <= fit; k++) {
           const merit = k + (pause.test(rest[k - 1]) ? fit / 2 : 0) -
+            (balance ? Math.abs(2 * k - length) : 0) -
             (closing.test(rest[k]) || opening.test(rest[k - 1]) ? 100 : 0) -
             (k === rest.length - 1 && k > 1 ? 20 : 0)
           if (merit > score) { best = k; score = merit }

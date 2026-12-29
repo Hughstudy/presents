@@ -44,7 +44,7 @@ test('input keeps spaces, markup and full rejected pastes, normalizing only newl
   const exact = ' <b> \r\nA\r🌿  '
   assert.equal(edit(blank(), exact).text, ' <b> \nA\n🌿  ')
   for (const raw of ['🌿'.repeat(80), '一\n\n\n四', '谢']) assert.equal(problem(raw), '')
-  for (const raw of ['\u200b\ufe0f \n', '🌿'.repeat(81), '一\n\n\n四\n']) {
+  for (const raw of ['\u0000\u061c\u3164', '\u200b\ufe0f \n', '🌿'.repeat(81), '一\n\n\n四\n']) {
     const draft = edit(blank(), raw)
     assert.equal(draft.text, raw)
     assert.equal(snapshot(draft), null)
@@ -56,6 +56,7 @@ test('paper grows, preserves blank lines and keeps a family emoji on one line', 
   const sheet = layout(c, '字'.repeat(80), 320)
   assert.equal(sheet.height, 440)
   assert.deepEqual(layout(c, '我随口一说，你却记得那么认真。', 375).lines, ['我随口一说，', '你却记得那么认真。'])
+  assert.deepEqual(layout(c, '我随口一说，你却记得那么认真。', 320, 1.3).lines, ['我随口一说，', '你却记得', '那么认真。'])
   assert.deepEqual(layout(c, 'A\n\nB', 320).lines, ['A', '', 'B'])
   const family = '👨‍👩‍👧‍👦'
   assert.ok(layout(c, '字字字字字字' + family, 320).lines.some(line => line.includes(family)))
