@@ -2,6 +2,8 @@
 const family = '"Songti SC","Noto Serif CJK SC",SimSun,serif'
 const closing = /^[，。、！？；：…）》」』】”’.,!?;:)]/
 const opening = /[（《「『【“‘(]$/
+// Prefer a break before a whole word. Never insert a break into the draft.
+const keepTogether = /^(小事|朋友|装作|那一|一步|后来)$/
 const pause = /[\s，。、！？；：,.!?;:]$/
 
 function clusters(text) {
@@ -15,7 +17,7 @@ function clusters(text) {
     const i = out.length - 1
     const cp = char.codePointAt(0)
     const flag = cp >= 0x1f1e6 && cp <= 0x1f1ff
-    if (i >= 0 && (/[\u0300-\u036f\u1ab0-\u1aff\u1dc0-\u1dff\u200d\u20d0-\u20ff\ufe00-\ufe0f\ufe20-\ufe2f]/.test(char) ||
+    if (i >= 0 && (/[\u0300-\u036f\u1ab0-\u1aff\u1dc0-\u1dff\u200d\u20d0-\u20ff\u3099\u309a\ufe00-\ufe0f\ufe20-\ufe2f]/.test(char) ||
         (cp >= 0x1f3fb && cp <= 0x1f3ff) || (cp >= 0xe0020 && cp <= 0xe01ef) ||
         out[i].endsWith('\u200d') || (flag && /^\ud83c[\udde6-\uddff]$/.test(out[i])))) {
       out[i] += char
@@ -42,6 +44,7 @@ function wrap(text, width, measure) {
         let score = -Infinity
         for (let k = 1; k <= fit; k++) {
           const merit = k + (pause.test(rest[k - 1]) ? fit / 2 : 0) -
+            (keepTogether.test(rest[k - 1] + rest[k]) ? 30 : 0) -
             (balance ? Math.abs(2 * k - length) : 0) -
             (closing.test(rest[k]) || opening.test(rest[k - 1]) ? 100 : 0) -
             (k === rest.length - 1 && k > 1 ? 20 : 0)

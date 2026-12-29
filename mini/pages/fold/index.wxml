@@ -40,6 +40,7 @@
     <view class="row"><button bindtap="next">{{round === 2 ? '回到前三句' : '再看三句'}}</button><button bindtap="write">自己写</button></view>
   </block>
   <block wx:elif="{{stage === 'image'}}">
+    <view class="bar"><button bindtap="done">返回作品</button>成品图预览</view>
     <view class="hint">图片会直接显示全文，可以被保存或转发。</view>
     <canvas id="output" class="output" type="2d" aria-hidden="true"/>
     <image wx:if="{{file}}" class="print" mode="widthFix" src="{{file}}" data-ticket="{{ticket}}"
@@ -51,7 +52,6 @@
       <button wx:if="{{canSave}}" class="outline" bindtap="useImage" data-ticket="{{ticket}}" data-action="save" disabled="{{busy}}">保存到相册</button>
     </block>
     <button wx:elif="{{canSend || canSave}}" bindtap="image">重新生成</button>
-    <button bindtap="done">返回作品</button>
   </block>
   <block wx:else>
     <block wx:if="{{stage === 'preview'}}">
@@ -81,15 +81,19 @@
         <button class="primary" bindtap="image">发成品图</button>
         <button class="primary" bindtap="hand">当面拆</button>
       </view>
-      <button wx:if="{{interactive}}" class="outline" bindtap="preview">发互动卡</button>
-      <button bindtap="continueEdit">继续改</button>
+      <view class="row">
+        <button wx:if="{{interactive}}" class="outline" bindtap="preview">发互动卡</button>
+        <button bindtap="continueEdit">继续改</button>
+      </view>
     </block>
     <block wx:elif="{{stage === 'preview'}}">
       <view class="row"><template is="readActions" data="{{opened,busy}}"/></view>
       <view class="hint">封面不显示正文。拿到这张卡的人都可能打开。<view>卡片不署名，可以被转发。</view></view>
-      <button wx:if="{{approved && coverReady && !paperError}}" class="primary" open-type="share" id="send-{{ticket}}">发给朋友</button>
       <view wx:if="{{note}}" class="hint">{{note}}</view>
-      <button bindtap="done">返回作品</button>
+      <view class="row">
+        <button class="return" bindtap="done">返回作品</button>
+        <button wx:if="{{opened && approved && coverReady && !paperError}}" class="primary" open-type="share" id="send-{{ticket}}">发给朋友</button>
+      </view>
     </block>
     <block wx:elif="{{stage === 'hand'}}">
       <view class="row"><template is="readActions" data="{{opened,busy}}"/></view>

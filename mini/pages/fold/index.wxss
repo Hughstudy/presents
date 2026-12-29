@@ -27,3 +27,4 @@
 .print { display:block; width:100%; margin:0 auto 20px; box-shadow:1px 4px 9px rgba(85,61,30,.09); }
 .chat { display:flex; align-items:center; justify-content:center; font-size:.94em; }
 .thumbnail { width:80px; height:64px; flex-shrink:0; margin-right:12px; }
+@media (max-width:359px) { .thumbnail { width:68px; height:54px; margin-right:8px; } }

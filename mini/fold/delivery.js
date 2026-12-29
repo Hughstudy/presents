@@ -1,7 +1,7 @@
 import { publicPath } from './work.js'
 import { session } from './session.js'
 import { layout } from './layout.js'
-import { canvasNode, dimensions, render, stop, topOfPage } from './view.js'
+import { canvasNode, dimensions, render, repeatedTap, stop, topOfPage } from './view.js'
 import { poster } from './art.js'
 
 export function hideMenus() {
@@ -42,8 +42,8 @@ function fromImage(page, event) {
 }
 
 export const delivery = {
-  image() {
-    if (!this.work || !['done', 'image'].includes(this.data.stage)) return
+  image(e) {
+    if (repeatedTap(this, e) || !this.work || !['done', 'image'].includes(this.data.stage)) return
     const job = begin(this, 'image')
     stop(this)
     const failed = () => {
@@ -85,7 +85,7 @@ export const delivery = {
     if (fromImage(this, e)) this.setData({ file: '', ready: false, error: failure })
   },
   useImage(e) {
-    if (!fromImage(this, e) || !this.data.ready || this.data.busy) return
+    if (!fromImage(this, e) || !this.data.ready || this.data.busy || repeatedTap(this, e)) return
     const job = this.job
     const save = e.currentTarget.dataset.action === 'save'
     if (!(save ? this.data.canSave : this.data.canSend)) return
@@ -117,7 +117,8 @@ export const delivery = {
   onShareAppMessage(e) {
     const job = this.job
     if (!current(this, job) || job.stage !== 'preview' || this.reviewed !== job.work ||
-        !this.data.approved || !this.data.coverReady || this.data.paperError || !e || e.from !== 'button' || !e.target || e.target.id !== 'send-' + job.id) return neutral()
+        !this.data.opened || !this.data.approved || !this.data.coverReady || this.data.paperError ||
+        !e || e.from !== 'button' || !e.target || e.target.id !== 'send-' + job.id) return neutral()
     const path = publicPath(job.work)
     return path ? { title, path, imageUrl: '/art/fold/' + job.work.fold + '.png' } : neutral()
   },

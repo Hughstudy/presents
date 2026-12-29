@@ -8,6 +8,20 @@ export function dimensions() {
     scale: Math.max(1, (prefs.fontSizeSetting || 16) / 16), ratio: Math.min(screen.pixelRatio || 2, 3) }
 }
 
+// An action may replace the control under a finger. Suppress only the
+// second tap in that spot, leaving other controls (including skip) live.
+export function repeatedTap(page, event) {
+  if (!event || typeof event.timeStamp !== 'number') return false
+  const touch = (event.changedTouches && event.changedTouches[0]) || event
+  const x = touch.clientX === undefined ? event.detail && event.detail.x : touch.clientX
+  const y = touch.clientY === undefined ? event.detail && event.detail.y : touch.clientY
+  const last = page.lastTap
+  const time = event.timeStamp
+  page.lastTap = { x, y, time }
+  return last && time >= last.time && time - last.time < 550 &&
+    Math.abs(x - last.x) < 20 && Math.abs(y - last.y) < 20
+}
+
 export function topOfPage() {
   if (wx.pageScrollTo) wx.pageScrollTo({ scrollTop: 0, duration: 0 })
 }
@@ -32,8 +46,8 @@ export function render(page, work, opened, patch = {}, motion = '') {
   const run = page.frame = { work, opened }
   const screen = dimensions()
   const stage = patch.stage || page.data.stage
-  const changedStage = stage !== page.data.stage
   const sample = stage === 'sample'
+  const resetScroll = stage !== page.data.stage || (!sample && opened !== page.data.opened)
   const moving = motion && !page.data.reduced
   const done = (failed = false) => {
     if (run !== page.frame) return
@@ -50,7 +64,7 @@ export function render(page, work, opened, patch = {}, motion = '') {
     drawing: !!moving && !!page.data.drawing, paperError: false, busy: !!moving, opening: !!moving && opened, movePaper: !!moving,
     opened: false, words: '', shape: work.fold === 'boat' ? '纸船' : '纸花' }, () => {
     if (page.frame !== run) return
-    if (changedStage) topOfPage()
+    if (resetScroll) topOfPage()
     canvasNode(page, '#paper', canvas => {
       if (page.frame !== run) return
       if (!canvas) return done(true)

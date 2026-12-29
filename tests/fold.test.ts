@@ -44,7 +44,7 @@ test('input keeps spaces, markup and full rejected pastes, normalizing only newl
   const exact = ' <b> \r\nA\r🌿  '
   assert.equal(edit(blank(), exact).text, ' <b> \nA\n🌿  ')
   for (const raw of ['🌿'.repeat(80), '一\n\n\n四', '谢']) assert.equal(problem(raw), '')
-  for (const raw of ['\u0000\u061c\u3164', '\u200b\ufe0f \n', '🌿'.repeat(81), '一\n\n\n四\n']) {
+  for (const raw of ['\u180b', '\ufff9', '\u{1d173}', '\u0000\u061c\u3164', '\u200b\ufe0f \n', '🌿'.repeat(81), '一\n\n\n四\n']) {
     const draft = edit(blank(), raw)
     assert.equal(draft.text, raw)
     assert.equal(snapshot(draft), null)
@@ -60,4 +60,29 @@ test('paper grows, preserves blank lines and keeps a family emoji on one line', 
   assert.deepEqual(layout(c, 'A\n\nB', 320).lines, ['A', '', 'B'])
   const family = '👨‍👩‍👧‍👦'
   assert.ok(layout(c, '字字字字字字' + family, 320).lines.some(line => line.includes(family)))
+})
+
+test('without Intl.Segmenter a line cannot start with a detached kana voicing mark', () => {
+  const segmenter = Intl.Segmenter
+  const c = { font: '', measureText: (s: string) => ({ width: Array.from(s).length * parseInt(c.font) }) }
+  try {
+    Reflect.set(Intl, 'Segmenter', undefined)
+    for (const kana of ['か\u3099', 'は\u309a']) {
+      const input = 'aaaaaaaa' + kana + 'aaaa'
+      const { lines } = layout(c, input, 320)
+      assert.equal(lines.join(''), input)
+      assert.ok(lines.some(line => line.includes(kana)))
+    }
+  } finally { Reflect.set(Intl, 'Segmenter', segmenter) }
+})
+
+test('catalog wraps retain whole words and original text at narrow and enlarged sizes', () => {
+  const c = { font: '', measureText: (s: string) => ({ width: Array.from(s).length * parseInt(c.font) }) }
+  for (const width of [320, 375, 430]) for (const scale of [1, 21 / 16]) {
+    for (const text of groups.flatMap(group => group.slice(1))) {
+      const { lines } = layout(c, text, width, scale)
+      assert.equal(lines.join(''), text)
+      assert.doesNotMatch(lines.join('|'), /小\|事|朋\|友|装\|作|一\|步/)
+    }
+  }
 })

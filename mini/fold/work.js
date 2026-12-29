@@ -10,7 +10,7 @@ export function problem(text) {
   const extra = Array.from(text).length - 80
   if (extra > 0) return '再短一点，还多 ' + extra + ' 个字符'
   if (text.split('\n').length > 4) return '手动换行最多 3 次'
-  if (!text.replace(/[\s\x00-\x1f\x7f-\x9f\u00ad\u034f\u061c\u115f\u1160\u180e\u200b-\u200f\u202a-\u202e\u2060-\u206f\u3164\ufe00-\ufe0f\ufeff]|\udb40[\udc00-\uddef]/g, '')) return '先留一句话'
+  if (!text.replace(/[\s\x00-\x1f\x7f-\x9f\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f\u200b-\u200f\u202a-\u202e\u2060-\u206f\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff0-\ufffb]|\ud834[\udd73-\udd7a]|\udb40[\udc00-\uddef]/g, '')) return '先留一句话'
   return ''
 }
 

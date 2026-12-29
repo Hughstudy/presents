@@ -1,6 +1,6 @@
 import { receive } from '../../fold/work.js'
 import { makeAnother, session } from '../../fold/session.js'
-import { render, settle, stop } from '../../fold/view.js'
+import { render, repeatedTap, settle, stop } from '../../fold/view.js'
 import { hideMenus, neutral } from '../../fold/delivery.js'
 
 Page({
@@ -19,6 +19,7 @@ Page({
   },
   enter(query) {
     stop(this)
+    this.lastTap = null
     this.work = receive(query)
     this.sheet = null
     this.setData({ valid: !!this.work, opened: false, busy: false, paperError: false,
@@ -33,8 +34,8 @@ Page({
     if (wx.offAppShow && wx.onAppShow) wx.offAppShow(this.arrival)
   },
   onShareAppMessage: neutral,
-  open() { if (this.work && !this.data.busy && !this.data.opened) render(this, this.work, true, {}, 'fold') },
-  replay() { if (this.work) render(this, this.work, false) },
-  read() { if (this.work) render(this, this.work, true) },
-  makeAnother,
+  open(e) { if (this.work && !this.data.busy && !this.data.opened && !repeatedTap(this, e)) render(this, this.work, true, {}, 'fold') },
+  replay(e) { if (this.work && !repeatedTap(this, e)) render(this, this.work, false) },
+  read(e) { if (this.work && (!repeatedTap(this, e) || this.data.busy)) render(this, this.work, true) },
+  makeAnother(e) { if (!repeatedTap(this, e)) makeAnother() },
 })

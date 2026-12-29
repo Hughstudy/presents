@@ -1,7 +1,7 @@
 import { demo, groups, theme } from '../../fold/catalog.js'
 import { publicPath, blank, selection, snapshot, edit, problem } from '../../fold/work.js'
 import { session, discard } from '../../fold/session.js'
-import { render, settle, stop, topOfPage } from '../../fold/view.js'
+import { render, repeatedTap, settle, stop, topOfPage } from '../../fold/view.js'
 import { delivery, hideMenus, withdraw } from '../../fold/delivery.js'
 
 const count = text => Array.from(text).length
@@ -93,6 +93,7 @@ Page({
     this.editor(false)
   },
   picker() {
+    if (!['sample', 'edit'].includes(this.data.stage)) return
     this.source = this.data.stage
     stop(this)
     this.list()
@@ -162,16 +163,17 @@ Page({
     else close()
   },
   continueEdit() { this.editor(false) },
-  hand() { if (this.work) render(this, this.work, false, { stage: 'hand', text: '', options: [] }) },
-  done() {
+  hand(e) { if (this.work && !repeatedTap(this, e)) render(this, this.work, false, { stage: 'hand', text: '', options: [] }) },
+  done(e) {
+    if (repeatedTap(this, e)) return
     withdraw(this)
     if (this.work) render(this, this.work, false, { stage: 'done' })
   },
-  open() {
-    if (this.work && !this.data.busy && !this.data.opened) render(this, this.work, true, {}, 'fold')
+  open(e) {
+    if (this.work && !this.data.busy && !this.data.opened && !repeatedTap(this, e)) render(this, this.work, true, {}, 'fold')
   },
-  read() { if (this.work) render(this, this.work, true) },
-  replay() { if (this.work) render(this, this.work, false, {}, this.data.stage === 'done' ? 'fold' : '') },
+  read(e) { if (this.work && (!repeatedTap(this, e) || this.data.busy)) render(this, this.work, true) },
+  replay(e) { if (this.work && !repeatedTap(this, e)) render(this, this.work, false, {}, this.data.stage === 'done' ? 'fold' : '') },
   reduce() {
     this.owner.reduced = !this.data.reduced
     this.setData({ reduced: this.owner.reduced })

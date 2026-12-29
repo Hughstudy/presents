@@ -11,8 +11,10 @@ page { background:#f4f1e9; color:#292823; }
 .pilot .outline { border:1px solid #78978c; }
 .pilot .row { display:flex; align-items:center; }
 .pilot .row button { flex:1; }
+/* Leave the direct-read target empty on reveal. Sharing has its own slot below. */
+.pilot .row .refold, .pilot .row .return { flex:none; width:calc(50% - 4px); }
 .pilot .row button + button { margin-left:8px; }
 .pilot .letter { width:100%; min-height:144px; box-sizing:border-box; background:transparent; color:#292823; font:1.35em/1.7 "Songti SC",serif; text-align:left; }
 @media (max-width:359px) { .pilot { width:calc(100% - 32px); } }
-.pilot .quiet { color:#625e54; font-size:.9em; margin-top:22px; }
+.pilot .quiet { width:auto; margin:22px auto 6px; color:#625e54; font-size:.9em; }
 .unfolded, .writing { box-shadow:1px 4px 9px rgba(85,61,30,.09); }
