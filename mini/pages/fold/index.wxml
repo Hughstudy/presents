@@ -1,0 +1,14 @@
+<import src="../../fold/paper.wxml"/>
+<view class="pilot" style="font-size:{{16 * scale}}px">
+  <block wx:if="{{stage === 'edit'}}">
+    <textarea maxlength="-1" placeholder="想留给对方的一句话" bindinput="input"/>
+    <view class="hint">{{warning}}</view>
+    <button class="primary" bindtap="finish">看成品</button>
+  </block>
+  <block wx:else>
+    <view class="hint" wx:if="{{stage === 'sample'}}">示例</view>
+    <template is="sheet" data="{{width,height,drawing,paperError,opened,words,shape}}"/>
+    <view class="hint">都能发图（全文可见）或当面拆。</view>
+    <button class="primary" bindtap="write">自己写</button>
+  </block>
+</view>
