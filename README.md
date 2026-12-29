@@ -2,6 +2,8 @@
 
 [打开 GitHub Pages 试用版](https://hughstudy.github.io/presents/)
 
+[折纸送心意](https://hughstudy.github.io/presents/#fold) 可以把一句话折成纸花或纸船。自己写的文字可以当面拆或保存成全文图片。原样选用的精选句还可以发互动链接，链接不署名，拿到链接的人都能打开。
+
 首页先给人看一句具体的记忆。点「给 TA 写一句」，写一件还记得的小事，或今天想说的一句，署上名字就能包好。喜欢哪张插画，也可以自己换。把链接或带二维码的封面图私发给 TA。对方点开就能拆，不用注册，读完可以回一句，不回也很好。详见[小事信说明](docs/LITTLE-THINGS.md)和[微信真机测试清单](docs/WECHAT-TEST.md)。
 
 从正月初一到元宵，还可以做一本十五天祝福历。每个日子能放一封，写好一封也能送。默认日期为 [2027 年 2 月 6 日到 20 日](https://www.hko.gov.hk/en/gts/time/calendar/pdf/files/2027e.pdf)。首页的十五封示例信都可以试拆。

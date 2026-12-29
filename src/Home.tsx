@@ -59,6 +59,7 @@ export function Home({ onWrite, onCreate, onCompose }: {
       </div>
       <div className="go">
         <button className="primary" onClick={onWrite}>给 TA 写一句</button>
+        <a className="fold-link" href="#fold"><span aria-hidden="true" />折纸送心意</a>
         <button className="look" ref={look} onClick={() => openSample('noodle', { look: true })}>先拆一封看看</button>
       </div>
     </section>
