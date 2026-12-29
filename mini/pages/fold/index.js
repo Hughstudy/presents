@@ -1,7 +1,7 @@
 import { demo, groups, theme } from '../../fold/catalog.js'
 import { publicPath, blank, selection, snapshot, edit, problem } from '../../fold/work.js'
 import { session, discard } from '../../fold/session.js'
-import { render, settle, stop } from '../../fold/view.js'
+import { render, settle, stop, topOfPage } from '../../fold/view.js'
 import { delivery, hideMenus, withdraw } from '../../fold/delivery.js'
 
 const count = text => Array.from(text).length
@@ -24,7 +24,7 @@ Page({
     if (this.owner) this.hiddenDraft = this.owner.draft
     settle(this)
   },
-  onUnload() { this.job = null; stop(this) },
+  onUnload() { this.closed = true; this.job = null; stop(this) },
 
   restore() {
     withdraw(this)
@@ -96,6 +96,7 @@ Page({
     this.source = this.data.stage
     stop(this)
     this.list()
+    topOfPage()
   },
   list() {
     const start = this.round * 3
@@ -110,7 +111,11 @@ Page({
     this.variants[key] = !this.variants[key]
     this.list()
   },
-  next() { this.round = (this.round + 1) % 3; this.list() },
+  next() {
+    this.round = (this.round + 1) % 3
+    this.list()
+    topOfPage()
+  },
   back() {
     if (this.source === 'edit') this.editor(false)
     else this.sample()
@@ -121,25 +126,27 @@ Page({
     const chosen = selection(e.currentTarget.dataset.sid || demo, d.fold)
     const stage = this.data.stage
     const use = () => {
-      if (!chosen || d !== this.owner.draft || stage !== this.data.stage || session() !== this.owner) return
+      if (this.closed || !chosen || d !== this.owner.draft || stage !== this.data.stage || session() !== this.owner) return
       this.owner.previous = d.text ? d : null
       this.owner.draft = { ...chosen, rev: d.rev + 1 }
       this.editor(false)
     }
-    if (!d.text || (d.origin === 'catalog' && d.sid === chosen.sid)) return use()
+    if (!d.text) return use()
+    if (chosen && d.origin === 'catalog' && d.sid === chosen.sid) return this.editor(false)
     wx.showModal({ title: '换成这句精选？', content: '原稿：' + d.text + '\n\n精选：' + chosen.text,
       confirmText: '替换', cancelText: '保留原稿', success: r => { if (r.confirm) use() } })
   },
   leave() {
     const d = this.owner.draft
     const reset = () => {
-      if (this.owner !== session() || d !== this.owner.draft || this.data.stage !== 'edit') return
+      if (this.closed || this.owner !== session() || d !== this.owner.draft || this.data.stage !== 'edit') return
       discard()
       this.restore()
     }
     if (!this.owner.draft.text) return reset()
-    wx.showModal({ title: '还要继续写吗？', content: '离开后这份草稿不会保留。',
-      confirmText: '继续写', cancelText: '放弃这份', success: r => { if (r.cancel) reset() } })
+    wx.showModal({ title: '放弃这份草稿？', content: '离开后这份草稿不会保留。',
+      cancelText: '继续写', confirmText: '放弃这份', confirmColor: '#913f30',
+      success: r => { if (r.confirm) reset() } })
   },
   finish() {
     if (this.data.busy || this.data.stage !== 'edit') return
@@ -147,7 +154,7 @@ Page({
     const work = snapshot(d)
     if (!work) return this.setData({ warning: problem(d.text) })
     const close = () => {
-      if (this.owner.draft !== d || this.data.stage !== 'edit') return
+      if (this.closed || this.owner !== session() || this.owner.draft !== d || this.data.stage !== 'edit') return
       this.work = work
       render(this, work, false, { stage: 'done', text: '', options: [], interactive: !!publicPath(work) }, 'fold')
     }

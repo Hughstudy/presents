@@ -8,6 +8,10 @@ export function dimensions() {
     scale: Math.max(1, (prefs.fontSizeSetting || 16) / 16), ratio: Math.min(screen.pixelRatio || 2, 3) }
 }
 
+export function topOfPage() {
+  if (wx.pageScrollTo) wx.pageScrollTo({ scrollTop: 0, duration: 0 })
+}
+
 export function canvasNode(page, selector, done) {
   wx.createSelectorQuery().in(page).select(selector).fields({ node: true }).exec(res => {
     done(res && res[0] && res[0].node)
@@ -28,6 +32,7 @@ export function render(page, work, opened, patch = {}, motion = '') {
   const run = page.frame = { work, opened }
   const screen = dimensions()
   const stage = patch.stage || page.data.stage
+  const changedStage = stage !== page.data.stage
   const sample = stage === 'sample'
   const moving = motion && !page.data.reduced
   const done = (failed = false) => {
@@ -42,9 +47,10 @@ export function render(page, work, opened, patch = {}, motion = '') {
   }
   const width = Math.min(420, screen.width - (screen.width < 360 ? 32 : 44))
   page.setData({ ...patch, width, height: page.data.height || 405, scale: screen.scale,
-    drawing: !!moving && !!page.data.drawing, paperError: false, busy: !!moving,
+    drawing: !!moving && !!page.data.drawing, paperError: false, busy: !!moving, opening: !!moving && opened, movePaper: !!moving,
     opened: false, words: '', shape: work.fold === 'boat' ? '纸船' : '纸花' }, () => {
     if (page.frame !== run) return
+    if (changedStage) topOfPage()
     canvasNode(page, '#paper', canvas => {
       if (page.frame !== run) return
       if (!canvas) return done(true)
@@ -70,7 +76,11 @@ export function render(page, work, opened, patch = {}, motion = '') {
           frame(c, sheet, work.fold, opened ? 1 : 0)
           done()
         }
-        page.setData({ height })
+        // A long final letter must not push the opening action below a
+        // screenful of empty background. The folded object keeps its scale.
+        const compact = !sample && screen.height < 620 && width <= 331
+        const coverHeight = Math.min(height, compact ? 354 : 405)
+        page.setData({ height, coverHeight })
         if (!moving || !canvas.requestAnimationFrame) return finish()
         const duration = motion === 'edge' ? 320 : opened ? 1000 : 720
         const start = Date.now()

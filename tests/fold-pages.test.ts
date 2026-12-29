@@ -190,7 +190,10 @@ test('image callbacks and permission failures are isolated by visit, snapshot an
   p.write()
   p.input(input('第一版'))
   p.finish()
+  p.sheet = null // Image action overtook the paper selector callback.
   p.image()
+  assert.equal(requests[0].width, 1200)
+  assert.equal(requests[0].height, requests[0].destHeight)
   p.done()
   p.image()
   const old = tap({ action: 'send', ticket: p.data.ticket })
@@ -215,7 +218,9 @@ test('image callbacks and permission failures are isolated by visit, snapshot an
   const [menu] = menus
   assert.equal(menu.needShowEntrance, false)
   assert.equal(menu.path, 'current.png')
+  menu.fail({ errMsg: 'showShareImageMenu:fail cancel' })
   menu.complete()
+  assert.equal(p.data.note, '')
   p.useImage(tap({ action: 'save', ticket: p.data.ticket }))
   assert.match(p.data.note, /未保存/)
   p.done()
@@ -245,4 +250,23 @@ test('warm chat entries reset A→B→invalid→A, ordinary resume does not repl
   arrive(A)
   assert.equal(p.data.words, '')
   assert.equal(p.onShareAppMessage().path, '/pages/fold/index')
+})
+
+test('dismissing the leave dialog keeps the words, only explicit confirmation discards', () => {
+  const p = page()
+  p.write()
+  p.input(input('留住这句'))
+  let dialog: any
+  wx.showModal = (m: any) => { dialog = m }
+  p.leave()
+  dialog.success({ cancel: true })
+  assert.equal(p.owner.draft.text, '留住这句')
+  p.leave()
+  p.input(input('新版本'))
+  dialog.success({ confirm: true })
+  assert.equal(p.owner.draft.text, '新版本')
+  p.leave()
+  dialog.success({ confirm: true })
+  assert.equal(p.owner.draft.text, '')
+  assert.equal(p.data.stage, 'sample')
 })

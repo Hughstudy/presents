@@ -1,6 +1,7 @@
 import { publicPath } from './work.js'
 import { session } from './session.js'
-import { canvasNode, render, stop } from './view.js'
+import { layout } from './layout.js'
+import { canvasNode, dimensions, render, stop, topOfPage } from './view.js'
 import { poster } from './art.js'
 
 export function hideMenus() {
@@ -53,14 +54,21 @@ export const delivery = {
     this.setData({ stage: 'image', ticket: job.id, file: '', ready: false, busy: false,
       words: '', error: '', note: '', canSend, canSave }, () => {
       if (!current(this, job)) return
+      topOfPage()
       if (!canSend && !canSave) return this.setData({ error: '微信暂不支持分享或保存图片，仍可当面拆。' })
-      if (!this.sheet || !wx.canvasToTempFilePath) return failed()
+      if (!wx.canvasToTempFilePath) return failed()
       canvasNode(this, '#output', canvas => {
         if (!current(this, job)) return
         try {
+          // A quick tap can precede the first selector callback on S3.
+          if (!this.sheet) {
+            const { width, scale } = dimensions()
+            this.sheet = layout(canvas.getContext('2d'), job.work.text, width, scale)
+          }
           poster(canvas, this.sheet, job.work.fold)
           wx.canvasToTempFilePath({
-            canvas, fileType: 'png', destWidth: canvas.width, destHeight: canvas.height,
+            canvas, fileType: 'png', x: 0, y: 0, width: canvas.width, height: canvas.height,
+            destWidth: canvas.width, destHeight: canvas.height,
             success: ({ tempFilePath }) => {
               if (!current(this, job)) return
               if (!tempFilePath) return failed()
@@ -83,11 +91,13 @@ export const delivery = {
     if (!(save ? this.data.canSave : this.data.canSend)) return
     this.setData({ busy: true, note: '' })
     const complete = () => { if (current(this, job)) this.setData({ busy: false }) }
-    const fail = () => {
+    const fail = error => {
+      if (!save && error && /cancel/i.test(error.errMsg)) return
       if (current(this, job)) this.setData({ note: save ? '未保存，可以返回作品' : unavailable })
     }
+    const saved = () => { if (current(this, job)) this.setData({ note: '已保存到相册' }) }
     try {
-      if (save) wx.saveImageToPhotosAlbum({ filePath: this.data.file, fail, complete })
+      if (save) wx.saveImageToPhotosAlbum({ filePath: this.data.file, success: saved, fail, complete })
       else wx.showShareImageMenu({ path: this.data.file, needShowEntrance: false, fail, complete })
     } catch { fail(); complete() }
   },

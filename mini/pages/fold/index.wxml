@@ -59,10 +59,9 @@
         <image class="thumbnail" mode="aspectFit" src="{{cover}}" data-ticket="{{ticket}}" bindload="coverState" binderror="coverState" aria-hidden="true"/>
         <view>预览<view>{{title}}</view></view>
       </view>
-      <view class="hint">封面不显示正文。拿到这张卡的人都可能打开。<view>卡片不署名，可以被转发。</view></view>
     </block>
     <view class="stage">
-      <template is="sheet" data="{{width,height,drawing,paperError,opened,words,shape}}"/>
+      <template is="sheet" data="{{width,height,coverHeight,busy,movePaper,drawing,paperError,opened,words,shape}}"/>
       <block wx:if="{{stage === 'sample'}}">
         <view class="example">示例</view>
         <button class="try" bindtap="trial" disabled="{{busy}}">{{opened ? '试折' : '展开'}}</button>
@@ -76,8 +75,8 @@
     </block>
     <block wx:elif="{{stage === 'done'}}">
       <button wx:if="{{opened}}" bindtap="replay">重新折好</button>
-      <button wx:else bindtap="open" disabled="{{busy}}">拆开看看</button>
-      <button wx:if="{{busy}}" bindtap="read">直接读</button>
+      <button wx:elif="{{busy && opening}}" bindtap="read">直接读</button>
+      <button wx:else bindtap="open" disabled="{{busy}}">{{busy ? '正在折好' : '拆开看看'}}</button>
       <view class="row">
         <button class="primary" bindtap="image">发成品图</button>
         <button class="primary" bindtap="hand">当面拆</button>
@@ -86,13 +85,14 @@
       <button bindtap="continueEdit">继续改</button>
     </block>
     <block wx:elif="{{stage === 'preview'}}">
-      <template is="readActions" data="{{opened,busy}}"/>
+      <view class="row"><template is="readActions" data="{{opened,busy}}"/></view>
+      <view class="hint">封面不显示正文。拿到这张卡的人都可能打开。<view>卡片不署名，可以被转发。</view></view>
       <button wx:if="{{approved && coverReady && !paperError}}" class="primary" open-type="share" id="send-{{ticket}}">发给朋友</button>
       <view wx:if="{{note}}" class="hint">{{note}}</view>
       <button bindtap="done">返回作品</button>
     </block>
     <block wx:elif="{{stage === 'hand'}}">
-      <template is="readActions" data="{{opened,busy}}"/>
+      <view class="row"><template is="readActions" data="{{opened,busy}}"/></view>
       <button class="quiet" bindtap="done">还给作者</button>
     </block>
   </block>
