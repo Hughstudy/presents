@@ -1,16 +1,21 @@
 import { receive } from '../../fold/work.js'
-import { render } from '../../fold/view.js'
+import { makeAnother, session } from '../../fold/session.js'
+import { render, settle, stop } from '../../fold/view.js'
 
 Page({
   data: { scale: 1, valid: false },
   onLoad(query) {
     wx.hideShareMenu()
-    this.frame = null
+    stop(this)
     this.work = receive(query)
-    this.setData({ valid: !!this.work, opened: false, words: '', drawing: false })
+    this.setData({ valid: !!this.work, opened: false, reduced: session().reduced, words: '', drawing: false })
   },
   onReady() { if (this.work) this.replay() },
-  onUnload() { this.frame = null },
-  replay() { render(this, this.work, false) },
-  read() { render(this, this.work, true) },
+  onResize() { if (this.frame) render(this, this.work, this.frame.opened) },
+  onHide() { settle(this) },
+  onUnload() { stop(this) },
+  open() { if (this.work && !this.data.busy && !this.data.opened) render(this, this.work, true, {}, 'fold') },
+  replay() { if (this.work) render(this, this.work, false) },
+  read() { if (this.work) render(this, this.work, true) },
+  makeAnother,
 })

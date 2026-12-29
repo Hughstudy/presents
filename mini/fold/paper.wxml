@@ -3,7 +3,15 @@
     <text space="nbsp">{{opened ? words : shape}}</text>
     <view class="hint">纸张暂时无法绘制</view>
   </view>
-  <view wx:else class="sheet" style="width:{{width}}px;height:{{height}}px;opacity:{{drawing ? 1 : 0}}" aria-label="{{opened ? words : shape}}">
+  <view wx:else class="sheet {{opened ? 'unfolded' : ''}}" style="width:{{width}}px;height:{{height}}px;opacity:{{drawing ? 1 : 0}}" aria-role="img" aria-label="{{opened ? words : shape}}">
     <canvas type="2d" id="paper" style="width:100%;height:100%" aria-hidden="true"/>
   </view>
+</template>
+
+<template name="readActions">
+  <block wx:if="{{!opened}}">
+    <button class="primary" bindtap="open" disabled="{{busy}}">{{busy ? '正在展开' : '拆开'}}</button>
+    <button bindtap="read">直接读</button>
+  </block>
+  <button wx:else bindtap="replay">再看一次</button>
 </template>

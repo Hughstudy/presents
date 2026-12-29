@@ -10,5 +10,7 @@ page { background:#f4f1e9; color:#292823; }
 .pilot .row { display:flex; align-items:center; }
 .pilot .row button { flex:1; }
 .pilot .row button + button { margin-left:8px; }
-.pilot textarea { width:100%; padding:28px 20px; box-sizing:border-box; background:#fffdf7; color:#292823; font:1.35em/1.7 "Songti SC",serif; text-align:left; }
+.pilot .letter { width:100%; min-height:144px; box-sizing:border-box; background:transparent; color:#292823; font:1.35em/1.7 "Songti SC",serif; text-align:left; }
 @media (max-width:359px) { .pilot { width:calc(100% - 32px); } }
+.pilot .quiet { color:#625e54; font-size:.9em; margin-top:22px; }
+.unfolded, .writing { box-shadow:1px 4px 9px rgba(85,61,30,.09); }

@@ -1,14 +1,65 @@
 <import src="../../fold/paper.wxml"/>
+<template name="disclosure">
+  <view class="hint">都能发图（全文可见）或当面拆。<view>点「用这句」，不改字可发互动卡。</view></view>
+</template>
+<template name="choices">
+  <view class="row">
+    <button class="outline {{fold === 'flower' ? 'chosen' : ''}}" data-fold="flower" bindtap="switchFold">{{fold === 'flower' ? '✓ ' : ''}}纸花</button>
+    <button class="outline {{fold === 'boat' ? 'chosen' : ''}}" data-fold="boat" bindtap="switchFold">{{fold === 'boat' ? '✓ ' : ''}}纸船</button>
+  </view>
+</template>
 <view class="pilot" style="font-size:{{16 * scale}}px">
   <block wx:if="{{stage === 'edit'}}">
-    <textarea maxlength="-1" placeholder="想留给对方的一句话" bindinput="input"/>
-    <view class="hint">{{warning}}</view>
-    <button class="primary" bindtap="finish">看成品</button>
+    <view class="bar"><button bindtap="leave">返回</button>写一句话<button bindtap="picker">找一句</button></view>
+    <view class="hint">{{origin === 'catalog' ? '改字后可发成品图或当面拆。' : '发图会直接看到文字，也可以当面拆开。'}}<view>草稿仅在本次制作中保留</view></view>
+    <view class="writing {{fold}} {{reduced ? '' : 'animated'}}">
+      <textarea class="letter" aria-label="想留给对方的一句话" maxlength="-1" auto-height cursor-spacing="72"
+        placeholder="想留给对方的一句话" value="{{text}}" focus="{{focus}}"
+        bindinput="input" bindfocus="focused" bindblur="blurred"/>
+      <view class="count">{{count}} / 80</view>
+    </view>
+    <view wx:if="{{warning}}" class="warning">{{warning}}</view>
+    <view wx:if="{{keyboard || undoable}}" class="row">
+      <button wx:if="{{undoable}}" bindtap="undo">撤销</button>
+      <button wx:if="{{keyboard}}" bindtap="dismiss">收起键盘</button>
+    </view>
+    <template is="choices" data="{{fold}}"/>
+    <button class="primary" disabled="{{!!warning}}" bindtap="finish">折起来</button>
+  </block>
+  <block wx:elif="{{stage === 'picker'}}">
+    <view class="bar"><button bindtap="back">返回</button>{{theme}}</view>
+    <template is="disclosure"/>
+    <view wx:for="{{options}}" wx:key="key" class="option">
+      <view>{{item.line}}</view>
+      <view class="row"><button class="outline" bindtap="adopt" data-sid="{{item.sid}}">用这句</button><button bindtap="alternate" data-key="{{item.key}}">换个说法</button></view>
+    </view>
+    <view class="row"><button bindtap="next">{{round === 2 ? '回到前三句' : '再看三句'}}</button><button bindtap="write">自己写</button></view>
   </block>
   <block wx:else>
-    <view class="hint" wx:if="{{stage === 'sample'}}">示例</view>
-    <template is="sheet" data="{{width,height,drawing,paperError,opened,words,shape}}"/>
-    <view class="hint">都能发图（全文可见）或当面拆。</view>
-    <button class="primary" bindtap="write">自己写</button>
+    <view class="stage">
+      <template is="sheet" data="{{width,height,drawing,paperError,opened,words,shape}}"/>
+      <block wx:if="{{stage === 'sample'}}">
+        <view class="example">示例</view>
+        <button class="try" bindtap="trial" disabled="{{busy}}">{{opened ? '试折' : '展开'}}</button>
+      </block>
+    </view>
+    <block wx:if="{{stage === 'sample'}}">
+      <template wx:if="{{trial}}" is="choices" data="{{fold}}"/>
+      <template is="disclosure"/>
+      <view class="row"><button class="primary" bindtap="write">自己写</button><button class="primary" bindtap="adopt">用这句</button></view>
+      <button bindtap="picker">{{theme}}</button>
+    </block>
+    <block wx:elif="{{stage === 'done'}}">
+      <button wx:if="{{opened}}" bindtap="replay">重新折好</button>
+      <button wx:else bindtap="open" disabled="{{busy}}">拆开看看</button>
+      <button wx:if="{{busy}}" bindtap="read">直接读</button>
+      <button class="outline" bindtap="hand">当面拆</button>
+      <button bindtap="continueEdit">继续改</button>
+    </block>
+    <block wx:elif="{{stage === 'hand'}}">
+      <template is="readActions" data="{{opened,busy}}"/>
+      <button class="quiet" bindtap="done">还给作者</button>
+    </block>
   </block>
+  <button wx:if="{{stage === 'sample' || stage === 'edit'}}" class="quiet" bindtap="reduce">{{reduced ? '✓ 已减少动效' : '减少动效'}}</button>
 </view>

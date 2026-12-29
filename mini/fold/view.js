@@ -1,5 +1,5 @@
 import { layout } from './layout.js'
-import { cover, paper } from './art.js'
+import { frame } from './art.js'
 
 export function dimensions() {
   const screen = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync()
@@ -14,30 +14,73 @@ export function canvasNode(page, selector, done) {
   })
 }
 
-export function render(page, work, opened, patch = {}) {
-  const token = page.frame = {}
+// Each render owns its pending selector and frame loop. A new entry, skip or
+// navigation invalidates both, even if the next work has identical words.
+export function stop(page) {
+  const run = page.frame
+  page.frame = null
+  if (run && run.id != null && run.canvas.cancelAnimationFrame) run.canvas.cancelAnimationFrame(run.id)
+}
+
+export function render(page, work, opened, patch = {}, motion = '') {
+  stop(page)
+  const run = page.frame = { work, opened }
   const screen = dimensions()
-  const failed = () => {
-    if (token === page.frame) page.setData({ drawing: false, paperError: true })
+  const stage = patch.stage || page.data.stage
+  const sample = stage === 'sample'
+  const moving = motion && !page.data.reduced
+  const done = (failed = false) => {
+    if (run !== page.frame) return
+    run.id = null
+    page.setData({ drawing: !failed, busy: false, paperError: failed, opened,
+      words: opened ? work.text : '' })
+    if (opened && !failed && (stage === 'done' || stage === 'preview')) page.reviewed = work
   }
-  page.setData({ ...patch, drawing: false, paperError: false, opened, words: opened ? work.text : '',
-    scale: screen.scale, shape: work.fold === 'boat' ? '纸船' : '纸花' }, () => {
-    if (page.frame !== token) return
+  const width = Math.min(420, screen.width - (screen.width < 360 ? 32 : 44))
+  page.setData({ ...patch, width, height: page.data.height || 405, scale: screen.scale,
+    drawing: !!moving && !!page.data.drawing, paperError: false, busy: !!moving,
+    opened: false, words: '', shape: work.fold === 'boat' ? '纸船' : '纸花' }, () => {
+    if (page.frame !== run) return
     canvasNode(page, '#paper', canvas => {
-      if (page.frame !== token) return
-      if (!canvas) return failed()
+      if (page.frame !== run) return
+      if (!canvas) return done(true)
       try {
         const c = canvas.getContext('2d')
         const sheet = layout(c, work.text, screen.width, screen.scale)
-        const { width, height } = sheet
+        if (sample) sheet.height = Math.max(220, 120 + sheet.lines.length * sheet.leading,
+          Math.min(405, screen.height - 276 * screen.scale))
+        page.sheet = sheet
+        const height = sheet.height
         canvas.width = Math.round(width * screen.ratio)
         canvas.height = Math.round(height * screen.ratio)
         c.scale(screen.ratio, screen.ratio)
-        if (opened) paper(c, sheet, work.fold)
-        else cover(c, work.fold, width, height)
-        page.sheet = sheet
-        page.setData({ drawing: true, width, height })
-      } catch { failed() }
+        run.canvas = canvas
+        const finish = () => {
+          frame(c, sheet, work.fold, opened ? 1 : 0)
+          done()
+        }
+        page.setData({ height })
+        if (!moving || !canvas.requestAnimationFrame) return finish()
+        const duration = motion === 'edge' ? 320 : opened ? 1000 : 720
+        const start = Date.now()
+        function tick() {
+          if (run !== page.frame) return
+          try {
+            const t = Math.max(0, Math.min(1, (Date.now() - start) / duration))
+            if (t >= 1) return finish()
+            const position = motion === 'edge' ? 1 - .27 * Math.sin(Math.PI * t) ** 2 : opened ? t : 1 - t
+            frame(c, sheet, work.fold, position, !opened || motion === 'edge')
+            run.id = canvas.requestAnimationFrame(tick)
+          } catch { done(true) }
+        }
+        tick()
+        if (run.id != null) page.setData({ drawing: true })
+      } catch { done(true) }
     })
   })
+}
+
+export function settle(page) {
+  const run = page.frame
+  if (run && page.data.busy) render(page, run.work, run.opened)
 }
