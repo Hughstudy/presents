@@ -3,8 +3,8 @@
     <text space="nbsp">{{opened ? words : shape}}</text>
     <view class="hint">纸张暂时无法绘制</view>
   </view>
-  <view wx:else class="sheet {{movePaper ? 'slide' : ''}} {{opened ? 'unfolded' : ''}}" style="width:{{width}}px;height:{{opened || busy ? height : coverHeight}}px;opacity:{{drawing ? 1 : 0}}" aria-role="img" aria-label="{{opened ? words : shape}}">
-    <canvas class="surface" type="2d" id="paper" style="width:100%;height:{{height}}px;transform:translateY({{!busy && !opened && height > 405 ? (405 - height) / 2 : 0}}px)" aria-hidden="true"/>
+  <view wx:else class="sheet {{movePaper ? 'slide' : ''}} {{opened ? 'unfolded' : ''}}" style="width:{{width}}px;height:{{opened || closing ? height : coverHeight}}px;opacity:{{drawing ? 1 : 0}}" aria-role="img" aria-label="{{opened ? words : shape}}">
+    <canvas class="surface" type="2d" id="paper" style="width:100%;height:{{height}}px;transform:translateY({{!closing && !opened && height > 405 ? (405 - height) / 2 : 0}}px)" aria-hidden="true"/>
   </view>
 </template>
 

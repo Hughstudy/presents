@@ -61,7 +61,7 @@
       </view>
     </block>
     <view class="stage">
-      <template is="sheet" data="{{width,height,coverHeight,busy,movePaper,drawing,paperError,opened,words,shape}}"/>
+      <template is="sheet" data="{{width,height,coverHeight,closing:busy && !opening,movePaper,drawing,paperError,opened,words,shape}}"/>
       <block wx:if="{{stage === 'sample'}}">
         <view class="example">示例</view>
         <button class="try" bindtap="trial" disabled="{{busy}}">{{opened ? '试折' : '展开'}}</button>

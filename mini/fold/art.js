@@ -95,12 +95,15 @@ function hull(c, tip, color) {
   }
 }
 
+// The paper must reach the hull crease when the hull turns edge-on.
+const hullTurn = p => ease(p, .12, .76)
+
 function boat(c, p) {
   const loosen = ease(p, 0, .24)
   // Stagger the two edge-on crossings so the hull still supports the
   // sail as it falls. Both faces flattening together loses the silhouette.
   const mast = ease(p, .29, .82)
-  const keel = ease(p, .12, .76)
+  const keel = hullTurn(p)
   c.translate(0, 22)
   c.save()
   const tip = 128 + 12 * loosen
@@ -195,7 +198,7 @@ export function frame(c, sheet, fold, p, closing = false) {
   const spread = ease(p, boatFold ? .12 : .16, .84)
   if (spread > 0) {
     const x = (w / 2 - (boatFold ? 84 : 32)) * (1 - spread)
-    const y = (h / 2 - (boatFold ? 12 : 32)) * (1 - spread)
+    const y = boatFold ? (h / 2 - 12) * (1 - hullTurn(p)) : (h / 2 - 32) * (1 - spread)
     const cut = Math.min((h - 2*y) / 2, (w - 2*x) / 2, (boatFold ? 28 : 91) * (1 - ease(p, .48, .86)))
     c.save()
     c.beginPath()
