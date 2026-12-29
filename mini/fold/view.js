@@ -96,7 +96,8 @@ export function render(page, work, opened, patch = {}, motion = '') {
         const coverHeight = Math.min(height, compact ? 354 : 405)
         page.setData({ height, coverHeight })
         if (!moving || !canvas.requestAnimationFrame) return finish()
-        const duration = motion === 'edge' ? 320 : opened ? 1000 : 720
+        const opening = work.fold === 'boat' ? 3400 : 3200
+        const duration = motion === 'edge' ? 320 : opened ? opening : 2600
         const start = Date.now()
         function tick() {
           if (run !== page.frame) return
@@ -104,7 +105,7 @@ export function render(page, work, opened, patch = {}, motion = '') {
             const t = Math.max(0, Math.min(1, (Date.now() - start) / duration))
             if (t >= 1) return finish()
             const position = motion === 'edge' ? 1 - .27 * Math.sin(Math.PI * t) ** 2 : opened ? t : 1 - t
-            frame(c, sheet, work.fold, position, !opened || motion === 'edge')
+            frame(c, sheet, work.fold, position, motion === 'edge')
             run.id = canvas.requestAnimationFrame(tick)
           } catch { done(true) }
         }

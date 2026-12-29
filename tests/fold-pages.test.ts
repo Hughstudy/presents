@@ -116,7 +116,7 @@ test('skip cancels the current request, late frames cannot reopen a sealed gift'
   assert.equal(frames.size, 0)
 })
 
-test('both folds run to rest at 720 and 1000 ms, with no ink drawn early on opening', t => {
+test('paper turns finish in sequence, with ink hidden until the last gates', t => {
   t.mock.timers.enable({ apis: ['Date'], now: 100 })
   const p = page()
   const tick = (ms: number) => {
@@ -129,17 +129,23 @@ test('both folds run to rest at 720 and 1000 ms, with no ink drawn early on open
     p.adopt(tap())
     p.switchFold(tap({ fold }))
     p.finish()
-    tick(719)
+    tick(2599)
     assert.equal(p.data.busy, true)
     tick(1)
     assert.equal(p.data.busy, false)
     drawn.length = 0
     p.hand()
     p.open()
-    for (let i = 0; i < 4; i++) {
+    const duration = fold === 'boat' ? 3400 : 3200
+    for (let i = 0; i < 7; i++) {
+      tick(duration / 10)
       assert.deepEqual(drawn, [])
-      tick(250)
     }
+    tick(duration * .3 - 1)
+    assert.equal(p.data.busy, true)
+    assert.equal(p.data.words, '')
+    assert.equal(drawn.join(''), p.work.text)
+    tick(1)
     assert.equal(p.data.words, p.work.text)
     assert.equal(p.data.opened, true)
     assert.equal(frames.size, 0)
