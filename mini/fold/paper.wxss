@@ -1,0 +1,20 @@
+page { background:#f4f1e9; color:#292823; }
+.pilot { margin:0 auto; width:calc(100% - 44px); max-width:420px; text-align:center; padding:18px 0 32px; padding-bottom:calc(32px + env(safe-area-inset-bottom)); }
+.sheet { position:relative; margin:0 auto 16px; overflow:hidden; }
+.sheet.slide { transition:height 240ms ease-in-out; }
+.slide .surface { transition:transform 240ms ease-in-out; }
+.hint { font-size:.86em; line-height:1.55; color:#625e54; margin:12px 0; }
+.fallback { background:#fffdf7; padding:42px 24px; font-size:1.4em; white-space:pre-wrap; word-break:break-all; }
+.pilot button { display:flex; justify-content:center; align-items:center; box-sizing:border-box; font-size:1em; min-height:48px; line-height:1.4; padding:8px 12px; border-radius:28px; font-weight:500; margin:6px 0; width:100%; background:transparent; color:#234f45; }
+.pilot button::after { border:0; }
+.pilot .primary { background:#234f45; color:white; }
+.pilot .outline { border:1px solid #78978c; }
+.pilot .row { display:flex; align-items:center; }
+.pilot .row button { flex:1; }
+/* Leave the direct-read target empty on reveal. Sharing has its own slot below. */
+.pilot .row .refold, .pilot .row .return { flex:none; width:calc(50% - 4px); }
+.pilot .row button + button { margin-left:8px; }
+.pilot .letter { width:100%; min-height:144px; box-sizing:border-box; background:transparent; color:#292823; font:1.35em/1.7 "Songti SC",serif; text-align:left; }
+@media (max-width:359px) { .pilot { width:calc(100% - 32px); } }
+.pilot .quiet { width:auto; margin:22px auto 6px; color:#625e54; font-size:.9em; }
+.unfolded, .writing { box-shadow:1px 4px 9px rgba(85,61,30,.09); }

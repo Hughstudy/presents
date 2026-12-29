@@ -1,0 +1,17 @@
+<template name="sheet">
+  <view wx:if="{{paperError}}" class="fallback">
+    <text space="nbsp">{{opened ? words : shape}}</text>
+    <view class="hint">纸张暂时无法绘制</view>
+  </view>
+  <view wx:else class="sheet {{movePaper ? 'slide' : ''}} {{opened ? 'unfolded' : ''}}" style="width:{{width}}px;height:{{opened || closing ? height : coverHeight}}px;opacity:{{drawing ? 1 : 0}}" aria-role="img" aria-label="{{opened ? words : shape}}">
+    <canvas class="surface" type="2d" id="paper" style="width:100%;height:{{height}}px;transform:translateY({{!closing && !opened && height > 405 ? (405 - height) / 2 : 0}}px)" aria-hidden="true"/>
+  </view>
+</template>
+
+<template name="readActions">
+  <block wx:if="{{!opened}}">
+    <button class="primary" bindtap="open" disabled="{{busy}}">{{busy ? '正在展开' : '拆开'}}</button>
+    <button bindtap="read">直接读</button>
+  </block>
+  <button wx:else class="refold" bindtap="replay">重新折好</button>
+</template>

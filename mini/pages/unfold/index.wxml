@@ -1,0 +1,10 @@
+<import src="../../fold/paper.wxml"/>
+<view class="pilot" style="font-size:{{16 * scale}}px">
+  <block wx:if="{{valid}}">
+    <template is="sheet" data="{{width,height,coverHeight,closing:busy && !opening,movePaper,drawing,paperError,opened,words,shape}}"/>
+    <button wx:if="{{paperError}}" bindtap="replay">重新打开</button>
+    <template is="readActions" data="{{opened,busy}}"/>
+    <button class="quiet" wx:if="{{opened}}" bindtap="makeAnother">我也做一份</button>
+  </block>
+  <view wx:else>这份礼物暂时打不开，请联系发来的人。</view>
+</view>

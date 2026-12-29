@@ -1,0 +1,30 @@
+@import "../../fold/paper.wxss";
+.stage, .writing { position:relative; }
+.pilot .try { position:absolute; bottom:12px; right:52px; min-width:48px; width:auto; margin:0; font-size:.9em; }
+.example { position:absolute; width:100%; top:14px; color:#625e54; font-size:.9em; }
+.bar { display:flex; align-items:center; justify-content:space-between; font-weight:bold; }
+.bar button { width:auto; padding:8px 4px; min-width:48px; margin:0; font-size:.94em; }
+.pilot .chosen { background:#dce8de; border-color:#234f45; }
+.writing { background:linear-gradient(150deg,#fffdf7,#fbf2e2); margin:16px 0; padding:32px 20px 18px; }
+.count { padding-top:10px; font-size:.87em; color:#625e54; text-align:right; }
+.warning { color:#913f30; font-size:.94em; padding:8px; }
+.option { margin:10px auto; padding:20px 16px 6px; border-radius:4px; background:#fffdf7; }
+.option > view:first-child { font-family:"Songti SC",serif; font-size:1.22em; line-height:1.6; }
+.option .row { margin-top:8px; }
+.crease { position:absolute; border:12px solid transparent; }
+.nw { top:0; left:0; border-left-color:#f9cdab; border-top-color:#e89475; }
+.ne { top:0; right:0; border-right-color:#e89475; border-top-color:#f9cdab; }
+.sw { bottom:0; left:0; border-bottom-color:#e89475; border-left-color:#f9cdab; }
+.se { bottom:0; right:0; border-right-color:#d26d56; border-bottom-color:#f9cdab; }
+.keel { position:absolute; bottom:0; left:0; right:0; border:12px solid transparent; border-bottom-color:#8caea9; border-top:0; transform-origin:50% 0; }
+.animated .nw, .animated .se { animation:corner 320ms ease-in-out; }
+.animated .ne, .animated .sw { animation:opposite 320ms ease-in-out; }
+.animated .keel { animation:keel 320ms ease-in-out; }
+@keyframes corner { 50% { transform:rotate3d(1,-1,0,135deg); } }
+@keyframes opposite { 50% { transform:rotate3d(1,1,0,135deg); } }
+@keyframes keel { 50% { transform:rotateX(135deg); } }
+.output { position:fixed; left:-2000px; top:0; width:1px; height:1px; opacity:0; }
+.print { display:block; width:100%; margin:0 auto 20px; box-shadow:1px 4px 9px rgba(85,61,30,.09); }
+.chat { display:flex; align-items:center; justify-content:center; font-size:.94em; }
+.thumbnail { width:80px; height:64px; flex-shrink:0; margin-right:12px; }
+@media (max-width:359px) { .thumbnail { width:68px; height:54px; margin-right:8px; } }
