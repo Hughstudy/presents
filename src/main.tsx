@@ -64,10 +64,11 @@ function useMusic() {
   </>
 }
 
-// The home page keeps only the name and the reader's own books up here; music and help move to its foot.
+// On the home page, music and help move to the foot.
 function Header({ atHome, music, home, help, books }: { atHome: boolean, music: ReactNode, home: () => void, help: () => void, books: () => void }) {
   return <header className={atHome ? 'on-mint' : undefined}><nav aria-label="主菜单">
-    <button className="brand" onClick={home} aria-label="岁岁有你 首页">{!atHome && <img src={fan} alt="" />}岁岁有你</button>
+    <button className="brand" onClick={home} aria-label="岁岁有你 首页" aria-current={atHome ? 'page' : undefined}>{!atHome && <img src={fan} alt="" />}岁岁有你</button>
+    {atHome && <a className="cut-link" href="#cut">剪窗花</a>}
     {!atHome && <>
       {music}
       <button className="how" onClick={help} aria-label="玩法说明"><CircleHelp /><span>玩法说明</span></button>

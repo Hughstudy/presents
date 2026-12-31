@@ -1,10 +1,16 @@
-# Paper craft · web
+# 剪窗花 · Web
 
-Start from [the current web experience](https://github.com/Hughstudy/presents/tree/a2a2f4850e79edbb94793a54cba63792080a1b7d) and the [project guide](https://github.com/Hughstudy/presents/blob/9ed80377295f05889b9021fb518e9caeb6be393d/docs/prd/core.md). Allow play before writing. Each gesture should change the gift, and the finished work should leave room for one line the maker chose for someone.
+从首页顶栏点「剪窗花」，也可以直接打开站点的 `#cut`。只提供 Web 版。
 
-## Acceptance
+1. 选朱红或青碧纸，点纸边的虚线剪一刀。换个形状点同一处可以替换，选相同形状再点会还原。键盘用 Tab 移动，回车或空格剪纸。
+2. 展开看看。试试把靠近折痕的一刀移到外缘，看看哪一刀剪出了洞，哪一刀改变了轮廓。折回去会保留所有剪口。「撤销」也能找回「重剪」清空的剪口。可以跳过当次动画，或打开「减少动效」。
+3. 满意后，自己写一句，或挑一句再修改。最多 80 个 Unicode 码点、手动换行 3 次。预览中是将要送出的整张 PNG 图片，宽 1200 像素，高度随文字变化。保存或长按图片，支持文件分享的浏览器还可以点「分享图片」。
 
-- A separate tab opens a calm paper game. Keep the existing letters, flower and boat, cards, calendars and old shared links intact.
-- Make every play step reachable by touch and keyboard. Allow corrections, a fresh start and reduced motion.
-- Show the actual local keepsake before saving or sharing. Keep personal text out of links, storage and network requests.
-- Verify narrow and desktop browser flows on the Pages subpath. Distinguish browser simulation from device testing.
+**整张图片会显示留言全文。** 页面在本机生成图片，不把留言写进链接、浏览器存储或网络请求。取消分享后仍可修改。刷新、离开页面或确认「另剪一张」前，请先保存想保留的图片。只发 `#cut` 链接会打开一张新纸。
+
+## 实现与复验
+
+- [剪纸几何](../gift/cut-paper.js)从正方形纸折成的八层三角形开始，六处剪口各可保留、剪花瓣、剪月牙或剪菱形。三次翻折、静态预览和导出使用同一轮廓。纸纹、金线、光影均由代码生成。没有新增图片、音频、字体文件或运行依赖。
+- [页面](../gift/cut.js)只在 `#cut` 加载，沿用折纸的[留言校验](../mini/fold/work.js)和[文字排版](../mini/fold/layout.js)。[诺顿美术馆活动页](https://www.norton.org/storage/app/media/uploaded-files/Art%20Activity-ChinesePaperCutout.pdf)与[哥伦比亚大学教学页](https://afe.easia.columbia.edu/elementary/china/rscs/paper_cutting.pdf)用来了解剪纸技法与节俗。图案由本项目自行绘制。
+- `npm test` 检查折痕和剪口位置。`npm run test:browser -- tests/cut.spec.ts` 从首页检查键盘和触控、展开与还原、离线下载、生成失败和取消分享。可按[两端复验说明](TARGETS.md)在 `/presents/` 子路径上测试构建结果。
+- 模拟器不能替代手机实测。请用无隐私内容，在目标设备上检查长按保存、相册里的全文、分享面板取消与实际收图，以及微信内置浏览器的返回行为。
