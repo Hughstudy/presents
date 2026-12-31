@@ -77,7 +77,10 @@ root.innerHTML = `<nav aria-label="主菜单">
 
 const main = $('main')
 const canvas = $('canvas')
-const c = canvas.getContext('2d')
+const stillPixels = canvas.width
+// Avoid WebKit's first accelerated turn stalling at a new hinge angle.
+// Only the live board needs this hint. The print canvas stays independent.
+const c = canvas.getContext('2d', { willReadFrequently: true })
 const grain = decoration(document.createElement('canvas'))
 const texture = grain && c?.createPattern(grain, 'repeat')
 const field = $('textarea')
@@ -89,8 +92,10 @@ let blade = 1, color = 0, cuts = sites.map(() => 0)
 const past = []
 let mode, frame, request = 0, url
 
-function draw(progress, scrap) {
-  c.setTransform(3, 0, 0, 3, 0, 0)
+function draw(progress, scrap, pixels = stillPixels) {
+  if (canvas.width !== pixels) canvas.width = canvas.height = pixels
+  const scale = pixels / 280
+  c.setTransform(scale, 0, 0, scale, 0, 0)
   c.clearRect(0, 0, 280, 280)
   drawPaper(c, cuts, papers[color], texture, progress, mode === 'cut' ? blade : 0, scrap)
 }
@@ -212,7 +217,10 @@ function turn(open) {
   show('turn')
   $('h1').textContent = open ? '慢慢展开' : '沿折痕折回去'
   $('#hint').textContent = open ? '看看光从哪里透进来。' : '每一刀都还在。'
-  animate(open ? 3200 : 2600, t => draw(3 * (open ? t : 1 - t)), () => show(destination))
+  // A turn needs at most two samples per paper unit. Skip, interrupt and
+  // completion restore the full 3× board through show().
+  const pixels = Math.min(560, Math.ceil(canvas.clientWidth * (window.devicePixelRatio || 1)))
+  animate(open ? 3200 : 2600, t => draw(3 * (open ? t : 1 - t), null, pixels), () => show(destination))
 }
 function settle() {
   if (mode === 'turn') show(destination)
