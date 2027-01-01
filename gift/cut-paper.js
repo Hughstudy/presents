@@ -1,7 +1,7 @@
 // A folded eighth of the square. All measurements refer to the actual paper,
 // including the guides and the pieces that fall off. The work area is 280².
 const side = 200
-const tilt = -Math.PI / 24
+export const tilt = -Math.PI / 24
 const diagonal = Math.SQRT1_2
 const creases = [[diagonal, -diagonal], [1, 0], [0, 1]]
 
@@ -93,7 +93,7 @@ const ease = t => t * t * (3 - 2 * t)
 // Paint the paper fibres and gold ink once at display resolution. Reuse
 // this tile on both stocks and on each moving face, clipped by its cuts.
 const detail = 3
-export function decoration(tile) {
+export function decoration(tile, gold = true) {
   tile.width = tile.height = side * detail
   const c = tile.getContext('2d')
   if (!c) return null
@@ -109,7 +109,7 @@ export function decoration(tile) {
     c.fillStyle = i % 2 ? '#fff5d526' : '#410b0c1a'
     c.fillRect(x, y, i % 12 ? .8 : 1 + next() * 4, .4 + next())
   }
-  gild(c)
+  if (gold) gild(c)
   return tile
 }
 
@@ -145,8 +145,8 @@ function gild(c) {
   c.fill()
 }
 
-function face(c, cuts, paper, grain, reverse, lifting) {
-  wedge(c, cuts)
+function face(c, trace, paper, grain, reverse, lifting) {
+  trace(c)
   const ink = c.createLinearGradient(48, 0, side, side)
   ink.addColorStop(0, paper.light)
   ink.addColorStop(1, paper.dark)
@@ -168,27 +168,63 @@ function face(c, cuts, paper, grain, reverse, lifting) {
   c.stroke()
 }
 
-export function drawPaper(c, cuts, paper, grain, progress, blade, scrap) {
+// Pictures of the folded stack, for a sheet with many holes. A turn then
+// moves these, instead of filling every outline again for each layer. They
+// are made when a turn first needs them, and only while the paper moves.
+export function flatten(trace, paper, grain) {
+  // With this rim every picture is a whole number of pixels wide.
+  const made = {}, rim = 2.5
+  return (c, depth, kind) => {
+    const left = depth > 1 ? -side : 0
+    made[depth + kind] ||= (() => {
+      // By the last turn the sheet is drawn at just over half of its size.
+      const dense = depth > 1 ? 1.2 : 2, page = document.createElement('canvas')
+      page.width = (side - left + 2 * rim) * dense
+      page.height = (side + 2 * rim) * dense
+      const ink = page.getContext('2d', { willReadFrequently: true })
+      ink.scale(dense, dense)
+      ink.translate(rim - left, rim)
+      ink.fillStyle = '#552314'
+      stack(ink, depth, kind === 'dark' ? () => { trace(ink); ink.fill() } : back => face(ink, trace, paper, grain, back, 0), kind === 'back')
+      return page
+    })()
+    c.drawImage(made[depth + kind], left - rim, -rim, side - left + 2 * rim, side + 2 * rim)
+  }
+}
+
+// The folded triangle fills the upper part of its square. Enlarged, it sits
+// a little lower, so that it stays in the middle of the board.
+export const middle = zoom => 140 + 90 * (zoom - 1)
+
+// Draw a sheet somewhere between folded (0) and open (3). `trace` lays down
+// the outline of the folded eighth, and `over` paints on top of it. `zoom`
+// enlarges the folded paper only. `flat` comes from flatten().
+export function drawSheet(c, trace, paper, grain, progress, over, zoom = 1, flat = null) {
   const step = Math.min(2, Math.floor(progress))
   const turn = ease(Math.min(1, (progress - step) / .92))
   const openX = step === 0 ? 0 : step === 1 ? turn : 1
   const openY = step === 2 ? turn : 0
   // Ease back to make room for the sheet as it doubles in width, then height.
-  const size = 1 - .40 * openX
+  const size = zoom - (zoom - .6) * openX
   c.save()
-  c.translate(140, 140)
+  c.translate(140, 140 + (middle(zoom) - 140) * (1 - openX))
   c.rotate(step === 0 ? tilt * (1 - turn) : 0)
   c.scale(size, size)
   c.translate(-100 * (1 - openX), -100 * (1 - openY))
 
   function shade() {
-    wedge(c, cuts)
+    trace(c)
     c.fill()
+  }
+  function shadow() {
+    c.fillStyle = '#5523142e'
+    if (!flat || !step) return stack(c, step, shade)
+    c.globalAlpha = .18
+    flat(c, step, 'dark')
   }
   c.save()
   c.translate(2, 4)
-  c.fillStyle = '#5523142e'
-  stack(c, step, shade)
+  shadow()
   c.restore()
   // The rim of the folded stack sits below the cutting surface.
   if (step === 0 && turn < 1) {
@@ -204,19 +240,29 @@ export function drawPaper(c, cuts, paper, grain, progress, blade, scrap) {
     c.save()
     c.translate(2, 4)
     c.transform(...hinge(step, turn, true))
-    c.fillStyle = '#5523142e'
-    stack(c, step, shade)
+    shadow()
     c.restore()
   }
-  const paint = (lift = 0) => back => face(c, cuts, paper, grain, back, lift)
-  stack(c, step, paint())
+  function layers(lift, back) {
+    if (!flat || !step) return stack(c, step, reverse => face(c, trace, paper, grain, reverse, lift), back)
+    flat(c, step, back ? 'back' : 'front')
+    if (!lift) return
+    c.globalAlpha = lift * .28
+    flat(c, step, 'dark')
+  }
+  layers(0, false)
   if (turn > 0) {
     c.save()
     c.transform(...hinge(step, turn))
-    stack(c, step, paint(Math.sin(turn * Math.PI)), turn > .5)
+    layers(Math.sin(turn * Math.PI), turn > .5)
     c.restore()
   }
-  if (blade) {
+  if (over) over()
+  c.restore()
+}
+
+export function drawPaper(c, cuts, paper, grain, progress, blade, scrap) {
+  drawSheet(c, () => wedge(c, cuts), paper, grain, progress, blade && (() => {
     c.beginPath()
     sites.forEach((site, i) => { if (!cuts[i]) bite(c, site, blade, true) })
     c.strokeStyle = '#fff4d7'
@@ -236,6 +282,5 @@ export function drawPaper(c, cuts, paper, grain, progress, blade, scrap) {
       c.fillStyle = paper.light
       c.fill()
     }
-  }
-  c.restore()
+  }))
 }

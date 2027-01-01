@@ -1,0 +1,77 @@
+/* A table in the morning sun while cutting, and a paper window afterwards. */
+:root { --soft: #574837; --red: #8f2619; background: #f6ead3; }
+#root { isolation: isolate; }
+body { position: relative; background: linear-gradient(160deg, #fbf3e2, #f3e4c8); overflow-x: hidden; overflow-x: clip; }
+/* Below the page, where a phone has put its own bars away. */
+:root[data-at=table] { background: #cfa069; }
+#desk { position: absolute; top: 0; left: 0; z-index: -1; object-fit: cover; object-position: 0 0; }
+#window {
+  position: absolute; top: -1.5%; left: max(-16px, -4.5%); z-index: -1;
+  width: calc(100% + 2 * min(16px, 4.5%)); height: calc(101.5% + var(--band) * 100%); box-shadow: 0 5px 18px #7a481d4d;
+}
+.intro p, nav button { color: #352817; }
+nav a[aria-current] { color: #761a10; }
+#desk, #window { pointer-events: none; transition: opacity .5s; }
+#root[data-at=window] #desk, #root[data-at=table] #window { opacity: 0; }
+/* The sheet is carried from one to the other while it unfolds. */
+#root:has([data-mode=turn]) :is(#desk, #window) { transition: opacity 1.5s .5s; }
+.reduced :is(#desk, #window) { transition: none !important; }
+.table { --band: .3; --wide: min(100%, max(228px, 100svh - 400px)); width: var(--wide); margin-top: 8px; }
+.table::before { display: none; }
+[data-mode=note] .table { --wide: min(56%, 190px); }
+:is([data-mode=turn], [data-mode=open], [data-mode=note]) .table { margin-bottom: calc(var(--wide) * var(--band) + 4px); }
+@media (min-width: 800px), (min-width: 550px) and (max-height: 540px) {
+  /* The board keeps its place from the table to the window. */
+  .table, [data-mode=note] .table { --wide: min(100%, (100svh - 130px) / 1.32); width: var(--wide); margin-bottom: calc(var(--wide) * var(--band)); }
+}
+@media (min-width: 550px) and (max-height: 540px) {
+  .table, [data-mode=note] .table { --band: .16; --wide: min(100%, max(208px, (100svh - 64px) / 1.17)); margin-top: 0; }
+}
+.bench .tools {
+  background: #fffaeff5; border-radius: 18px; padding: 10px; width: calc(100% + 20px); margin-inline: -10px;
+  box-shadow: 0 2px 14px #7a481d29;
+}
+#shadows { justify-content: center; gap: 2px 4px; }
+#shadows span { color: var(--soft); margin-right: 6px; }
+#shadows button { padding-inline: 12px; border-radius: 10px; }
+#shadows [aria-pressed=true] { background: #efe2c9; color: var(--green); font-weight: 700; }
+main:not([data-mode=cut], [data-mode=open]) #shadows { display: none; }
+#sign {
+  width: 100%; min-height: 46px; padding: 8px 14px; background: #fffdf7; border: 1px solid var(--rule); border-radius: 10px;
+  font: 1rem/1.5 var(--serif); color: inherit; text-align: right;
+}
+#sign::placeholder { color: #75695a; }
+
+#board { position: absolute; inset: 0; touch-action: none; cursor: crosshair; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; border-radius: 12px; }
+#board svg { display: block; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+#board path, #board circle { vector-effect: non-scaling-stroke; fill: none; stroke-linejoin: round; }
+#gone path { fill: #2b0c06b0; stroke: none; }
+/* A dark line below the light dashes, so that they show on and off the paper. */
+#waiting path:first-child { stroke: #5b2113; stroke-width: 2.5; }
+#waiting path:last-child { stroke: #fff3d2; stroke-width: 2; stroke-dasharray: 4 3; }
+#ghost { fill: #fffaf0b8; stroke: #8b4a2c; stroke-width: 1.5; stroke-dasharray: 4 4; }
+#grip path { stroke: #173d3b; stroke-width: 1.5; }
+#board #grip circle { fill: #fffdf6; stroke: #173d3b; stroke-width: 2; }
+#board #thin circle { stroke: #ffe45e; stroke-width: 2.5; filter: drop-shadow(0 0 1px #3b1206) drop-shadow(0 0 1px #3b1206); }
+#scraps path { fill: inherit; stroke: none; transform-box: fill-box; transform-origin: center; animation: fall .62s cubic-bezier(.4, 0, .9, .6) forwards; }
+@keyframes fall {
+  20% { transform: translate(-3px, -6px) rotate(-12deg); opacity: 1; }
+  to { transform: translate(-14px, 96px) rotate(-83deg); opacity: 0; }
+}
+/* The folded paper leaves this corner of the board free. */
+.marks #swap {
+  left: 0; bottom: 0; top: auto; transform: none; width: auto; height: 44px; padding: 0 14px;
+  border-radius: 22px; background: #fffdf6; color: var(--green); font-size: .9rem; font-weight: 650;
+  box-shadow: 0 1px 5px #79543440;
+}
+.marks #swap::after { display: none; }
+.blades { flex-wrap: wrap; gap: 2px; }
+.blades button { flex: 1 0 44px; flex-direction: column; flex-wrap: nowrap; gap: 1px; padding: 5px 2px; font-size: .78rem; }
+.blades svg { width: 20px; height: 20px; fill: var(--blade); }
+#adjust { justify-content: center; gap: 2px; }
+#adjust button { flex: 1 0 auto; color: var(--green); font-weight: 650; }
+#go.snip { background: var(--red); }
+#go.snip:hover { background: #86261a; }
+#keep { font-size: .8125rem; }
+[data-mode]:not([data-mode=cut]) #keep { display: none; }
+#keep.warn { color: var(--red); }

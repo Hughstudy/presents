@@ -11,6 +11,17 @@
 ## 实现与复验
 
 - [剪纸几何](../gift/cut-paper.js)从正方形纸折成的八层三角形开始，六处剪口各可保留、剪花瓣、剪月牙或剪菱形。三次翻折、静态预览和导出使用同一轮廓。纸纹、金线、光影均由代码生成。没有新增图片、音频、字体文件或运行依赖。
-- [页面](../gift/cut.js)只在 `#cut` 加载，沿用折纸的[留言校验](../mini/fold/work.js)和[文字排版](../mini/fold/layout.js)。[诺顿美术馆活动页](https://www.norton.org/storage/app/media/uploaded-files/Art%20Activity-ChinesePaperCutout.pdf)与[哥伦比亚大学教学页](https://afe.easia.columbia.edu/elementary/china/rscs/paper_cutting.pdf)用来了解剪纸技法与节俗。图案由本项目自行绘制。
+- [页面](../gift/cut.js)只在 `#cut` 加载。展开、留言、预览和导出在[共用部分](../gift/cut-stage.js)，沿用折纸的[留言校验](../mini/fold/work.js)和[文字排版](../mini/fold/layout.js)。[诺顿美术馆活动页](https://www.norton.org/storage/app/media/uploaded-files/Art%20Activity-ChinesePaperCutout.pdf)与[哥伦比亚大学教学页](https://afe.easia.columbia.edu/elementary/china/rscs/paper_cutting.pdf)用来了解剪纸技法与节俗。图案由本项目自行绘制。
 - `npm test` 检查折痕和剪口位置。`npm run test:browser -- tests/cut.spec.ts` 从首页检查键盘和触控、展开与还原、离线下载、生成失败和取消分享。可按[两端复验说明](TARGETS.md)在 `/presents/` 子路径上测试构建结果。
 - 模拟器不能替代手机实测。请用无隐私内容，在目标设备上检查长按保存、相册里的全文、分享面板取消与实际收图，以及微信内置浏览器的返回行为。
+
+## 随心剪
+
+从「剪窗花」页底下的链接进，也可以直接打开 `#cut-free`。原来的六处剪口不变，仍是默认玩法。
+
+- 先选形状，再点一下折好的纸。虚线还没剪，可以拖、转、放大缩小，按「剪下去」才算数。「随机」只给建议，不动已经剪好的地方。
+- 剪断时留大的一块，点另一块可以换。太细的地方会圈出来，照样可以展开。
+- 剪的时候在晨光里的桌上，展开后贴在纸窗上。「窗影」选落在纸上的影子：梅枝、竹影或小猫。成品图带着这扇窗、留言和落款，落款可以不写。
+- **草稿存在这台设备的浏览器里，包括留言和落款。** 离开再回来可以接着剪，「另剪一张」会删掉它。浏览器存不了时，页面会直接说明。草稿不进链接，也不发到网上。
+
+设计和检查见[随心剪说明](PAPER-CUT-ADVANCED.md)。
