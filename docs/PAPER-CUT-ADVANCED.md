@@ -37,7 +37,7 @@ The basic mode, every other part of the site, and old letters and links.
 - A part that touches both folds opens as 1 piece, one fold gives 4, no fold gives 8. The biggest part on the folded paper stays. Specks under 1 square unit vanish.
 - Shape, place, size and turn are rounded before cutting, and sine and cosine are rounded as well. The same list of cuts must give exactly the same paper on every device.
 - The picture is traced from the scan lines, so the maker sees what was calculated.
-- Thin spots come from a distance map of the folded eighth. A mirror image of an edge is never nearer than the edge itself, so the opened sheet is not needed. Shrink the paper by 2.5 units. A leftover strip that joins two places of the shrunk paper, or one place to its own mirror image across a fold, is a neck. A sharp tip is not. Warn below 5 units. This runs after a cut, never during a drag.
+- Thin spots come from a distance map of the folded eighth. It measures to cut edges and the free edge only. **A fold is not an edge**, because the paper continues across it. A mirror image of an edge is never nearer than the edge itself, so this gives the same distances as the opened sheet. Shrink the paper by 2.5 units from those edges. A leftover strip that joins two places of the shrunk paper, or one place to its own mirror image across a fold, is a neck. A sharp tip is not. Warn below 5 units. This runs after a cut, never during a drag.
 
 ### Cutting
 
@@ -57,12 +57,12 @@ The basic mode, every other part of the site, and old letters and links.
 ### Warning, draft and motion
 
 - Thin spots are marked on the paper soon after the cut. A line of text counts them and the button changes to 「照样展开」. There is no extra dialog, because opening loses nothing.
-- The draft holds the list of cuts, the paper colour, whether the sheet was open, and the message. It is kept in `localStorage` after every change and restored on return. The page says that the message is stored too. 「另剪一张」 deletes the draft. If storage fails, the page says so at once.
+- The draft holds the steps, the paper colour, whether the sheet was open, and the message. A step is one cut or one random group, **together with the part that the maker chose to keep**, as its place in the order of size. Replaying the steps therefore gives the same paper after a swap too. It is kept in `localStorage` after every change and restored on return. The page says that the message is stored too. 「另剪一张」 deletes the draft. If storage fails, the page says so at once.
 - Unfolding keeps the hinges and the 3.2 seconds of the basic mode. Reduced motion, skip and going to the background land on the same still picture.
 
 ### Checks
 
-- Unit tests for cuts on a fold, across both folds, on the edge, overlapping, splitting and almost cut through, for exact replay, for the piece count against a separate count on the opened sheet, and for hundreds of seeded random groups.
-- Browser tests with taps only, dragging and the keyboard, for the draft, for 44 px targets at 320 px width, and on a slowed processor.
+- Unit tests for cuts on a fold, across both folds, on the edge, overlapping, splitting and almost cut through, for strips along each fold just under and over the 5 unit limit, for exact replay, also after keeping the other part and cutting again, for the piece count against a separate count on the opened sheet, and for hundreds of seeded random groups.
+- Browser tests with taps only, dragging and the keyboard, for the draft (including a reload after 「留另一块」), for 44 px targets at 320 px width, and on a slowed processor.
 - The basic mode's tests pass without edits.
 - A real phone, WeChat and the native share sheet need a person.
