@@ -91,6 +91,7 @@ test('single taps place, move, turn, resize, cut, undo, restart and unfold', asy
   for (let i = 0; i < 8; i++) await press('[data-size="0.87"]')
   await press('#go')
   await expect(page.locator('#status')).toContainText('这里没有纸')
+  await expect(page.locator('#status')).toBeInViewport({ ratio: 1 })
   await press('#cancel')
 
   const two = await board()
@@ -99,6 +100,11 @@ test('single taps place, move, turn, resize, cut, undo, restart and unfold', asy
   await press('#clear')
   expect(await board()).toBe(plain)
   await expect(page.locator('#go')).toBeDisabled()
+  await tap(100, 50)
+  await cut()
+  await press('#undo')
+  expect(await board()).toBe(plain)
+  // The sheet from before the restart is still there.
   await press('#undo')
   await press('#go')
   await expect(page.locator('#hint')).toHaveText('1 刀，剪出了 4 个花孔。')
@@ -130,7 +136,7 @@ test('every control is easy to touch at 320 px and with large text', async ({ pa
   await tap(120, 50)
   await check('placed')
   // Everything needed to cut is on the first screen of a small phone.
-  expect(await page.locator('#go').evaluate(b => b.getBoundingClientRect().bottom)).toBeLessThan(568)
+  expect(await page.locator('#status').evaluate(b => b.getBoundingClientRect().bottom)).toBeLessThan(568)
   await press('#cancel')
   await press('#random')
   await check('suggested')
@@ -177,6 +183,43 @@ test('dragging moves, turns and resizes a shape without scrolling the page', asy
   await cut()
   expect((await draft())!.steps[2].cuts[0][2]).toBeGreaterThan(8)
   expect(await page.evaluate(() => scrollY)).toBe(0)
+})
+
+test('a second finger does not stop the first one', async ({ page }) => {
+  await enter(page, false)
+  const box = (await page.locator('#board').boundingBox())!
+  const place = () => page.locator('#gone path').getAttribute('transform')
+  await page.mouse.move(box.x + box.width * .5, box.y + box.height * .35)
+  await page.mouse.down()
+  // Another finger touches the board and leaves it again.
+  await page.locator('#board').evaluate(board => {
+    for (const type of ['pointerdown', 'pointerup', 'lostpointercapture']) {
+      board.dispatchEvent(new PointerEvent(type, { pointerId: 77, pointerType: 'touch', isPrimary: false, bubbles: true, clientX: 40, clientY: 300 }))
+    }
+  })
+  const before = await place()
+  await page.mouse.move(box.x + box.width * .7, box.y + box.height * .35)
+  const after = await place()
+  expect(after).not.toBe(before)
+  await page.mouse.up()
+  await page.mouse.move(box.x + 30, box.y + 30)
+  expect(await place()).toBe(after)
+})
+
+test('what is cut off falls in the colour of the paper', async ({ page, isMobile }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  // Hold the fall still, to have a look at it.
+  await page.addInitScript(() => addEventListener('animationstart', event => {
+    for (const a of (event.target as Element).getAnimations()) a.pause()
+  }, true))
+  const { press, tap, cut } = await enter(page, isMobile)
+  await press('[data-paper="1"]')
+  await tap(120, 50)
+  await cut()
+  const scrap = page.locator('#scraps path')
+  await expect(scrap).toHaveCount(1)
+  await expect(scrap).toHaveCSS('fill', 'rgb(50, 141, 128)')
+  await expect(scrap).toHaveCSS('animation-name', 'fall')
 })
 
 test('the keyboard alone can cut, and a shape can leave a fold', async ({ page, isMobile }) => {
@@ -237,6 +280,23 @@ test('a split keeps the bigger part, a tap keeps the other, and a reload remembe
   await press('#undo')
   await press('#undo')
   expect((await draft())!.steps).toHaveLength(3)
+})
+
+test('a warning about the kept part says which part was kept', async ({ page, isMobile }) => {
+  const { press, tap, cut } = await enter(page, isMobile)
+  await press('[data-shape="3"]')
+  // Close to the fold at the tip, so that only the smaller part is thin.
+  await tap(60, 19.5)
+  await cut()
+  for (const [x, y] of row) {
+    await tap(x, y)
+    await press('[data-size="1.15"]')
+    await cut()
+  }
+  await expect(page.locator('#go')).toHaveText('展开看看')
+  await press('#swap')
+  await expect(page.locator('#go')).toHaveText('照样展开')
+  await expect(page.locator('#status')).toHaveText('换成留这一块了，再点可以换回来。圈出的 1 处很细，真纸容易断。')
 })
 
 test('thin paper is marked and named before unfolding', async ({ page, isMobile }) => {
@@ -398,6 +458,43 @@ test('a browser that cannot keep a draft says so at once', async ({ page, isMobi
   await press('#go')
   await press('#write')
   await expect(page.locator('#hint')).toContainText('存不了草稿')
+})
+
+test('a draft that stops being saved is no longer promised', async ({ page, isMobile }) => {
+  const { press, tap, cut } = await enter(page, isMobile)
+  await tap(120, 60)
+  await cut()
+  await press('#go')
+  await press('#write')
+  await expect(page.locator('#hint')).toContainText('留言也存在这台设备上')
+  await page.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError') } })
+  await page.locator('#sign').fill('小满')
+  await expect(page.locator('#hint')).toContainText('存不了草稿')
+})
+
+test('a picture on its way is dropped when the signature changes', async ({ page, isMobile }) => {
+  await page.addInitScript(() => {
+    const real = HTMLCanvasElement.prototype.toBlob
+    HTMLCanvasElement.prototype.toBlob = function (...args) {
+      (window as unknown as { finish: () => void }).finish = () => real.apply(this, args)
+    }
+  })
+  const { press, tap, cut } = await enter(page, isMobile)
+  await tap(120, 60)
+  await cut()
+  await press('#go')
+  await press('#write')
+  await page.locator('textarea').fill('想起你')
+  await press('#make')
+  await expect(page.locator('#make')).toHaveText('正在生成图片…')
+  await page.locator('#sign').fill('小满')
+  await expect(page.locator('#make')).toHaveText('预览成品图')
+  await page.evaluate(() => (window as unknown as { finish: () => void }).finish())
+  await page.waitForTimeout(300)
+  await expect(page.locator('#print img')).toHaveCount(0)
+  await press('#make')
+  await page.evaluate(() => (window as unknown as { finish: () => void }).finish())
+  await expect(page.locator('#print img')).toHaveAttribute('alt', /落款小满/)
 })
 
 test('the slow unfolding can be skipped and lands on the same sheet, and the picture stays on the device', async ({ page, isMobile }) => {

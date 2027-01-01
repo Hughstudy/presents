@@ -320,6 +320,8 @@ export function stage(game) {
 
   return {
     draw, still, animate, turn, field,
+    // For other fields of the note: a picture on its way is out of date.
+    written,
     say: message => { status.textContent = message },
     // False if this browser cannot draw.
     start(at = 'cut') {

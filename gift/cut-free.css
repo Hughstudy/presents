@@ -16,7 +16,7 @@ nav a[aria-current] { color: #761a10; }
 /* The sheet is carried from one to the other while it unfolds. */
 #root:has([data-mode=turn]) :is(#desk, #window) { transition: opacity 1.5s .5s; }
 .reduced :is(#desk, #window) { transition: none !important; }
-.table { --band: .3; --wide: min(100%, max(240px, 100svh - 400px)); width: var(--wide); margin-top: 8px; }
+.table { --band: .3; --wide: min(100%, max(228px, 100svh - 400px)); width: var(--wide); margin-top: 8px; }
 .table::before { display: none; }
 [data-mode=note] .table { --wide: min(56%, 190px); }
 :is([data-mode=turn], [data-mode=open], [data-mode=note]) .table { margin-bottom: calc(var(--wide) * var(--band) + 4px); }
@@ -53,7 +53,7 @@ main:not([data-mode=cut], [data-mode=open]) #shadows { display: none; }
 #grip path { stroke: #173d3b; stroke-width: 1.5; }
 #board #grip circle { fill: #fffdf6; stroke: #173d3b; stroke-width: 2; }
 #board #thin circle { stroke: #ffe45e; stroke-width: 2.5; filter: drop-shadow(0 0 1px #3b1206) drop-shadow(0 0 1px #3b1206); }
-#scraps path { stroke: none; transform-box: fill-box; transform-origin: center; animation: fall .62s cubic-bezier(.4, 0, .9, .6) forwards; }
+#scraps path { fill: inherit; stroke: none; transform-box: fill-box; transform-origin: center; animation: fall .62s cubic-bezier(.4, 0, .9, .6) forwards; }
 @keyframes fall {
   20% { transform: translate(-3px, -6px) rotate(-12deg); opacity: 1; }
   to { transform: translate(-14px, 96px) rotate(-83deg); opacity: 0; }

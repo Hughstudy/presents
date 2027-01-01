@@ -25,12 +25,15 @@ const icons = shapes.map(s => line(s.points))
 const upright = [-45, 90, 90, 0, 90, -90]
 
 let color = 0, shape = 0, shadow = 0
-// What was done, and the paper after each step. `cleared` is kept for undo.
-let steps = [], sheets = [{ rows: blank(), pieces: 1, found: [], fallen: [] }], cleared = null
+// What was done, and the paper after each step. Undo goes back further, to
+// the sheets in `cleared`.
+let steps = [], sheets = [{ rows: blank(), pieces: 1, found: [], fallen: [] }], cleared = []
 // Dashed shapes: one that the maker places, or a group from the random button.
 let waiting = null
 let offered = false, thin = null, checking, loops, flat
-let saved = true, opened = false, welcome = ''
+let saved = true, opened = false
+// The last message, if a warning must not push it away.
+let told = ''
 // The two backgrounds as they were last drawn.
 const painted = {}, root = document.getElementById('root')
 let later, resizing, desk = { w: 0, h: 0 }
@@ -87,9 +90,8 @@ const table = stage({
     check()
   },
   describe,
-  get promise() {
-    return '成品图会显示全文。' + (saved ? '留言也存在这台设备上。' : '这个浏览器存不了草稿，离开前请先保存图片。')
-  },
+  // Written by promise() below, as it can change while the maker types.
+  promise: '',
   picture: () => `${papers[color].name}窗花，贴在映着${shadows[shadow].name}的纸窗上` + (signed() && '，落款' + signed()),
   poster: texture => picture(table.field.value, signed(), shadows[shadow],
     c => drawSheet(c, trace, papers[color], texture, 3)),
@@ -97,10 +99,10 @@ const table = stage({
     color = shape = shadow = 0
     sign.value = ''
     replay([])
-    cleared = null
+    cleared = []
   },
   changed() {
-    welcome = ''
+    told = ''
     save()
     scene()
   },
@@ -109,10 +111,10 @@ const board = $('#board')
 document.querySelector('meta[name=theme-color]').content = '#e6c08c'
 $('nav').insertAdjacentHTML('beforebegin', '<canvas id="desk" aria-hidden="true"></canvas>')
 $('.table').insertAdjacentHTML('afterbegin', '<canvas id="window" aria-hidden="true"></canvas>')
-$('#status').insertAdjacentHTML('beforebegin', `<div class="strip" id="shadows" role="group" aria-label="窗影">
+$('#status').insertAdjacentHTML('afterend', `<div class="strip" id="shadows" role="group" aria-label="窗影">
   <span>窗影</span>${shadows.map((s, i) => `<button data-shadow="${i}">${s.name}</button>`).join('')}
 </div>`)
-$('#status').insertAdjacentHTML('afterend', '<p id="keep"></p>')
+$('#shadows').insertAdjacentHTML('afterend', '<p id="keep"></p>')
 table.field.insertAdjacentHTML('afterend', '<input id="sign" maxlength="20" aria-label="落款，可以不写" placeholder="落款，可不写，像：小满 给外婆" autocomplete="off" spellcheck="false">')
 const sign = $('#sign'), signed = () => sign.value.trim()
 
@@ -153,7 +155,7 @@ function render() {
   $('#adjust').hidden = !waiting
   for (const b of $$('[data-turn], [data-size]')) b.hidden = !one
   $('#other').hidden = !waiting?.group
-  $('#undo').disabled = !steps.length && !cleared
+  $('#undo').disabled = !steps.length && !cleared.length
   $('#clear').disabled = !steps.length
   $('#swap').hidden = !offered
   $('#ghost').setAttribute('d', offered ? spare().map(part => drawn(part.rows)).join('') : '')
@@ -164,8 +166,7 @@ function render() {
   $('#hint').textContent = waiting?.group ? '虚线是建议，还没剪。不喜欢就换一组。' :
     waiting ? '拖着它挪位置，拉圆点可以转、可以放大。' :
       steps.length ? '换个地方接着剪，或展开看看。' : '选个形状，点一下纸，想放哪儿就放哪儿。'
-  $('#keep').textContent = saved ? '草稿存在这台设备上，离开也不会丢。' : '这个浏览器存不了草稿，离开前请先存成图片。'
-  $('#keep').classList.toggle('warn', !saved)
+  promise()
   $('#thin').innerHTML = waiting ? '' : (thin || []).map(n => `<circle cx="${n.x}" cy="${n.y}" r="8" />`).join('')
   // Dark where paper would go, with a dashed line all around.
   const shown = (waiting ? waiting.cuts : []).map(cut => `<path d="${icons[cut[0]]}" />`)
@@ -176,6 +177,12 @@ function render() {
   if (waiting) follow()
   // A button that has just gone must not take the keyboard focus with it.
   if (document.activeElement.closest('[hidden]')) board.focus({ preventScroll: true })
+}
+
+function promise() {
+  $('#keep').textContent = saved ? '草稿存在这台设备上，离开也不会丢。' : '这个浏览器存不了草稿，离开前请先存成图片。'
+  $('#keep').classList.toggle('warn', !saved)
+  if (table.mode === 'note') $('#hint').textContent = '成品图会显示全文。' + (saved ? '留言也存在这台设备上。' : '这个浏览器存不了草稿，离开前请先保存图片。')
 }
 
 // Dragging changes only these attributes. The paper is not drawn again.
@@ -225,7 +232,7 @@ function look() {
     pieces > 1 && `折痕剪断了，展开会散成 ${pieces} 片。`,
     thin.length && `圈出的 ${thin.length} 处很细，真纸容易断。`,
   ].filter(Boolean).join('')
-  if (weak) table.say((offered ? split() : welcome) + weak)
+  if (weak) table.say(told + weak)
   render()
   return !!weak
 }
@@ -294,6 +301,7 @@ board.addEventListener('pointerdown', event => {
       move(x, y)
     }
   }
+  drag.id = event.pointerId
   try { board.setPointerCapture(event.pointerId) } catch { /* Dragging works inside the board without it. */ }
   follow()
 })
@@ -309,8 +317,9 @@ board.addEventListener('pointermove', event => {
   } else move(x + drag.dx, y + drag.dy)
   follow()
 })
-for (const end of ['pointerup', 'pointercancel', 'lostpointercapture']) board.addEventListener(end, () => {
-  if (!drag) return
+for (const end of ['pointerup', 'pointercancel', 'lostpointercapture']) board.addEventListener(end, event => {
+  // Another finger may come and go meanwhile.
+  if (drag?.id !== event.pointerId) return
   drag = null
   if (!waiting) return
   follow()
@@ -374,11 +383,12 @@ function cut() {
   const before = sheet(), { cuts, group } = waiting
   const next = snip(before.rows, { cuts })
   if (!next) {
-    return table.say(touches(before.rows, cuts) ? '这样剪就没剩多少纸了，换个地方或剪小一点。' : '这里没有纸，挪到纸上再剪。')
+    table.say(touches(before.rows, cuts) ? '这样剪就没剩多少纸了，换个地方或剪小一点。' : '这里没有纸，挪到纸上再剪。')
+    return $('#status').scrollIntoView({ block: 'nearest' })
   }
   steps.push({ cuts, keep: 0 })
   sheets.push(next)
-  cleared = waiting = null
+  waiting = null
   offered = spare().length > 0
   changed(offered ? split() : group ? `剪下了 ${cuts.length} 处` : '剪下了' + shapes[cuts[0][0]].name, before)
   // A second tap that comes too soon must not open the sheet.
@@ -407,7 +417,7 @@ $('#swap').onclick = () => {
 }
 
 function changed(message, before) {
-  welcome = ''
+  told = offered ? message : ''
   refresh()
   save()
   table.still()
@@ -420,9 +430,10 @@ function changed(message, before) {
 function fall(before) {
   const scraps = $('#scraps')
   scraps.innerHTML = ''
+  scraps.style.fill = papers[color].light
   if (table.reduced) return
   scraps.innerHTML = parts(difference(before.rows, sheet().rows))
-    .map(part => `<path d="${drawn(part.rows)}" fill="${papers[color].light}" />`).join('')
+    .map(part => `<path d="${drawn(part.rows)}" />`).join('')
   scraps.onanimationend = () => { scraps.innerHTML = '' }
 }
 
@@ -435,9 +446,8 @@ $('#go').onclick = () => {
 }
 $('#undo').onclick = () => {
   offered = false
-  if (cleared) {
-    replay(cleared)
-    cleared = null
+  if (!steps.length) {
+    replay(cleared.pop())
     return changed('剪口都回来了')
   }
   steps.pop()
@@ -446,9 +456,8 @@ $('#undo').onclick = () => {
 }
 $('#clear').onclick = () => {
   offered = false
-  const old = steps
+  cleared.push(steps)
   replay([])
-  cleared = old
   changed('已清空剪口，可以撤销')
 }
 for (const b of $$('[data-paper]')) b.onclick = () => {
@@ -525,7 +534,7 @@ for (const b of $$('[data-shadow]')) b.onclick = () => {
   save()
   scene()
 }
-sign.oninput = save
+sign.oninput = table.written
 
 // ---- The draft on this device ---------------------------------------------
 
@@ -540,6 +549,7 @@ function save() {
   } catch {
     saved = false
   }
+  promise()
 }
 const range = (n, low, high) => Number.isInteger(n * 2) && n >= low && n <= high
 function read() {
@@ -574,4 +584,4 @@ if (draft) {
   sign.value = draft.name.slice(0, 20)
 }
 table.start(draft?.open && steps.length ? 'open' : 'cut')
-if (steps.length) table.say(welcome = '上次剪到这儿，接着来吧。')
+if (steps.length) table.say(told = '上次剪到这儿，接着来吧。')
