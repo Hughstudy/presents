@@ -93,7 +93,7 @@ const ease = t => t * t * (3 - 2 * t)
 // Paint the paper fibres and gold ink once at display resolution. Reuse
 // this tile on both stocks and on each moving face, clipped by its cuts.
 const detail = 3
-export function decoration(tile) {
+export function decoration(tile, gold = true) {
   tile.width = tile.height = side * detail
   const c = tile.getContext('2d')
   if (!c) return null
@@ -109,7 +109,7 @@ export function decoration(tile) {
     c.fillStyle = i % 2 ? '#fff5d526' : '#410b0c1a'
     c.fillRect(x, y, i % 12 ? .8 : 1 + next() * 4, .4 + next())
   }
-  gild(c)
+  if (gold) gild(c)
   return tile
 }
 
@@ -145,8 +145,8 @@ function gild(c) {
   c.fill()
 }
 
-function face(c, cuts, paper, grain, reverse, lifting) {
-  wedge(c, cuts)
+function face(c, trace, paper, grain, reverse, lifting) {
+  trace(c)
   const ink = c.createLinearGradient(48, 0, side, side)
   ink.addColorStop(0, paper.light)
   ink.addColorStop(1, paper.dark)
@@ -168,13 +168,16 @@ function face(c, cuts, paper, grain, reverse, lifting) {
   c.stroke()
 }
 
-export function drawPaper(c, cuts, paper, grain, progress, blade, scrap) {
+// Draw a sheet somewhere between folded (0) and open (3). `trace` lays down
+// the outline of the folded eighth, and `over` paints on top of it. `zoom`
+// enlarges the folded paper only.
+export function drawSheet(c, trace, paper, grain, progress, over, zoom = 1) {
   const step = Math.min(2, Math.floor(progress))
   const turn = ease(Math.min(1, (progress - step) / .92))
   const openX = step === 0 ? 0 : step === 1 ? turn : 1
   const openY = step === 2 ? turn : 0
   // Ease back to make room for the sheet as it doubles in width, then height.
-  const size = 1 - .40 * openX
+  const size = zoom - (zoom - .6) * openX
   c.save()
   c.translate(140, 140)
   c.rotate(step === 0 ? tilt * (1 - turn) : 0)
@@ -182,7 +185,7 @@ export function drawPaper(c, cuts, paper, grain, progress, blade, scrap) {
   c.translate(-100 * (1 - openX), -100 * (1 - openY))
 
   function shade() {
-    wedge(c, cuts)
+    trace(c)
     c.fill()
   }
   c.save()
@@ -208,7 +211,7 @@ export function drawPaper(c, cuts, paper, grain, progress, blade, scrap) {
     stack(c, step, shade)
     c.restore()
   }
-  const paint = (lift = 0) => back => face(c, cuts, paper, grain, back, lift)
+  const paint = (lift = 0) => back => face(c, trace, paper, grain, back, lift)
   stack(c, step, paint())
   if (turn > 0) {
     c.save()
@@ -216,7 +219,12 @@ export function drawPaper(c, cuts, paper, grain, progress, blade, scrap) {
     stack(c, step, paint(Math.sin(turn * Math.PI)), turn > .5)
     c.restore()
   }
-  if (blade) {
+  if (over) over()
+  c.restore()
+}
+
+export function drawPaper(c, cuts, paper, grain, progress, blade, scrap) {
+  drawSheet(c, () => wedge(c, cuts), paper, grain, progress, blade && (() => {
     c.beginPath()
     sites.forEach((site, i) => { if (!cuts[i]) bite(c, site, blade, true) })
     c.strokeStyle = '#fff4d7'
@@ -236,6 +244,5 @@ export function drawPaper(c, cuts, paper, grain, progress, blade, scrap) {
       c.fillStyle = paper.light
       c.fill()
     }
-  }
-  c.restore()
+  }))
 }

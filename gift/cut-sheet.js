@@ -171,7 +171,7 @@ export function snip(rows, { cuts, keep = 0 }) {
  * @returns {number[][][]}
  */
 export function outline(rows, bleed = 0) {
-  const points = [], links = []
+  const points = [], links = [], ends = new Set()
   function node(x, y) {
     links.push([])
     return points.push([x, y]) - 1
@@ -190,7 +190,9 @@ export function outline(rows, bleed = 0) {
     const row = rows[j] || [], below = []
     for (let k = 0; k < row.length; k += 2) {
       const from = row[k] - (row[k] === mid(j) ? bleed * Math.SQRT2 : 0)
-      below.push({ from: row[k], to: row[k + 1], start: node(from, mid(j)), end: node(row[k + 1], mid(j)) })
+      const start = node(from, mid(j)), end = node(row[k + 1], mid(j))
+      below.push({ from: row[k], to: row[k + 1], start, end })
+      ends.add(end)
     }
     if (!j) for (const run of below) {
       const a = node(points[run.start][0], -bleed), b = node(run.to, -bleed)
@@ -220,15 +222,18 @@ export function outline(rows, bleed = 0) {
     }
     above = below
   }
+  // The link to the line above always comes first. An outline starts at the
+  // left end of a run and a hole at a right end, so the two turn opposite
+  // ways and a plain fill leaves the holes open.
   const loops = [], seen = new Uint8Array(points.length)
   points.forEach((_, first) => {
     const loop = []
-    for (let at = first, from = -1; !seen[at];) {
+    for (let at = first, next = links[first][+ends.has(first)]; !seen[at];) {
+      const from = at
       seen[at] = 1
       loop.push(points[at])
-      const next = links[at][links[at][0] === from ? 1 : 0]
-      from = at
       at = next
+      next = links[at][links[at][0] === from ? 1 : 0]
     }
     if (loop.length) loops.push(simplify(loop))
   })
