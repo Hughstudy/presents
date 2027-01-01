@@ -30,10 +30,10 @@ let steps = [], sheets = [{ rows: blank(), pieces: 1, found: [], fallen: [] }], 
 // Dashed shapes: one that the maker places, or a group from the random button.
 let waiting = null
 let offered = false, thin = null, checking, loops, flat
-let saved = true, opened = false
+let saved = true, opened = false, welcome = ''
 // The two backgrounds as they were last drawn.
 const painted = {}, root = document.getElementById('root')
-let later, resizing
+let later, resizing, desk = { w: 0, h: 0 }
 const sheet = () => sheets[sheets.length - 1]
 
 const table = stage({
@@ -100,6 +100,7 @@ const table = stage({
     cleared = null
   },
   changed() {
+    welcome = ''
     save()
     scene()
   },
@@ -224,7 +225,7 @@ function look() {
     pieces > 1 && `折痕剪断了，展开会散成 ${pieces} 片。`,
     thin.length && `圈出的 ${thin.length} 处很细，真纸容易断。`,
   ].filter(Boolean).join('')
-  if (weak) table.say((offered ? split() : '') + weak)
+  if (weak) table.say((offered ? split() : welcome) + weak)
   render()
   return !!weak
 }
@@ -406,6 +407,7 @@ $('#swap').onclick = () => {
 }
 
 function changed(message, before) {
+  welcome = ''
   refresh()
   save()
   table.still()
@@ -473,7 +475,7 @@ function describe() {
 // size. The one that is out of sight waits for a quiet moment.
 function scene() {
   const { mode } = table, hangs = mode === 'turn' ? !opened : mode !== 'cut'
-  root.dataset.at = hangs ? 'window' : 'table'
+  document.documentElement.dataset.at = root.dataset.at = hangs ? 'window' : 'table'
   $$('[data-shadow]').forEach((b, i) => b.setAttribute('aria-pressed', String(i === shadow)))
   clearTimeout(later)
   const [now, next] = hangs ? [hang, lay] : [lay, hang]
@@ -495,14 +497,12 @@ function fresh(id, w, h, sharp) {
 function lay() {
   // The note shows the window alone, and smaller.
   if (table.mode === 'note') return
-  const w = document.documentElement.clientWidth, desk = $('#desk')
-  // The height of a phone's window changes as its bars come and go.
-  const need = Math.max(window.innerHeight, $('main').getBoundingClientRect().bottom + window.scrollY + 24)
-  const h = desk.offsetWidth === w && desk.offsetHeight >= need ? desk.offsetHeight : need + 80
-  const box = $('.table').getBoundingClientRect()
-  const page = box.width && fresh('desk', w, h, 1.4)
+  const w = document.body.offsetWidth, box = $('.table').getBoundingClientRect()
+  // The page gets a little longer and shorter with its texts. Styles crop
+  // the picture, so only a longer page needs a new one.
+  if (w !== desk.w || document.body.offsetHeight > desk.h) desk = { w, h: document.body.offsetHeight }
+  const { h } = desk, page = box.width && fresh('desk', w, h, 1.4)
   if (!page) return
-  desk.style.height = h + 'px'
   drawTable(page[0], w, h, { x: box.left + window.scrollX, y: box.top + window.scrollY, size: box.width }, shadows[shadow], page[1])
 }
 function hang() {
@@ -547,7 +547,7 @@ function read() {
     const draft = JSON.parse(localStorage.getItem(key))
     const fine = draft?.v === 1 && typeof draft.text === 'string' && typeof draft.name === 'string' && draft.steps.every(({ cuts, keep }) =>
       range(keep, 0, 99) && cuts.length && cuts.every(([which, x, y, size, turn]) =>
-        shapes[which] && range(x, 0, side) && range(y, 0, x) && range(size, smallest, biggest) && range(turn, 0, 360)))
+        shapes[which]?.points && range(x, 0, side) && range(y, 0, x) && range(size, smallest, biggest) && range(turn, 0, 360)))
     return fine && draft
   } catch {
     return false
@@ -574,4 +574,4 @@ if (draft) {
   sign.value = draft.name.slice(0, 20)
 }
 table.start(draft?.open && steps.length ? 'open' : 'cut')
-if (steps.length) table.say('上次剪到这儿，接着来吧。')
+if (steps.length) table.say(welcome = '上次剪到这儿，接着来吧。')

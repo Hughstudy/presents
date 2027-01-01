@@ -123,6 +123,10 @@ test('every control is easy to touch at 320 px and with large text', async ({ pa
     await page.evaluate(() => { document.documentElement.style.fontSize = '' })
   }
   await check('empty')
+  // The backgrounds add nothing to scroll to.
+  const extra = () => page.evaluate(() => document.documentElement.scrollHeight -
+    Math.max(innerHeight, Math.ceil(document.querySelector('main')!.getBoundingClientRect().bottom + scrollY + 20)))
+  expect(await extra()).toBeLessThanOrEqual(1)
   await tap(120, 50)
   await check('placed')
   // Everything needed to cut is on the first screen of a small phone.
@@ -141,6 +145,7 @@ test('every control is easy to touch at 320 px and with large text', async ({ pa
   await check('split')
   await press('#go')
   await check('open')
+  expect(await extra()).toBeLessThanOrEqual(1)
   await press('#write')
   await check('note')
   await page.locator('textarea').fill('想你')
@@ -226,7 +231,8 @@ test('a split keeps the bigger part, a tap keeps the other, and a reload remembe
   await expect(page.locator('#swap')).toBeHidden()
   const after = await board()
   await page.reload()
-  await expect(page.locator('#status')).toContainText('上次剪到这儿')
+  // This sheet has a thin spot, and naming it must not push the greeting away.
+  await expect(page.locator('#status')).toHaveText('上次剪到这儿，接着来吧。圈出的 1 处很细，真纸容易断。')
   expect(await board()).toBe(after)
   await press('#undo')
   await press('#undo')

@@ -68,7 +68,7 @@ function leaf(c, x, y, angle, length) {
 
 function bamboo(c) {
   // Two stems that lean a little, with a gap at each joint.
-  for (const [x, lean, wide, joints] of [[-44, -.05, 9, [0, 74, 152, 234, 320, 412]], [-104, .045, 6.5, [0, 58, 122, 190, 264, 344, 430]]]) {
+  for (const [x, lean, wide, joints] of [[-44, -.05, 9, [-150, -76, 0, 74, 152, 234, 320, 412]], [-104, .045, 6.5, [-130, -62, 0, 58, 122, 190, 264, 344, 430]]]) {
     for (let i = 1; i < joints.length; i++) {
       c.beginPath()
       c.moveTo(x + lean * joints[i - 1], -joints[i - 1] - 1.5)

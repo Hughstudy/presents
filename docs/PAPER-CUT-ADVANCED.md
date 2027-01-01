@@ -1,6 +1,6 @@
 # Paper cut, advanced mode
 
-Status: scope agreed with the owner on 2027-01-01. The design below is under review on [pull request 8](https://github.com/Hughstudy/presents/pull/8). Nothing is built yet.
+Status: scope agreed with the owner on 2027-01-01, built on [pull request 8](https://github.com/Hughstudy/presents/pull/8). Merging publishes the site, so the merge is the owner's decision.
 
 The paper cut game at `#cut` has six fixed places, which suits people who have never cut a window flower. That basic mode stays the default and does not change. The advanced mode sits beside it for people who want to choose the place themselves.
 
@@ -12,6 +12,7 @@ The paper cut game at `#cut` has six fixed places, which suits people who have n
 4. **Splits.** If a cut splits the paper, the bigger part stays. A tap keeps the other part instead.
 5. **Unfold, fold back, keep.** The sheet unfolds slowly as in the basic mode and folds back for more cuts. Undo and restart work. A draft stays on the device, so leaving the page does not silently lose the work.
 6. **Give.** The receiver gets a picture, as in the basic mode.
+7. **A place of its own.** The owner asked for a personal touch and a designed background, and chose a morning paper window. The maker picks whose shadow falls on the paper.
 
 ## Not in this version
 
@@ -27,8 +28,8 @@ The basic mode, every other part of the site, and old letters and links.
 ### Where it lives
 
 - Route `#cut-free`, loaded only on that route like the other apps in `gift/entry.js`. `#cut=` stays free for the later receiver link.
-- The basic page gets one text link below its main button: 「想剪在哪儿就剪在哪儿？试试随心剪」. Nothing above it moves. With cuts on the paper, the link asks before leaving, as 「另剪一张」 does.
-- The note, the preview and the PNG export move out of `gift/cut.js` into a module that both modes use. The unfolding in `gift/cut-paper.js` takes the outline to draw as a parameter. Board pixels, layout and PNG bytes of the basic mode must be identical before and after.
+- The basic page gets one text link at its end: 「想剪在哪儿就剪在哪儿？试试随心剪」. Nothing else on the page moves. With cuts on the paper, the link asks before leaving, as 「另剪一张」 does.
+- The unfolding, the note, the preview and the PNG export are in `gift/cut-stage.js`, which both modes use. The unfolding in `gift/cut-paper.js` takes the outline to draw as a parameter. Board pixels, layout and PNG bytes of the basic mode are identical before and after.
 
 ### Paper calculation
 
@@ -37,7 +38,9 @@ The basic mode, every other part of the site, and old letters and links.
 - A part that touches both folds opens as 1 piece, one fold gives 4, no fold gives 8. The biggest part on the folded paper stays. Specks under 1 square unit vanish.
 - Shape, place, size and turn are rounded before cutting, and sine and cosine are rounded as well. The same list of cuts must give exactly the same paper on every device.
 - The picture is traced from the scan lines, so the maker sees what was calculated.
-- Thin spots come from a distance map of the folded eighth. It measures to cut edges and the free edge only. **A fold is not an edge**, because the paper continues across it. A mirror image of an edge is never nearer than the edge itself, so this gives the same distances as the opened sheet. Shrink the paper by 2.5 units from those edges. A leftover strip that joins two places of the shrunk paper, or one place to its own mirror image across a fold, is a neck. A sharp tip is not. Warn below 5 units. This runs after a cut, never during a drag.
+- Thin spots come from a distance map of the folded eighth, with cells of half a unit. It measures to cut edges and the free edge only. **A fold is not an edge**, because the paper continues across it. A mirror image of an edge is never nearer than the edge itself, so this gives the same distances as the opened sheet.
+- A cell counts as open if any part of a cut touches it, read from the scan lines. Otherwise the sharp end of a crescent would be lost between two cells.
+- Every cell takes the name of its nearest opening. Where two names meet, or one meets its own image behind a fold, the paper is as wide as the way to both. That finds every thin bridge, however short. A tongue that hangs inside one single opening is found by letting the broad paper grow back into the narrow. The tip of a point is not a thin spot, because nothing hangs on it. Warn below about 5 units. This runs after a cut, never during a drag.
 
 ### Cutting
 
@@ -59,6 +62,14 @@ The basic mode, every other part of the site, and old letters and links.
 - Thin spots are marked on the paper soon after the cut. A line of text counts them and the button changes to 「照样展开」. There is no extra dialog, because opening loses nothing.
 - The draft holds the steps, the paper colour, whether the sheet was open, and the message. A step is one cut or one random group, **together with the part that the maker chose to keep**, as its place in the order of size. Replaying the steps therefore gives the same paper after a swap too. It is kept in `localStorage` after every change and restored on return. The page says that the message is stored too. 「另剪一张」 deletes the draft. If storage fails, the page says so at once.
 - Unfolding keeps the hinges and the 3.2 seconds of the basic mode. Reduced motion, skip and going to the background land on the same still picture.
+
+### The table and the window
+
+- `gift/cut-window.js` draws both from code, without image files. While cutting, the sheet lies on a wooden table in the light of the window. While it unfolds, the table fades into the window, and the flower ends up in the middle frame with the paper showing through its holes.
+- 「窗影」 has three shadows: plum branch, bamboo and cat. The choice is on the cutting page and on the opened page, shows at once, is kept in the draft and goes into the picture.
+- The picture has the window on top and the maker's own words below the sill, with an optional signature of up to 20 characters. The alternative text names the paper, the shadow and the signature.
+- Shadows stay faint behind the title and the hint. A test measures the contrast of every text on the table for each shadow, and it must be above 4.5.
+- Each background is a still picture that is drawn again only for another shadow or size. During a turn the folded layers move as ready pictures, because filling every outline again for each layer was twice as slow as the basic mode.
 
 ### Checks
 
