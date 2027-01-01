@@ -37,6 +37,14 @@ function watchRequests(page: Page, origin: string) {
   return unexpected
 }
 
+async function checkBand(packet: Locator) {
+  await expect(packet).toHaveText('')
+  const band = packet.locator('.paper-band')
+  await expect(band).toBeVisible()
+  const { width, height } = (await band.boundingBox())!
+  expect(height).toBeGreaterThan(width)
+}
+
 async function sealLetter(page: Page, name = '') {
   const fold = page.locator('#fold-letter')
   await expect(fold).toHaveText('折起信纸')
@@ -47,16 +55,17 @@ async function sealLetter(page: Page, name = '') {
   await expect(page.locator('main')).toHaveAttribute('data-mode', 'sign')
   await expect(page.locator('.writing')).toBeHidden()
   await expect(page.locator('canvas#stamp')).toBeVisible()
-  await expect(page.locator('.dispatch .packet')).toHaveText('')
+  await checkBand(page.locator('.dispatch .packet'))
   const input = page.locator('input#sign')
   await expect(input).toBeVisible()
   await expect(input).toHaveValue('')
   if (name) await input.fill(name)
   const seal = page.locator('#make')
-  await expect(seal).toHaveText('盖上火漆')
+  await expect(seal).toHaveText('盖印封信')
   await seal.click()
   await expect(page.locator('main')).toHaveAttribute('data-mode', 'preview', { timeout: 8000 })
-  await expect(page.locator('button.wax-seal:visible')).toHaveCount(0)
+  await checkBand(page.locator('.dispatch .packet'))
+  await expect(page.locator('button.paper-seal:visible')).toHaveCount(0)
   const details = page.locator('details#picture-view')
   await expect(details).toHaveJSProperty('open', false)
   await expect(details.locator('summary')).toHaveText('查看成品图')
@@ -77,9 +86,9 @@ async function copyLetter(page: Page) {
 }
 
 async function sealed(root: Locator, words: string) {
-  const seal = root.locator('button.wax-seal')
+  const seal = root.locator('button.paper-seal')
   await expect(seal).toBeVisible()
-  await expect(root.locator('.waiting-letter .packet')).toHaveText('')
+  await checkBand(root.locator('.waiting-letter .packet'))
   await expect(root.locator('img.letter-gift')).toHaveCount(0)
   expect(await root.innerHTML()).not.toContain(words)
   return seal
@@ -111,21 +120,21 @@ async function revealed(root: Locator, original: Locator) {
   return gift
 }
 
-async function dragRight(page: Page, seal: Locator, mobile: boolean) {
+async function dragRight(page: Page, seal: Locator, mobile: boolean, distance = 160) {
   await seal.scrollIntoViewIfNeeded()
   const box = (await seal.boundingBox())!
   const x = box.x + box.width / 2, y = box.y + box.height / 2
   if (!mobile) {
     await page.mouse.move(x, y)
     await page.mouse.down()
-    await page.mouse.move(x + 160, y, { steps: 10 })
+    await page.mouse.move(x + distance, y, { steps: 10 })
     await page.mouse.up()
     return
   }
   const touch = await page.context().newCDPSession(page)
   await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
   for (let i = 1; i <= 10; i++) {
-    await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + i * 16, y }] })
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + i * distance / 10, y }] })
   }
   await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
   await touch.detach()
@@ -184,9 +193,17 @@ test('a free cut opens by keyboard in preview and by dragging the seal on anothe
   await recipient.emulateMedia({ reducedMotion: 'no-preference' })
   await recipient.goto(link)
   const body = recipient.locator('body')
-  const wax = await sealed(body, words)
+  const strip = await sealed(body, words)
   expect(await body.innerHTML()).not.toContain(verse)
-  await dragRight(recipient, wax, isMobile)
+  const band = body.locator('.waiting-letter .paper-band')
+  const start = (await band.boundingBox())!.x
+  await dragRight(recipient, strip, isMobile, 18)
+  // Playwright waits for the band to settle before checking its final position.
+  await band.scrollIntoViewIfNeeded()
+  expect(Math.abs((await band.boundingBox())!.x - start)).toBeLessThan(1)
+  await expect(strip).toBeEnabled()
+  await sealed(body, words)
+  await dragRight(recipient, strip, isMobile)
   const image = await revealed(body, original)
   const download = recipient.locator('a[download]')
   await expect(download).toHaveAttribute('href', (await image.getAttribute('src'))!)
@@ -214,9 +231,9 @@ test('a tap opens a fixed green flower with reduced motion and no sender draft',
   await recipient.emulateMedia({ reducedMotion: 'reduce' })
   await recipient.goto(link)
   const body = recipient.locator('body')
-  const wax = await sealed(body, words)
-  if (isMobile) await wax.tap()
-  else await wax.click()
+  const strip = await sealed(body, words)
+  if (isMobile) await strip.tap()
+  else await strip.click()
   await revealed(body, original)
   await expect(recipient.locator('a[download]')).toBeVisible()
   await recipient.getByRole('button', { name: '重新封好' }).click()
@@ -225,7 +242,7 @@ test('a tap opens a fixed green flower with reduced motion and no sender draft',
   expect(receiving).toEqual([])
 })
 
-test('the same letter folds, reopens for corrections and seals by pressing the wax', async ({ page }) => {
+test('the same letter folds, reopens for corrections and seals by carving, inking and pressing the stamp', async ({ page }) => {
   await page.goto('./')
   await page.getByRole('button', { name: '就这一张' }).click()
   await page.emulateMedia({ reducedMotion: 'no-preference' })
@@ -243,8 +260,24 @@ test('the same letter folds, reopens for corrections and seals by pressing the w
   await page.locator('#fold-letter').click()
   await expect(page.locator('.paper-fold')).toHaveCount(0)
   await expect(page.locator('#sign')).toHaveValue('小满')
-  await page.locator('#press-wax').click()
-  await expect(page.locator('#print img')).toHaveAttribute('alt', /印章小满，窗影梅枝，愿你的窗前，四季有花。$/)
+  // Observe transitions before pressing so even stages shorter than a frame are recorded.
+  const stages = await page.locator('main').evaluateHandle(main => {
+    const seen = new Set<string>()
+    const observer = new MutationObserver(records => {
+      for (const record of records) if (record.oldValue) seen.add(record.oldValue)
+      const current = main.getAttribute('data-sealing')
+      if (current) seen.add(current)
+    })
+    observer.observe(main, { attributeFilter: ['data-sealing'], attributeOldValue: true })
+    return () => {
+      observer.disconnect()
+      return [...seen]
+    }
+  })
+  await page.locator('#press-seal').click()
+  await expect(page.locator('#print img')).toHaveAttribute('alt', /印章小满，窗影梅枝，愿你的窗前，四季有花。$/, { timeout: 8000 })
+  const steps = ['carve', 'ink', 'press']
+  expect((await stages.evaluate(read => read())).filter(stage => steps.includes(stage))).toEqual(steps)
   await page.evaluate(() => Object.defineProperty(navigator.clipboard, 'writeText', {
     value: () => Promise.reject(new Error('clipboard unavailable')),
   }))
@@ -260,6 +293,25 @@ test('the same letter folds, reopens for corrections and seals by pressing the w
 test('a broken letter link has no seal to tear or picture to download', async ({ page }) => {
   await page.goto('./#cut-letter=bad')
   await expect(page.getByText('这封信没有装完整')).toBeVisible()
-  await expect(page.locator('.wax-seal, img.letter-gift, a[download]')).toHaveCount(0)
+  await expect(page.locator('.paper-seal, img.letter-gift, a[download]')).toHaveCount(0)
   expect(await page.evaluate(() => localStorage.length)).toBe(0)
+})
+
+test('the signing preview stays beside the name and the paper stays blank until stamping', async ({ page }) => {
+  await page.goto('./')
+  await page.getByRole('button', { name: '就这一张' }).click()
+  await page.locator('.writing textarea').fill('春日见')
+  await page.locator('#fold-letter').click()
+  await page.locator('#sign').fill('小满')
+  await expect(page.locator('.signature-line #stamp')).toBeVisible()
+  const mark = page.locator('.dispatch .seal-print')
+  await expect(mark).toHaveCSS('opacity', '0')
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.locator('#make').click()
+  await expect(page.locator('.sealing-scene')).toBeVisible()
+  await expect(mark).toHaveCSS('opacity', '0')
+  await page.locator('#make').click()
+  await expect(page.locator('.sealing-scene')).toHaveCount(0)
+  await expect(mark).toHaveCSS('opacity', '1')
+  await expect(page.locator('#print img')).toHaveAttribute('alt', /印章小满，窗影梅枝，春日见$/)
 })

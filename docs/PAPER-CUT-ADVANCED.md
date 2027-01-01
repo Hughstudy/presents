@@ -82,15 +82,15 @@ Both modes let the maker edit the upright ivory xuan paper directly. Every new s
 - Tap the couplet or 「改题词」 at the upper right of the paper to choose from four presets. Tap 「换一组」 for another four.
 - Tap 「自己写」 to enter both lines in one field, with up to seven characters per column. Use a comma to mark the break or let the editor split the text automatically. 「取消」 keeps the original couplet.
 - The chosen couplet stays with the flower through edits and refolding and appears in the exported PNG.
-- Tap the message below the flower to write the greeting. Tap 「折起信纸」 to watch the sheet fold, then optionally sign with up to 20 characters. The wax impression on the envelope changes as the maker types. A blank name leaves a plum blossom.
+- Tap the message below the flower to write the greeting. Tap 「折起信纸」 to watch the sheet fold, then optionally sign with up to 20 characters. The stamp preview updates as the maker types. A blank name leaves a plum blossom.
 - The greeting and signature use the locally bundled Ma Shan Zheng calligraphic font. Missing glyphs use system fonts.
 - The PNG includes the complete greeting. The name appears only inside the seal. Leaving the name blank omits the seal entirely. Editing prompts and the wooden frame stay out of the image.
 
 ### Sharing a sealed letter
 
-Tap 「盖上火漆」 to stamp the envelope. Once sealed, the maker can try opening it, copy its link, download the PNG or share the image on supported devices. Expand 「查看成品图」 to inspect the image or tap 「继续修改」 to return to writing.
+Tap 「盖印封信」 to dip a carved wooden stamp in vermilion ink and press it across the edge of the vertical paper strip. Once sealed, the maker can try opening the envelope, copy its link, download the PNG or share the image on supported devices. Expand 「查看成品图」 to inspect the image or tap 「继续修改」 to return to writing.
 
-The reader can tap the wax seal or drag it to the right to open the letter, then reseal it.
+The reader can tap the strip or drag it to the right to peel it off, then reseal the letter. The strip uses the existing signature field, so previously issued links still open.
 
 **Anyone with the full link can read it.** There is no encryption or identity check. The [fragment codec](../gift/cut-letter.js) encodes the paper colour, complete cut geometry, selected shadow if applicable, couplet, greeting and signature in `#cut-letter=`. Resealing the envelope or deleting the local draft leaves shared copies readable.
 

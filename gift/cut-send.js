@@ -6,10 +6,13 @@ export const dispatch = `<section class="dispatch" hidden>
   ${packet()}
   <div class="tools signing">
     <h1>落款封信</h1>
-    <input id="sign" maxlength="20" aria-label="火漆上的名字，可以不写" aria-describedby="name-hint"
-      placeholder="写下你的名字" autocomplete="off" spellcheck="false" enterkeyhint="done">
-    <p id="name-hint">署名会印在封口和信里，留空就用梅花封信。</p>
-    <button id="make" class="primary">盖上火漆</button>
+    <div class="signature-line">
+      <input id="sign" maxlength="20" aria-label="印章上的名字，可以不写" aria-describedby="name-hint"
+        placeholder="写下你的名字" autocomplete="off" spellcheck="false" enterkeyhint="done">
+      <button id="press-seal" aria-label="用姓名印封信"><canvas id="stamp" width="240" height="240" aria-hidden="true"></canvas></button>
+    </div>
+    <p id="name-hint">不署名，就留一朵梅花。</p>
+    <button id="make" class="primary">盖印封信</button>
     <p role="alert" id="seal-status"></p>
     <button id="unfold-letter">展开再写</button>
   </div>
@@ -76,7 +79,7 @@ export function setupDelivery($) {
         $('#try-letter').onclick = () => {
           receive(host, data.name, () => image, true)
           dialog.showModal()
-          host.querySelector('.wax-seal').focus({ preventScroll: true })
+          host.querySelector('.paper-seal').focus({ preventScroll: true })
         }
       } catch (error) {
         $('#mail-actions').hidden = true

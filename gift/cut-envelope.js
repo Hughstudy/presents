@@ -1,24 +1,33 @@
 import './cut-envelope.css'
-import { drawWax } from './cut-wax.js'
+import { impression } from './cut-print.js'
 
 // The writer and the reader see the same folded sheet. Only the reader can
 // pull off the seal. Never put the enclosed text in the unopened markup.
 export function packet(reader = false) {
   return `<div class="packet">
-    <div class="paper-bottom"></div>
     <div class="paper-flap"></div>
-    <div class="tear"></div>
-    ${reader ? '<button class="wax-seal" aria-label="拆开火漆，展开信纸"><canvas width="420" height="420" aria-hidden="true"></canvas></button>'
-      : '<canvas class="wax-imprint" id="stamp" width="420" height="420" aria-hidden="true"></canvas><button id="press-wax" tabindex="-1" aria-label="按下封口的火漆"></button>'}
+    <canvas class="seal-print" width="400" height="400" aria-hidden="true"></canvas>
+    <div class="paper-band" aria-hidden="true"><canvas width="400" height="400"></canvas></div>
+    ${reader ? '<button class="paper-seal" aria-label="撕开封条，展开信纸"></button>' : ''}
   </div>`
 }
 
-export function impress(canvas, name) {
+// A single name seal supplies both sides of the paper seam and the
+// preview beside the writer's name. The letter uses the same drawing.
+export function impress(packet, name) {
+  const canvas = packet.querySelector('.seal-print')
   const c = canvas.getContext('2d')
   const scale = canvas.width / 100
   c.setTransform(scale, 0, 0, scale, canvas.width / 2, canvas.height / 2)
   c.clearRect(-50, -50, 100, 100)
-  drawWax(c, name)
+  impression(c, name.trim())
+  for (const copy of [packet.querySelector('.paper-band canvas'), packet.parentNode.querySelector('#stamp')]) {
+    if (copy) {
+      const ctx = copy.getContext('2d')
+      ctx.clearRect(0, 0, copy.width, copy.height)
+      ctx.drawImage(canvas, 0, 0, copy.width, copy.height)
+    }
+  }
 }
 
 const ease = 'cubic-bezier(.36,.02,.2,1)'
@@ -80,30 +89,30 @@ export function receive(host, name, getImage, trial = false) {
   function close() {
     host.innerHTML = `<div class="waiting-letter">
       ${packet(true)}
-      <p>向右撕开，或轻点火漆</p>
+      <p>向右撕开，或轻点封条</p>
     </div>`
     const wait = host.firstElementChild
-    const envelope = wait.querySelector('.packet'), wax = wait.querySelector('button')
-    const paint = () => { if (wait.isConnected) impress(wax.firstElementChild, name) }
+    const envelope = wait.querySelector('.packet'), seal = wait.querySelector('button')
+    const paint = () => { if (wait.isConnected) impress(envelope, name) }
     paint()
     document.fonts?.ready.then(paint)
     let drag, pulled = false, opening = false
     const pull = amount => envelope.style.setProperty('--pull', amount)
-    wax.onpointerdown = event => {
+    seal.onpointerdown = event => {
       if (opening || !event.isPrimary || event.button !== 0) return
-      wax.setPointerCapture(event.pointerId)
+      seal.setPointerCapture(event.pointerId)
       pulled = false
       drag = { id: event.pointerId, x: event.clientX, y: event.clientY, length: envelope.clientWidth * .49, progress: 0 }
       envelope.classList.add('holding')
     }
-    wax.onpointermove = event => {
+    seal.onpointermove = event => {
       if (drag?.id !== event.pointerId) return
       const dx = event.clientX - drag.x
       if (Math.hypot(dx, event.clientY - drag.y) > 7) pulled = true
       drag.progress = Math.min(1, Math.max(0, dx / drag.length))
       if (motion()) pull(drag.progress)
     }
-    wax.onpointerup = wax.onlostpointercapture = event => {
+    seal.onpointerup = seal.onlostpointercapture = event => {
       if (drag?.id !== event.pointerId) return
       const complete = event.type === 'pointerup' && drag.progress >= .28
       drag = null
@@ -111,12 +120,12 @@ export function receive(host, name, getImage, trial = false) {
       if (complete) open()
       else pull(0)
     }
-    wax.onclick = event => { if (!pulled || !event.detail) open() }
+    seal.onclick = event => { if (!pulled || !event.detail) open() }
 
     async function open() {
       if (opening) return
       opening = true
-      wax.disabled = true
+      seal.disabled = true
       envelope.classList.add('torn')
       pull(1)
       try {
@@ -142,7 +151,7 @@ export function receive(host, name, getImage, trial = false) {
         result.querySelector('button').onclick = () => {
           if (!trial) URL.revokeObjectURL(img.src)
           close()
-          host.querySelector('.wax-seal').focus()
+          host.querySelector('.paper-seal').focus()
         }
         result.prepend(img)
         const folded = envelope.getBoundingClientRect()

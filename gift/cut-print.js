@@ -24,12 +24,14 @@ function inscription(c, verse) {
 
 // Centre a name in the impression. Three-character names read down the
 // right column first. Longer signatures wrap without adding or losing text.
-function impression(c, name) {
+export function impression(c, name, cutOut = false) {
   const chars = clusters(name)
   const rim = new Path2D('M-35 -41L35 -40Q41 -40 41 -35L40 35Q40 41 34 41L-36 40Q-41 40 -41 35L-40 -35Q-40 -41 -35 -41Z')
   c.save()
   c.fillStyle = '#b43623'
   c.fill(rim)
+  // The carver uses just the negative space of the inscription.
+  if (cutOut) c.globalCompositeOperation = 'destination-out'
   c.scale(.92, .92)
   c.strokeStyle = '#fff3da'
   c.lineWidth = 1.4
@@ -41,7 +43,16 @@ function impression(c, name) {
     c.font = size + 'px ' + ink
     c.fillText(text, x, y, maxWidth)
   }
-  if (chars.length === 1) write(name, 0, 0, 57, 68)
+  if (!chars.length) {
+    const petal = new Path2D('M0 -7 C-16 -14 -12 -35 0 -30 C12 -35 16 -14 0 -7 M0 -11 C-8 -28 8 -28 0 -11')
+    for (let i = 0; i < 5; i++) {
+      c.fill(petal, 'evenodd')
+      c.rotate(Math.PI * 2 / 5)
+    }
+    c.beginPath()
+    c.arc(0, 0, 4, 0, Math.PI * 2)
+    c.fill()
+  } else if (chars.length === 1) write(name, 0, 0, 57, 68)
   else if (chars.length <= 3 && /^[\u3400-\u9fff]+$/.test(name)) {
     const pair = chars.length === 2
     if (!pair) write(chars.shift(), 18, 0, 36, 35)

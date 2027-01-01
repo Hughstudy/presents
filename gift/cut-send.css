@@ -29,12 +29,17 @@ main:is([data-mode=sign], [data-mode=preview]) {
 #letter-address { min-height: 44px; width: 100%; background: #fff9ed; font: 16px system-ui; }
 #name-hint { text-wrap: balance; }
 #make { margin-top: 10px; }
-[data-mode=sign] #stamp {
-  transform: translate(8%, 6%) scale(1.14) rotate(-6deg);
-  filter: drop-shadow(3px 12px 6px #64291866);
-}
-[data-mode=sign] #press-wax { transform: translate(8%, 6%) scale(1.14); }
-[data-mode=preview] #press-wax { display: none; }
+.signature-line { position: relative; margin: auto; width: min(92%, 300px); }
+#sign { padding-inline: 56px; width: 100%; }
+#press-seal { width: 52px; height: 52px; padding: 0; position: absolute; right: 0; top: -3px; }
+[data-mode=sign] .packet :is(.seal-print, .paper-band canvas) { opacity: 0; }
+[data-sealing] .packet.printed :is(.seal-print, .paper-band canvas) { opacity: 1; }
+[data-sealing] #press-seal { visibility: hidden; }
+.sealing-scene { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+[data-sealing] #make { color: #783324; background: transparent; }
+[data-sealing] :is(#unfold-letter, #name-hint) { visibility: hidden; }
+[data-sealing] #sign { border-color: transparent; }
+[data-sealing] #sign:placeholder-shown { visibility: hidden; }
 .mail-row { display: flex; align-items: center; justify-content: space-evenly; gap: 10px; }
 .mail-row > * { flex: 1; color: #73271a; }
 #mail-actions { margin-top: 5px; }

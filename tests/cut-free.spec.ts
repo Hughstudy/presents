@@ -452,7 +452,7 @@ test('choosing a verse saves it, while invalid or cancelled edits leave the choi
   await expect(page.locator('#print img')).toHaveAttribute('alt', '朱红窗花，宣纸上竖题' + choice + '，窗影梅枝，春日见')
 })
 
-test('the maker picks a shadow, writes on the paper and signs the wax after folding', async ({ page, isMobile }) => {
+test('the maker picks a shadow, writes on the paper and adds a name to the seal after folding', async ({ page, isMobile }) => {
   const { press, tap, cut, draft, board } = await enter(page, isMobile)
   const shown = (id: string) => page.locator(id).evaluate((c: HTMLCanvasElement) => c.toDataURL())
   await tap(120, 60)
@@ -528,9 +528,9 @@ test('the maker picks a shadow, writes on the paper and signs the wax after fold
   await press('#edit')
   await expect(message).toHaveValue('窗外的猫也想你')
   await press('#fold-letter')
-  const unsignedWax = await shown('#stamp')
+  const unsignedSeal = await shown('#stamp')
   await name.fill('小满 给外婆')
-  await expect.poll(() => shown('#stamp')).not.toBe(unsignedWax)
+  await expect.poll(() => shown('#stamp')).not.toBe(unsignedSeal)
   await press('#unfold-letter')
   await expect(message).toHaveValue('窗外的猫也想你')
   await expect(verseButton(page)).toHaveAttribute('data-verse', verse)
@@ -604,7 +604,7 @@ test('a picture on its way is dropped when the name seal changes', async ({ page
   await page.waitForFunction(() => typeof Reflect.get(window, 'finish') === 'function')
   await page.locator('#sign').fill('小满')
   await expect(page.locator('#make')).toBeEnabled()
-  await expect(page.locator('#make')).toHaveText('盖上火漆')
+  await expect(page.locator('#make')).toHaveText('盖印封信')
   await finish()
   await expect(page.locator('#print img')).toHaveCount(0)
   await press('#make')

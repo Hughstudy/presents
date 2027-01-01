@@ -4,6 +4,7 @@ import './cut.css'
 import './cut-note.css'
 import { encodePrint, printGift, writingDesk } from './cut-print.js'
 import { dispatch, setupDelivery } from './cut-send.js'
+import { sealLetter } from './cut-sealing.js'
 import { foldSheet, impress } from './cut-envelope.js'
 import { giftDescription } from './cut-reprint.js'
 import { problem } from '../mini/fold/work.js'
@@ -84,7 +85,7 @@ export function stage(game) {
   const grain = decoration(document.createElement('canvas'), game.gold)
   const texture = grain && c?.createPattern(grain, 'repeat')
   const field = $('textarea')
-  const sign = $('#sign'), stamp = $('#stamp')
+  const sign = $('#sign'), packet = $('.dispatch .packet')
   const delivery = setupDelivery($)
   const shade = (ctx, w, h, scale) => game.printShadow?.(ctx, w, h, scale, game.shadow())
   let verse = randomVerse()
@@ -102,7 +103,7 @@ export function stage(game) {
   const status = $('#status')
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
   let reduced = motion.matches
-  let mode, frame, request = 0, url
+  let mode, frame, request = 0, url, finishSeal
 
   function draw(progress, extra, pixels = stillPixels) {
     if (canvas.width !== pixels) canvas.width = canvas.height = pixels
@@ -193,6 +194,7 @@ export function stage(game) {
     draw(0)
   }
   function settle() {
+    finishSeal?.()
     if (mode === 'turn') show(destination)
     else if (mode === 'cut') still()
   }
@@ -261,9 +263,9 @@ export function stage(game) {
   function updateSeal() {
     request++
     $('#seal-status').textContent = ''
-    $('#press-wax').disabled = $('#make').disabled = false
-    $('#make').textContent = '盖上火漆'
-    impress(stamp, sign.value)
+    $('#press-seal').disabled = $('#make').disabled = false
+    $('#make').textContent = '盖印封信'
+    impress(packet, sign.value)
   }
   sign.oninput = () => {
     updateSeal()
@@ -295,7 +297,7 @@ export function stage(game) {
     document.fonts?.load('28px Ink', '祝福A'),
   ]).then(() => {
     if (mode === 'note') refresh(true)
-    if (mode === 'sign') impress(stamp, sign.value)
+    if (mode === 'sign') impress(packet, sign.value)
   })
   function poster(name) {
     return printGift(field.value, name, verse, shade,
@@ -308,7 +310,7 @@ export function stage(game) {
     const bounds = $('#stationery').getBoundingClientRect()
     const page = poster('')
     show('sign')
-    const signing = $('.signing'), packet = $('.packet')
+    const signing = $('.signing')
     $('.dispatch').inert = true
     $('.packet').animate([{ opacity: 0 }, { opacity: 1 }], { delay: 950, duration: 235, fill: 'backwards' })
     signing.animate([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }],
@@ -346,11 +348,12 @@ export function stage(game) {
     }
   }
 
-  $('#press-wax').onclick = $('#make').onclick = async () => {
+  $('#press-seal').onclick = $('#make').onclick = async () => {
+    if (finishSeal) return finishSeal()
     const id = ++request
     const image = new Image()
     sign.blur()
-    $('#press-wax').disabled = $('#make').disabled = true
+    $('#press-seal').disabled = $('#make').disabled = true
     $('#make').textContent = '正在封信…'
     try {
       await lettering
@@ -364,19 +367,18 @@ export function stage(game) {
       if (image.decode) await image.decode()
       else await new Promise((resolve, reject) => { image.onload = resolve; image.onerror = reject })
       if (id !== request) return URL.revokeObjectURL(image.src)
-      const packet = $('.packet')
-      if (!reduced && stamp.animate) {
-        const press = stamp.animate([
-          { transform: 'translate(8%, 6%) scale(1.14) rotate(-6deg)', filter: 'drop-shadow(3px 12px 6px #64291866)' },
-          { transform: 'translate(0, 0) scale(1.2)', filter: 'drop-shadow(4px 15px 6px #64291855)', offset: .42 },
-          { transform: 'scale(.925)', filter: 'none', offset: .65 },
-          { transform: 'scale(1.025)', filter: 'none', offset: .84 },
-          { transform: 'scale(1)', filter: 'none' },
-        ], { duration: 635, easing: 'ease-in-out', fill: 'forwards' })
-        packet.animate([{ transform: 'scale(1)' }, { transform: 'scale(.984)' }, { transform: 'scale(1)' }],
-          { duration: 245, delay: 256 })
-        await press.finished.catch(() => {})
-        press.cancel()
+      if (!reduced && !document.hidden) {
+        sign.readOnly = $('#unfold-letter').disabled = true
+        $('#make').textContent = '跳过动画'
+        $('#make').disabled = false
+        try {
+          await new Promise(resolve => {
+            finishSeal = sealLetter(main, packet, data.name, resolve)
+          })
+        } finally {
+          finishSeal = null
+          sign.readOnly = $('#unfold-letter').disabled = false
+        }
         if (id !== request) return URL.revokeObjectURL(image.src)
       }
       const top = packet.getBoundingClientRect().top
