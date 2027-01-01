@@ -2,22 +2,27 @@
 
 Status: scope agreed with the owner on 2027-01-01, built on [pull request 8](https://github.com/Hughstudy/presents/pull/8). Merging publishes the site, so the merge is the owner's decision.
 
-The paper cut game at `#cut` has six fixed places, which suits people who have never cut a window flower. That basic mode stays the default and does not change. The advanced mode sits beside it for people who want to choose the place themselves.
+## Entering from home
 
-## First version
+The [home scene](../src/CutScene.tsx) shows a single tilted sheet of ivory xuan paper with a brush-written couplet, a randomly chosen red window flower and a small vermilion seal. The first tap determines what opens in `#cut-free`.
+
+- Tap 「就这一张」 on the seal to keep the displayed flower and its couplet and write a greeting. In `#cut-free`, tap 「折回去再剪」 directly in the writing view to edit the pattern. The couplet and greeting stay intact.
+- Tap elsewhere on the artwork to bring in a fresh sheet of red paper. Three folds turn it into a blank triangle ready for the first cut. Skipping the animation or enabling reduced motion leads to the same triangle.
+- When a local draft exists, 「继续上次」 resumes it. Both ways of starting a new piece ask for confirmation before replacing that draft.
+
+Opening `#cut-free` directly restores the local draft or shows a blank folded triangle immediately. The original six fixed positions remain available at `#cut`. See [the guide](PAPER-CRAFT.md) for both modes.
+
+## Original first version
 
 1. **Place.** Pick a shape and tap anywhere on the folded paper. Move, turn or resize it before cutting. It snaps to a fold when it is near one.
 2. **Random.** A button suggests shapes and places. It never moves or changes cuts the maker made, and its suggestions can be undone.
 3. **Real paper.** A cut goes through all eight layers. Loose pieces fall, overlapping cuts merge, and very thin spots get a warning before unfolding.
 4. **Splits.** If a cut splits the paper, the bigger part stays. A tap keeps the other part instead.
 5. **Unfold, fold back, keep.** The sheet unfolds slowly as in the basic mode and folds back for more cuts. Undo and restart work. A draft stays on the device, so leaving the page does not silently lose the work.
-6. **Give.** The receiver gets a picture, as in the basic mode.
+6. **Give.** Both modes support a sealed letter link or a PNG.
 7. **A place of its own.** The owner asked for a personal touch and a designed background, and chose a morning paper window. The maker picks whose shadow falls on the paper.
 
-## Not in this version
-
-- Cutting freely with a finger.
-- A link that the receiver can unfold. Anyone with such a link could read the message.
+Freehand cutting with a finger remains out of scope.
 
 ## Must keep working
 
@@ -27,9 +32,9 @@ The basic mode, every other part of the site, and old letters and links.
 
 ### Where it lives
 
-- Route `#cut-free`, loaded only on that route like the other apps in `gift/entry.js`. `#cut=` stays free for the later receiver link.
+- `#cut-free` opens the free editor. `#cut-letter=` opens a received letter from either mode.
 - The basic page gets one text link at its end: 「想剪在哪儿就剪在哪儿？试试随心剪」. Nothing else on the page moves. With cuts on the paper, the link asks before leaving, as 「另剪一张」 does.
-- The unfolding, the note, the preview and the PNG export are in `gift/cut-stage.js`, which both modes use. The unfolding in `gift/cut-paper.js` takes the outline to draw as a parameter. Board pixels, layout and PNG bytes of the basic mode are identical before and after.
+- Both modes share the unfolding, note, preview and PNG export flow in `gift/cut-stage.js`. The unfolding in `gift/cut-paper.js` takes the outline to draw as a parameter.
 
 ### Paper calculation
 
@@ -60,16 +65,36 @@ The basic mode, every other part of the site, and old letters and links.
 ### Warning, draft and motion
 
 - Thin spots are marked on the paper soon after the cut. A line of text counts them and the button changes to 「照样展开」. There is no extra dialog, because opening loses nothing.
-- The draft holds the steps, the paper colour, whether the sheet was open, and the message. A step is one cut or one random group, **together with the part that the maker chose to keep**, as its place in the order of size. Replaying the steps therefore gives the same paper after a swap too. It is kept in `localStorage` after every change and restored on return. The page says that the message is stored too. 「另剪一张」 deletes the draft. If storage fails, the page says so at once.
+- Only `#cut-free` saves a draft. It holds the steps, the paper colour, whether the sheet was open, the window shadow, the selected or custom couplet, the greeting and the optional signature. A step is one cut or one random group, **together with the part that the maker chose to keep**, as its place in the order of size. Replaying the steps therefore gives the same paper after a swap too. It is kept in `localStorage` after every change and restored on return. The page says that the message is stored too. 「另剪一张」 deletes the draft. If storage fails, the page says so at once.
 - Unfolding keeps the hinges and the 3.2 seconds of the basic mode. Reduced motion, skip and going to the background land on the same still picture.
 
 ### The table and the window
 
 - `gift/cut-window.js` draws both from code, without image files. While cutting, the sheet lies on a wooden table in the light of the window. While it unfolds, the table fades into the window, and the flower ends up in the middle frame with the paper showing through its holes.
-- 「窗影」 has three shadows: plum branch, bamboo and cat. The choice is on the cutting page and on the opened page, shows at once, is kept in the draft and goes into the picture.
-- The picture has the window on top and the maker's own words below the sill, with an optional signature of up to 20 characters. The alternative text names the paper, the shadow and the signature.
+- Only `#cut-free` offers 「窗影」. Select a plum branch, bamboo or a cat while cutting or viewing the open flower. The shadow appears immediately and carries through to the PNG.
 - Shadows stay faint behind the title and the hint. A test measures the contrast of every text on the table for each shadow, and it must be above 4.5.
 - Each background is a still picture that is drawn again only for another shadow or size. During a turn the folded layers move as ready pictures, because filling every outline again for each layer was twice as slow as the basic mode.
+
+### Writing on the paper
+
+Both modes let the maker edit the upright ivory xuan paper directly. Every new sheet, including the one on the home page, starts with a curated brush couplet of five characters per column. The maker can keep it without entering anything.
+
+- Tap the couplet or 「改题词」 at the upper right of the paper to choose from four presets. Tap 「换一组」 for another four.
+- Tap 「自己写」 to enter both lines in one field, with up to seven characters per column. Use a comma to mark the break or let the editor split the text automatically. 「取消」 keeps the original couplet.
+- The chosen couplet stays with the flower through edits and refolding and appears in the exported PNG.
+- Tap the message below the flower to write the greeting. Tap 「折起信纸」 to watch the sheet fold, then optionally sign with up to 20 characters. The wax impression on the envelope changes as the maker types. A blank name leaves a plum blossom.
+- The greeting and signature use the locally bundled Ma Shan Zheng calligraphic font. Missing glyphs use system fonts.
+- The PNG includes the complete greeting. The name appears only inside the seal. Leaving the name blank omits the seal entirely. Editing prompts and the wooden frame stay out of the image.
+
+### Sharing a sealed letter
+
+Tap 「盖上火漆」 to stamp the envelope. Once sealed, the maker can try opening it, copy its link, download the PNG or share the image on supported devices. Expand 「查看成品图」 to inspect the image or tap 「继续修改」 to return to writing.
+
+The reader can tap the wax seal or drag it to the right to open the letter, then reseal it.
+
+**Anyone with the full link can read it.** There is no encryption or identity check. The [fragment codec](../gift/cut-letter.js) encodes the paper colour, complete cut geometry, selected shadow if applicable, couplet, greeting and signature in `#cut-letter=`. Resealing the envelope or deleting the local draft leaves shared copies readable.
+
+The fragment is limited to 4,096 characters including the `#`. Free-mode letters support up to 160 cuts across all steps. For larger designs or truncated chat links, send the PNG.
 
 ### Checks
 

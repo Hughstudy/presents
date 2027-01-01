@@ -10,18 +10,22 @@ if (location.hash === '#little') {
 const isGift = () => /^#(?:little=|gift|g2=|write$)/.test(location.hash)
 const isFold = () => /^#fold(?:=|$)/.test(location.hash)
 // #cut has fixed places. #cut-free lets the maker choose the place.
-const isCut = () => /^#cut(?:-free)?$/.test(location.hash)
+const isCut = () => /^#cut(?:(?:-free)?$|-letter=)/.test(location.hash)
 const cut = isCut()
 const fold = isFold()
 const gift = isGift()
 window.addEventListener('hashchange', (event) => {
-  if (cut || isCut() || fold || isFold() || location.hash === '#little' || isGift() !== gift) {
+  // The home scene can mount the free editor in place. Its Back button
+  // then leaves a cut route even though this document started at home.
+  if (cut || isCut() || new URL(event.oldURL).hash === '#cut-free' || fold || isFold() || location.hash === '#little' || isGift() !== gift) {
     // Don't let the calendar show its damaged-link fallback during navigation.
     event.stopImmediatePropagation()
     location.reload()
   }
 })
-if (location.hash === '#cut-free') {
+if (location.hash.startsWith('#cut-letter=')) {
+  import('./cut-receive.js')
+} else if (location.hash === '#cut-free') {
   import('./cut-free.js')
 } else if (cut) {
   import('./cut.js')

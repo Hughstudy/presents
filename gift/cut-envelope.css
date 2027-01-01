@@ -1,0 +1,125 @@
+/* A letter folded in thirds, with a tucked lower edge and a loose flap. */
+.packet {
+  --pull: 0;
+  --fiber: url('./art/fibers.svg');
+  position: relative; width: 100%; aspect-ratio: 1.6; isolation: isolate;
+  border-radius: 2px;
+  background: var(--fiber), linear-gradient(119deg, #efe1c8 5%, #fff9eb 64%, #f1e4ce);
+  box-shadow: 0 1px 2px #592b1447, 1px 5px 6px #62371720, 5px 22px 33px -6px #67442140;
+}
+.packet::before, .paper-bottom, .paper-flap, .paper-bottom::before, .paper-flap::before, .tear {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+}
+.packet::before {
+  background: linear-gradient(33deg, transparent 49.6%, #724a2224 50%, transparent 51%),
+    linear-gradient(-33deg, transparent 49.5%, #724a221f 50%, transparent 51%);
+}
+.paper-bottom { filter: drop-shadow(0 -1px 1px #86571f4a); }
+.paper-bottom::before {
+  background: var(--fiber), linear-gradient(159deg, #ebddc3, #fff7e7 70%, #f7ecda);
+  clip-path: polygon(0 100%, 50% 41%, 100% 100%);
+}
+.paper-flap {
+  filter: drop-shadow(0 1px 1px #613f1d47) drop-shadow(0 5px 4px #8e5a2926);
+}
+.paper-flap::before {
+  background: var(--fiber), linear-gradient(145deg, #fffdf5 12%, #fbf4e4 66%, #ebd9bb);
+  clip-path: polygon(0 0,100% 0,52% 58%,50% 59%,48% 58%);
+}
+.packet :is(.wax-seal,.wax-imprint,#press-wax) {
+  width: 31%; height: auto; aspect-ratio: 1; padding: 0;
+  position: absolute; left: 34.5%; top: 29%; border-radius: 50%;
+}
+.packet .wax-seal {
+  touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none;
+  -webkit-touch-callout: none; transform-origin: 75% 50%;
+  transform: translate3d(calc(158% * var(--pull)), calc(-19% * var(--pull)), 0) rotate(calc(28deg * var(--pull)));
+  transition: transform .32s cubic-bezier(.22,.64,.29,1), opacity .18s;
+}
+.wax-seal canvas { pointer-events: none; transition: transform .25s; }
+.wax-seal:active { cursor: grabbing; }
+.wax-seal:active canvas { transform: scale(1.055); }
+.tear {
+  inset: 49% 0 auto 48%; height: 12%; transform-origin: 0 0;
+  transform: scaleX(var(--pull)); transition: transform .32s;
+  background: linear-gradient(175deg, #ac784753, #fffbf1 35%, #fff 71%, #b79468);
+  clip-path: polygon(0 24%, 10% 8%, 18% 23%, 24% 2%, 35% 16%, 45% 4%, 52% 14%, 59% 1%,
+   69% 18%,78% 8%,90% 20%,100% 11%,100% 80%,91% 98%,77% 82%,65% 100%,50% 86%,43% 97%,27% 86%,17% 100%,0 82%);
+}
+.holding :is(.tear,.wax-seal) { transition: none; }
+.torn .wax-seal { opacity: 0; transition: transform .29s ease-in, opacity .16s .16s; }
+.torn .tear { opacity: 0; transition: transform .28s ease-in, opacity .14s .26s; }
+@media (prefers-reduced-motion: reduce) {
+  .packet :is(.wax-seal,.tear), .wax-seal:active canvas { transition: none; transform: none; }
+  .packet .tear { display: none; }
+}
+.paper-fold {
+  position: fixed; z-index: 10; top: 0; left: 0; transform-origin: 0 0; pointer-events: none; perspective: 1250px;
+}
+.paper-fold > div {
+  position: absolute; width: 100%; height: 100%; transform-style: preserve-3d;
+  box-shadow: 0 5px 16px #6e492b33;
+}
+.paper-fold > div:nth-child(2) { top: 100%; transform-origin: 50% 0; }
+.paper-fold > div:last-child { bottom: 100%; transform-origin: 50% 100%; }
+.paper-fold canvas, .paper-fold > div::after {
+  position: absolute; inset: 0; backface-visibility: hidden;
+}
+.paper-fold > div::after {
+  content: ''; transform: rotateX(180deg);
+  background: url('./art/fibers.svg'), linear-gradient(#ecdec5, #fff9ed 9%, #f6e9d2);
+}
+.paper-fold > div:last-child::after { background: url('./art/fibers.svg'), linear-gradient(#fffaf0, #f9f0df 94%, #eddfc7); }
+
+body.reading-mail, #letter-preview {
+  margin: 0; padding: 0; color: #402b1f; overflow-x: clip;
+  background: url('./art/fibers.svg'),
+    linear-gradient(120deg, #a7824e21, transparent 22% 65%, #a7824e0f 68%, transparent 77%),
+    radial-gradient(ellipse at 42% 32%, #fff9ec, #f4e8d1 69%, #e6d6bb);
+}
+#letter-preview {
+  position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none;
+  border: 0; overscroll-behavior: contain;
+}
+#letter-preview::backdrop { background: #f4e8d1; }
+body:has(#letter-preview[open]) { overflow: hidden; }
+#close-letter {
+  position: absolute; z-index: 12; right: 14px; top: max(6px, env(safe-area-inset-top));
+  font: 18px Ink, KaiTi, serif; color: #802c1d;
+}
+.mail {
+  display: grid; place-items: center; position: relative; width: 100%; min-height: 100svh;
+  padding: max(18px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+  text-align: center; font: 400 18px/1.4 Ink, KaiTi, serif;
+}
+#letter-preview .mail { padding-top: max(50px, env(safe-area-inset-top)); }
+.waiting-letter { width: min(91vw, 552px, calc(135svh - 138px)); }
+.waiting-letter.departing { position: absolute; pointer-events: none; }
+.waiting-letter p {
+  margin-top: clamp(32px, 7svh, 62px); color: #723b29; letter-spacing: .08em; font: inherit;
+}
+.waiting-letter p::after {
+  content: ''; display: block; width: 48px; height: 6px; margin: 9px auto 0;
+  background: #98402c; clip-path: polygon(0 70%, 88% 70%, 80% 0, 100% 100%, 0 100%);
+}
+.open-letter { outline: 0; }
+.letter-gift {
+  display: block; margin: auto; width: auto; height: auto;
+  max-width: min(calc(100vw - 32px), 526px); max-height: max(493px, calc(100svh - 108px));
+  box-shadow: 1px 6px 35px #58391e23;
+}
+.open-letter > div { display: flex; justify-content: center; gap: 2vw; margin-top: 14px; }
+.open-letter :is(button,a) { font: inherit; color: #733e27; }
+.open-letter a[download] { color: #9a2615; }
+.mail-error h1 { font: 29px Ink, KaiTi, serif; margin-bottom: 14px; }
+@media (max-height: 540px) and (min-width: 550px) {
+  .open-letter { display: flex; align-items: center; gap: 6vw; }
+  .letter-gift { max-height: calc(100svh - 42px); }
+  #letter-preview .letter-gift { max-height: calc(100svh - 70px); }
+  .open-letter > div { flex-direction: column; gap: 8px; }
+  .waiting-letter { width: min(58vw, calc(120svh - 120px)); }
+  .waiting-letter p { margin-top: 20px; }
+}
+@media (max-width: 360px) {
+  .open-letter > div { font-size: 16px; gap: 0; }
+}

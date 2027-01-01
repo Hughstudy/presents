@@ -6,7 +6,7 @@ const opening = /[（《「『【“‘(]$/
 const keepTogether = /^(小事|朋友|装作|那一|一步|后来)$/
 const pause = /[\s，。、！？；：,.!?;:]$/
 
-function clusters(text) {
+export function clusters(text) {
   if (typeof Intl !== 'undefined' && Intl.Segmenter) {
     const segments = new Intl.Segmenter('zh', { granularity: 'grapheme' }).segment(text)
     return Array.from(segments, part => part.segment)
@@ -26,7 +26,7 @@ function clusters(text) {
   return out
 }
 
-function wrap(text, width, measure) {
+export function wrap(text, width, measure) {
   const rows = []
   for (const paragraph of text.split('\n')) {
     const rest = clusters(paragraph)

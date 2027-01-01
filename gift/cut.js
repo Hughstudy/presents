@@ -29,7 +29,7 @@ const table = stage({
     drawPaper(c, cuts, papers[color], texture, progress, table.mode === 'cut' ? blade : 0, scrap),
   enter: selectTool,
   describe: describeFlower,
-  picture: () => papers[color].name + '窗花',
+  letter: () => ({ kind: 'fixed', paper: color, cuts }),
   reset() {
     blade = 1
     color = 0
@@ -103,7 +103,7 @@ $('#open').onclick = () => table.turn(true)
 // It comes last, so that nothing on this page had to move for it.
 $('#status').insertAdjacentHTML('afterend', '<a id="free" href="#cut-free">想剪在哪儿就剪在哪儿？试试随心剪</a>')
 $('#free').onclick = event => {
-  const busy = cuts.some(Boolean) || table.field.value
+  const busy = cuts.some(Boolean) || table.field.value || table.sign.value
   if (busy && !window.confirm('去随心剪会放下现在这张，继续吗？')) event.preventDefault()
 }
 

@@ -1,7 +1,6 @@
 // A morning by a paper window, for 随心剪: the wooden table the sheet is cut
 // on, the window the flower ends up on, and what stands outside in the sun.
 // Only still pictures are drawn here. The moving paper is in cut-paper.js.
-import { layout } from '../mini/fold/layout.js'
 
 // ---- What stands outside ---------------------------------------------------
 
@@ -299,46 +298,13 @@ export function drawTable(c, w, h, board, shadow, scale) {
   soften(c, mask, { scale, color: '#fff4d9a8', blur: 5 })
 }
 
-// ---- The picture to give ----------------------------------------------------
-
-const width = 420
-/** `draw(c)` paints the open flower in a square of 280 units. */
-export function picture(text, name, shadow, draw) {
-  const page = document.createElement('canvas'), c = page.getContext('2d')
-  const { inset, leading, lines, center, font } = layout(c, text, 464)
-  const scale = 1200 / width
-  const view = { w: width, h: 470, board: { x: 61, y: 24, size: 298 }, frame: 13 }
-  const sill = view.h + 11, top = sill + 30
-  const height = top + lines.length * leading + (name ? 34 : 0) + 30
-  page.width = 1200
-  page.height = Math.ceil(height * scale)
-  c.scale(scale, scale)
-  c.fillStyle = '#fffaef'
-  c.fillRect(0, 0, width, height)
-  drawWindow(c, view, shadow, scale)
-  wood(c, [0, view.h, width, sill])
-  const fade = c.createLinearGradient(0, sill, 0, sill + 16)
-  fade.addColorStop(0, '#7a481d4d')
-  fade.addColorStop(1, '#7a481d00')
-  c.fillStyle = fade
-  c.fillRect(0, sill, width, 16)
-
-  c.save()
-  c.translate(view.board.x, view.board.y)
-  c.scale(view.board.size / 280, view.board.size / 280)
-  draw(c)
-  c.restore()
-
-  c.fillStyle = '#332821'
-  c.textAlign = center ? 'center' : 'left'
-  c.textBaseline = 'middle'
-  c.font = font
-  lines.forEach((line, i) => c.fillText(line, center ? width / 2 : inset, top + (i + .5) * leading))
-  if (name) {
-    c.fillStyle = '#6a5441'
-    c.textAlign = 'right'
-    c.font = font.replace(/^\d+px/, '17px')
-    c.fillText(name, width - inset, top + lines.length * leading + 15, width - 2 * inset)
-  }
-  return page
+// The gift keeps the chosen silhouette in the margin, without the window frame.
+export function printShadow(c, w, h, scale, shadow) {
+  const [mask, m] = cover(w, h)
+  // Leave both ears and the tail clear of the lower corner of the sheet.
+  const size = shadow.tall ? .5 : .62
+  m.translate(w + (shadow.tall ? -20 : 4), h)
+  m.scale(size, size)
+  shadow.draw(m)
+  soften(c, mask, { scale, color: '#92562542', blur: 2.5, mode: 'multiply' })
 }

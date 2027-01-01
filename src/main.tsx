@@ -14,7 +14,9 @@ import { dayLabel, festival, themes } from './festival'
 import { library, readBook, removeBook, saveBook } from './storage'
 import { playOpen, startMusic, stopMusic } from './sound'
 import fan from '../mini/art/fan.png'
-import './style.css'
+// The calendar and the cutting desk have different page-wide styles.
+// Keep this sheet mounted for the lifetime of the calendar only.
+import calendarCSS from './style.css?inline'
 
 type Panel =
   | { kind: 'library' | 'help' | 'import' | 'keepsake' }
@@ -66,9 +68,9 @@ function useMusic() {
 
 // On the home page, music and help move to the foot.
 function Header({ atHome, music, home, help, books }: { atHome: boolean, music: ReactNode, home: () => void, help: () => void, books: () => void }) {
-  return <header className={atHome ? 'on-mint' : undefined}><nav aria-label="主菜单">
-    <button className="brand" onClick={home} aria-label="岁岁有你 首页" aria-current={atHome ? 'page' : undefined}>{!atHome && <img src={fan} alt="" />}岁岁有你</button>
-    {atHome && <a className="cut-link" href="#cut">剪窗花</a>}
+  return <header className={atHome ? 'on-paper' : undefined}><nav aria-label="主菜单">
+    {atHome ? <span className="brand" aria-current="page">岁岁有你</span>
+      : <button className="brand" onClick={home} aria-label="岁岁有你 首页"><img src={fan} alt="" />岁岁有你</button>}
     {!atHome && <>
       {music}
       <button className="how" onClick={help} aria-label="玩法说明"><CircleHelp /><span>玩法说明</span></button>
@@ -249,6 +251,7 @@ function App() {
 
   const atHome = !payload && !book && !hash
   return <>
+    <style>{calendarCSS}</style>
     <Header atHome={atHome} music={!atHome && music()} home={home} help={() => show({ kind: 'help' })} books={() => show({ kind: 'library' })} />
     {payload?.kind === 'card' ? <Greeting key={hash} card={payload} now={now} onCompose={compose} share={() => ready(payload)} />
       : reply ? <Receive book={find(reply.calendarId) ?? blankFor(reply)} lost={!find(reply.calendarId)} reply={reply}
@@ -260,7 +263,7 @@ function App() {
         <p>{hash.startsWith('#book=') ? '请使用创建时的设备和浏览器。' : '请检查是否复制了完整的链接。'}</p>
         <button className="primary" onClick={home}>回到首页</button>
       </main>
-      : atHome ? <Home onWrite={writeLittle} onCreate={create} onCompose={compose} />
+      : atHome ? <Home onCut={openCut} onWrite={writeLittle} onCreate={create} onCompose={compose} />
       : <CalendarView key={hash} book={book} invite={invite} onCompose={compose}
         onInvite={shareInvite} onImport={() => show({ kind: 'import' })} onGive={() => { if (book) ready(makeGift(book)) }}
         onKeepsake={() => show({ kind: 'keepsake' })} onOwn={find(invite?.id) && (() => visit(invite!.id))}
@@ -272,4 +275,17 @@ function App() {
   </>
 }
 
-createRoot(document.getElementById('root')!).render(<App />)
+const app = createRoot(document.getElementById('root')!)
+app.render(<App />)
+
+async function openCut() {
+  history.pushState(null, '', '#cut-free')
+  stopMusic()
+  app.unmount()
+  try {
+    await import('../gift/cut-free.js')
+  } catch {
+    // A deployment may have replaced the lazy chunk since the page opened.
+    location.reload()
+  }
+}

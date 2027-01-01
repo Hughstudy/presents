@@ -18,14 +18,13 @@ nav a[aria-current] { color: #761a10; }
 .reduced :is(#desk, #window) { transition: none !important; }
 .table { --band: .3; --wide: min(100%, max(228px, 100svh - 400px)); width: var(--wide); margin-top: 8px; }
 .table::before { display: none; }
-[data-mode=note] .table { --wide: min(56%, 190px); }
-:is([data-mode=turn], [data-mode=open], [data-mode=note]) .table { margin-bottom: calc(var(--wide) * var(--band) + 4px); }
+:is([data-mode=turn], [data-mode=open]) .table { margin-bottom: calc(var(--wide) * var(--band) + 4px); }
 @media (min-width: 800px), (min-width: 550px) and (max-height: 540px) {
   /* The board keeps its place from the table to the window. */
-  .table, [data-mode=note] .table { --wide: min(100%, (100svh - 130px) / 1.32); width: var(--wide); margin-bottom: calc(var(--wide) * var(--band)); }
+  .table { --wide: min(100%, (100svh - 130px) / 1.32); width: var(--wide); margin-bottom: calc(var(--wide) * var(--band)); }
 }
 @media (min-width: 550px) and (max-height: 540px) {
-  .table, [data-mode=note] .table { --band: .16; --wide: min(100%, max(208px, (100svh - 64px) / 1.17)); margin-top: 0; }
+  .table { --band: .16; --wide: min(100%, max(208px, (100svh - 64px) / 1.17)); margin-top: 0; }
 }
 .bench .tools {
   background: #fffaeff5; border-radius: 18px; padding: 10px; width: calc(100% + 20px); margin-inline: -10px;
@@ -36,12 +35,6 @@ nav a[aria-current] { color: #761a10; }
 #shadows button { padding-inline: 12px; border-radius: 10px; }
 #shadows [aria-pressed=true] { background: #efe2c9; color: var(--green); font-weight: 700; }
 main:not([data-mode=cut], [data-mode=open]) #shadows { display: none; }
-#sign {
-  width: 100%; min-height: 46px; padding: 8px 14px; background: #fffdf7; border: 1px solid var(--rule); border-radius: 10px;
-  font: 1rem/1.5 var(--serif); color: inherit; text-align: right;
-}
-#sign::placeholder { color: #75695a; }
-
 #board { position: absolute; inset: 0; touch-action: none; cursor: crosshair; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; border-radius: 12px; }
 #board svg { display: block; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 #board path, #board circle { vector-effect: non-scaling-stroke; fill: none; stroke-linejoin: round; }
@@ -75,3 +68,42 @@ main:not([data-mode=cut], [data-mode=open]) #shadows { display: none; }
 #keep { font-size: .8125rem; }
 [data-mode]:not([data-mode=cut]) #keep { display: none; }
 #keep.warn { color: var(--red); }
+
+/* Brush lettering for display text. Keep small instructions, saved words
+   and editing controls in the device font. */
+nav a:first-child { font: 400 1.17rem/1 Brush, var(--serif); color: #6f2115; }
+nav a:not(:first-child) { font: 400 1.02rem/1.3 Brush, var(--serif); }
+main h1 { font: 400 clamp(28px, 5vw, 46px)/1.18 Brush, var(--serif); color: #672418; }
+/* Keep the ink dark over knots and the moving shadows on the wood. */
+#root[data-at=table] :is(nav a:first-child, .intro h1) { color: #39180f; }
+#root[data-at=table] nav a[aria-current] { color: #58160d; }
+.bench :is(.primary, .outline) {
+  font: 400 1.32rem/1.25 Brush, var(--serif); letter-spacing: .055em; border-radius: 6px;
+}
+.note-return { display: flex; justify-content: space-evenly; flex-wrap: wrap; }
+#note-refold { color: var(--green); text-decoration: underline; text-underline-offset: 4px; }
+@media (max-width: 380px) {
+  nav a { padding-inline: 3px; }
+  nav { column-gap: 5px; }
+}
+@media (max-height: 540px) {
+  main h1 { font-size: 24px; }
+}
+#board #guide > path { stroke: #7e370da1; stroke-dasharray: 4 5; stroke-width: 1.2; }
+#board #first-petal path { fill: #ffda76; stroke: #7e2907; stroke-width: 1.4; }
+#board #first-petal circle { stroke: #fff2a1; stroke-width: 1.5; }
+@media (prefers-reduced-motion: no-preference) {
+  #root:not(.reduced) #first-petal circle {
+    transform-box: fill-box; transform-origin: center; animation: invite-cut 1.6s ease-out 3;
+  }
+  @keyframes invite-cut {
+    from { transform: scale(.65); }
+    to { transform: scale(1.35); opacity: 0; }
+  }
+  #root:not(.reduced) [data-mode=cut] .cutting {
+    animation: ink-arrives .34s ease-out backwards;
+  }
+  @keyframes ink-arrives {
+    from { opacity: 0; transform: translateY(9px); }
+  }
+}

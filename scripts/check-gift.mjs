@@ -33,10 +33,11 @@ const mime = {
   webp: 'image/webp',
   png: 'image/png',
   svg: 'image/svg+xml',
+  woff2: 'font/woff2',
 }
 const server = createServer((req, res) => {
   const file = req.url.replace(/^\/(?:presents\/)?/, '') || 'index.html'
-  if (file === 'index.html' || /^assets\/[\w.-]+$/.test(file)) {
+  if (file === 'index.html' || file === 'brush.woff2' || /^assets\/[\w.-]+$/.test(file)) {
     try {
       const body = readFileSync('dist/' + file)
       res.writeHead(200, { 'Content-Type': mime[file.split('.').pop()] }).end(body)
@@ -137,12 +138,12 @@ async function suite(browser, engine, width, height, path) {
   assert.equal(await a.locator('section.year-letters').count(), 1)
   assert.equal(await a.locator('.shelf, .little-entry, .packet, .calendar').count(), 0)
   assert.equal(await a.locator('[data-sample]').count(), 15)
-  // The first screen: one remembered line, its picture and the main button.
+  // The flower and the invitation to start cutting fit on a phone.
   if (height >= 568)
-    assert.ok(await a.locator('.home .primary').evaluate((el) => el.getBoundingClientRect().bottom <= innerHeight))
-  await a.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished)))
+    assert.ok(await a.locator('.start-cut').evaluate((el) => el.getBoundingClientRect().bottom <= innerHeight))
+  await a.locator('.home-scene[data-open]').waitFor()
   await capture(a, '00-home')
-  assert.equal(await a.title(), '岁岁有你 · 想起你了')
+  assert.equal(await a.title(), '岁岁有你 · 剪窗花')
   await a.getByRole('button', { name: '给 TA 写一句' }).click()
   await a.getByRole('heading', { name: /想跟 TA 说点什么/ }).waitFor()
   assert.equal(new URL(a.url()).hash, '#write')

@@ -184,8 +184,12 @@ export function flatten(trace, paper, grain) {
       const ink = page.getContext('2d', { willReadFrequently: true })
       ink.scale(dense, dense)
       ink.translate(rim - left, rim)
-      ink.fillStyle = '#552314'
-      stack(ink, depth, kind === 'dark' ? () => { trace(ink); ink.fill() } : back => face(ink, trace, paper, grain, back, 0), kind === 'back')
+      if (kind === 'front' || kind === 'back') {
+        stack(ink, depth, back => face(ink, trace, paper, grain, back, 0), kind === 'back')
+      } else {
+        ink.fillStyle = kind === 'dark' ? '#552314' : paper[kind]
+        stack(ink, depth, () => { trace(ink); ink.fill() })
+      }
       return page
     })()
     c.drawImage(made[depth + kind], left - rim, -rim, side - left + 2 * rim, side + 2 * rim)
@@ -218,7 +222,7 @@ export function drawSheet(c, trace, paper, grain, progress, over, zoom = 1, flat
   }
   function shadow() {
     c.fillStyle = '#5523142e'
-    if (!flat || !step) return stack(c, step, shade)
+    if (!flat) return stack(c, step, shade)
     c.globalAlpha = .18
     flat(c, step, 'dark')
   }
@@ -231,8 +235,12 @@ export function drawSheet(c, trace, paper, grain, progress, over, zoom = 1, flat
     for (let i = 3; i >= 1; i--) {
       c.save()
       c.translate(-i * (1 - turn), i * 1.5 * (1 - turn))
-      c.fillStyle = i % 2 ? paper.edge : paper.light
-      shade()
+      const kind = i % 2 ? 'edge' : 'light'
+      if (flat) flat(c, step, kind)
+      else {
+        c.fillStyle = paper[kind]
+        shade()
+      }
       c.restore()
     }
   }
@@ -244,7 +252,7 @@ export function drawSheet(c, trace, paper, grain, progress, over, zoom = 1, flat
     c.restore()
   }
   function layers(lift, back) {
-    if (!flat || !step) return stack(c, step, reverse => face(c, trace, paper, grain, reverse, lift), back)
+    if (!flat) return stack(c, step, reverse => face(c, trace, paper, grain, reverse, lift), back)
     flat(c, step, back ? 'back' : 'front')
     if (!lift) return
     c.globalAlpha = lift * .28

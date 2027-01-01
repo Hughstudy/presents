@@ -7,14 +7,14 @@ import {
 } from './cut-sheet.js'
 import { $, $$, stage } from './cut-stage.js'
 import { suggest } from './cut-suggest.js'
-import { drawTable, drawWindow, picture, shadows } from './cut-window.js'
+import { takeBloom, turnLimit } from './cut-bloom.js'
+import { biggest, key, readDraft, smallest } from './cut-draft.js'
+import { drawTable, drawWindow, printShadow, shadows } from './cut-window.js'
 import './cut-free.css'
 
-const key = 'suisui:cut-free:v1'
 const zoom = 1.15
 const centre = middle(zoom)
 const snap = 6
-const [smallest, biggest] = [5, 60]
 const slope = Math.SQRT1_2
 const half = n => Math.round(n * 2) / 2
 const clamp = (n, low, high) => Math.min(high, Math.max(low, n))
@@ -31,7 +31,7 @@ let steps = [], sheets = [{ rows: blank(), pieces: 1, found: [], fallen: [] }], 
 // Dashed shapes: one that the maker places, or a group from the random button.
 let waiting = null
 let offered = false, thin = null, checking, loops, flat
-let saved = true, opened = false
+let saved = true, opened = false, modelStep, lift
 // The last message, if a warning must not push it away.
 let told = ''
 // The two backgrounds as they were last drawn.
@@ -42,6 +42,7 @@ const sheet = () => sheets[sheets.length - 1]
 const table = stage({
   name: '随心剪',
   title: '随心剪一朵',
+  turnLimit,
   gold: false,
   links: '<a href="#cut">剪窗花</a>\n  <a href="#cut-free" aria-current="page">随心剪</a>',
   marks: `<div class="marks">
@@ -49,6 +50,12 @@ const table = stage({
           <svg viewBox="0 0 280 280" aria-hidden="true">
             <clipPath id="paper"><path /></clipPath>
             <g transform="translate(140 ${centre}) rotate(${tilt * 180 / Math.PI}) scale(${zoom}) translate(-100 -100)">
+              <g id="guide">
+                <path d="M0 0H200V200Z"/>
+                <g id="first-petal" transform="translate(130 50)">
+                  <circle r="21"/><path d="${icons[0]}" transform="rotate(21) scale(18)"/>
+                </g>
+              </g>
               <path id="ghost" /><g id="scraps"></g><g id="thin"></g><g id="gone" clip-path="url(#paper)"></g><g id="waiting"></g>
               <g id="grip"><path /><circle r="9" /></g>
             </g>
@@ -92,16 +99,12 @@ const table = stage({
   describe,
   // Written by promise() below, as it can change while the maker types.
   promise: '',
-  picture: () => `${papers[color].name}窗花，贴在映着${shadows[shadow].name}的纸窗上` + (signed() && '，落款' + signed()),
-  poster: texture => picture(table.field.value, signed(), shadows[shadow],
-    c => drawSheet(c, trace, papers[color], texture, 3)),
-  reset() {
-    color = shape = shadow = 0
-    sign.value = ''
-    replay([])
-    cleared = []
-  },
+  letter: () => ({ kind: 'free', paper: color, steps, shadow }),
+  shadow: () => shadows[shadow],
+  printShadow,
+  reset,
   changed() {
+    if (table.mode !== 'turn') lift?.cancel()
     told = ''
     save()
     scene()
@@ -115,8 +118,33 @@ $('#status').insertAdjacentHTML('afterend', `<div class="strip" id="shadows" rol
   <span>窗影</span>${shadows.map((s, i) => `<button data-shadow="${i}">${s.name}</button>`).join('')}
 </div>`)
 $('#shadows').insertAdjacentHTML('afterend', '<p id="keep"></p>')
-table.field.insertAdjacentHTML('afterend', '<input id="sign" maxlength="20" aria-label="落款，可以不写" placeholder="落款，可不写，像：小满 给外婆" autocomplete="off" spellcheck="false">')
-const sign = $('#sign'), signed = () => sign.value.trim()
+const { sign } = table
+
+// Lift the flower from the writing paper before the first fold.
+$('#back').insertAdjacentHTML('beforebegin',
+  '<div class="note-return"><button id="note-refold">折回去再剪</button></div>')
+$('.note-return').prepend($('#back'))
+$('#note-refold').onclick = () => {
+  const flower = $('.table > canvas:not([id])')
+  if (table.reduced || !flower.animate) return table.turn(false)
+  const from = flower.getBoundingClientRect()
+  const duration = 340
+  table.turn(false, { lead: duration })
+  const to = flower.getBoundingClientRect()
+  lift = flower.animate([
+    { transformOrigin: '0 0', transform: `translate(${from.left - to.left}px,${from.top - to.top}px) scale(${from.width / to.width})` },
+    { transformOrigin: '0 0', transform: 'none' },
+  ], { duration, easing: 'cubic-bezier(.27,.03,.16,1)' })
+}
+
+function reset() {
+  clearTimeout(checking)
+  color = shape = shadow = 0
+  table.field.value = sign.value = ''
+  cleared = []
+  modelStep = null
+  replay([])
+}
 
 function trace(c) {
   loops ||= outline(sheet().rows)
@@ -146,8 +174,14 @@ function refresh() {
 
 // ---- What is on screen ---------------------------------------------------
 
+// Each example has room at the same place for a first petal. Show a guide,
+// never a pending cut. The original triangle is still visible across the gaps.
+const onModel = () => modelStep && steps.length === 1 && steps[0] === modelStep
+const guidePetal = () => onModel() && !waiting && shape === 0
 function render() {
   const one = waiting && !waiting.group
+  $('#guide').style.display = onModel() && !waiting ? '' : 'none'
+  $('#first-petal').style.display = guidePetal() ? '' : 'none'
   $('main').style.setProperty('--blade', papers[color].dark)
   $$('[data-shape]').forEach((b, i) => b.setAttribute('aria-pressed', String(i === (one ? waiting.cuts[0][0] : shape))))
   $$('[data-paper]').forEach((b, i) => b.setAttribute('aria-pressed', String(i === color)))
@@ -165,6 +199,7 @@ function render() {
   go.disabled = !waiting && !steps.length
   $('#hint').textContent = waiting?.group ? '虚线是建议，还没剪。不喜欢就换一组。' :
     waiting ? '拖着它挪位置，拉圆点可以转、可以放大。' :
+      guidePetal() ? '点金色花瓣试一剪，也可以点别处。' :
       steps.length ? '换个地方接着剪，或展开看看。' : '选个形状，点一下纸，想放哪儿就放哪儿。'
   promise()
   $('#thin').innerHTML = waiting ? '' : (thin || []).map(n => `<circle cx="${n.x}" cy="${n.y}" r="8" />`).join('')
@@ -288,8 +323,10 @@ board.addEventListener('pointerdown', event => {
   if (!waiting) {
     const part = offered && spare().find(p => holds(p.rows, x, y))
     if (part) return swap(part)
-    begin(x, y)
-    drag = { dx: 0, dy: 0 }
+    const hint = guidePetal() && Math.hypot(x - 130, y - 50) < Math.max(20, 22 * 280 / board.clientWidth / zoom)
+    if (hint) begin(130, 50)
+    else begin(x, y)
+    drag = hint ? { dx: 130 - x, dy: 50 - y } : { dx: 0, dy: 0 }
   } else {
     const [, u, v, size] = waiting.cuts[0], [p, q] = gripAt()
     const grip = Math.hypot(x - p, y - q), body = Math.hypot(x - u, y - v)
@@ -487,9 +524,10 @@ function scene() {
   document.documentElement.dataset.at = root.dataset.at = hangs ? 'window' : 'table'
   $$('[data-shadow]').forEach((b, i) => b.setAttribute('aria-pressed', String(i === shadow)))
   clearTimeout(later)
+  if (mode === 'note' || mode === 'sign' || mode === 'preview') return
   const [now, next] = hangs ? [hang, lay] : [lay, hang]
   now()
-  later = setTimeout(next, 400)
+  if (mode !== 'turn') later = setTimeout(next, 400)
 }
 // A canvas as large as asked, or nothing if it already shows the right thing.
 function fresh(id, w, h, sharp) {
@@ -504,8 +542,6 @@ function fresh(id, w, h, sharp) {
   return [c, scale]
 }
 function lay() {
-  // The note shows the window alone, and smaller.
-  if (table.mode === 'note') return
   const w = document.body.offsetWidth, box = $('.table').getBoundingClientRect()
   // The page gets a little longer and shorter with its texts. Styles crop
   // the picture, so only a longer page needs a new one.
@@ -515,7 +551,6 @@ function lay() {
   drawTable(page[0], w, h, { x: box.left + window.scrollX, y: box.top + window.scrollY, size: box.width }, shadows[shadow], page[1])
 }
 function hang() {
-  if (table.mode === 'note') return
   const box = $('.table').getBoundingClientRect(), all = $('#window').getBoundingClientRect()
   const page = fresh('window', all.width, all.height, 2)
   if (!page) return
@@ -534,7 +569,6 @@ for (const b of $$('[data-shadow]')) b.onclick = () => {
   save()
   scene()
 }
-sign.oninput = table.written
 
 // ---- The draft on this device ---------------------------------------------
 
@@ -543,25 +577,13 @@ function save() {
   try {
     const words = { text: table.field.value, name: sign.value }
     if (steps.length || words.text || words.name) {
-      localStorage.setItem(key, JSON.stringify({ v: 1, paper: color, shadow, open: opened, ...words, steps }))
+      localStorage.setItem(key, JSON.stringify({ v: 1, paper: color, shadow, open: opened, verse: table.verse, ...words, steps }))
       saved = true
     } else localStorage.removeItem(key)
   } catch {
     saved = false
   }
   promise()
-}
-const range = (n, low, high) => Number.isInteger(n * 2) && n >= low && n <= high
-function read() {
-  try {
-    const draft = JSON.parse(localStorage.getItem(key))
-    const fine = draft?.v === 1 && typeof draft.text === 'string' && typeof draft.name === 'string' && draft.steps.every(({ cuts, keep }) =>
-      range(keep, 0, 99) && cuts.length && cuts.every(([which, x, y, size, turn]) =>
-        shapes[which]?.points && range(x, 0, side) && range(y, 0, x) && range(size, smallest, biggest) && range(turn, 0, 360)))
-    return fine && draft
-  } catch {
-    return false
-  }
 }
 
 // Say so before the first cut if this browser keeps nothing.
@@ -575,13 +597,27 @@ function canSave() {
   }
 }
 saved = canSave()
-const draft = read()
+const arrival = takeBloom()
+if (arrival) table.verse = arrival.verse
+const draft = !arrival && readDraft()
 if (draft) {
   color = papers[draft.paper] ? draft.paper : 0
   shadow = shadows[draft.shadow] ? draft.shadow : 0
   replay(draft.steps)
   table.field.value = draft.text
   sign.value = draft.name.slice(0, 20)
+  table.verse = draft.verse
+  table.start(draft.open && steps.length ? 'open' : 'cut')
+  if (steps.length) table.say(told = '上次剪到这儿，接着来吧。')
+} else if (arrival?.cuts.length) {
+  // The seal keeps exactly the cuts shown on the invitation. They can be
+  // folded back and edited, or undone as one group.
+  modelStep = { cuts: arrival.cuts, keep: 0 }
+  replay([modelStep])
+  table.start('note')
+} else if (arrival) {
+  opened = true
+  table.start('fold', arrival.lead)
+} else {
+  table.start()
 }
-table.start(draft?.open && steps.length ? 'open' : 'cut')
-if (steps.length) table.say(told = '上次剪到这儿，接着来吧。')

@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { stories } from '../gift/stories.js'
 import { art } from '../gift/art.js'
-import desk from './desk.webp'
+import { CutScene } from './CutScene'
 import { dayDate } from './data'
 import { dayLabel, festival } from './festival'
 import './home.css'
@@ -13,8 +13,8 @@ function openSample(kind: string, from: object | null) {
   location.reload()
 }
 
-/** One remembered line first, then the invitation to write your own. */
-export function Home({ onWrite, onCreate, onCompose }: {
+export function Home({ onCut, onWrite, onCreate, onCompose }: {
+  onCut: () => Promise<void>
   /** Opens the little-thing letter on its writing page. */
   onWrite: () => void
   onCreate: () => void
@@ -24,14 +24,14 @@ export function Home({ onWrite, onCreate, onCompose }: {
   const look = useRef<HTMLButtonElement>(null)
   useLayoutEffect(() => {
     if (!history.state?.look) return
-    look.current!.focus({ preventScroll: true })
+    look.current!.focus()
     history.replaceState(null, '', location.href)
   }, [])
   // The browser's own top bar continues the colour of the first screen.
   useLayoutEffect(() => {
     const meta = document.querySelector<HTMLMetaElement>('meta[name=theme-color]')!
     const before = meta.content
-    meta.content = '#bfe6cf'
+    meta.content = '#eee4d1'
     document.body.classList.add('at-home')
     return () => {
       meta.content = before
@@ -40,22 +40,10 @@ export function Home({ onWrite, onCreate, onCompose }: {
   }, [])
 
   return <main className="home">
-    <figure className="line">
-      <div className="said">
-        <figcaption>哥，过年好！<span>示例</span></figcaption>
-        {/* The words of the 剥好的橘子 letter, broken by phrase for large type. */}
-        <blockquote>
-          <span>你把橘子</span>
-          <span>剥成一瓣<wbr />一瓣，</span>
-          <span>排在我的<wbr />键盘<wbr />旁边。</span>
-        </blockquote>
-        <p>—— 小七</p>
-      </div>
-      <img src={desk} width="1440" height="562" alt="桌角上，四瓣剥好的橘子在键盘旁边排成一排，旁边还有一小段橘子皮" />
-    </figure>
+    <CutScene onCut={onCut} />
     <section className="ask">
       <div>
-        <h1>这一刻，你想起了谁？</h1>
+        <h2>这一刻，你想起了谁？</h2>
       </div>
       <div className="go">
         <button className="primary" onClick={onWrite}>给 TA 写一句</button>
@@ -65,6 +53,7 @@ export function Home({ onWrite, onCreate, onCompose }: {
     </section>
     <YearLetters />
     <section className="others" aria-label="其他做法">
+      <p><a className="cut-link" href="#cut">剪窗花</a><span>跟着虚线剪，从六个位置开始</span></p>
       <p><button onClick={onCreate}>做一本十五天祝福历</button><span>从初一到元宵，一封也能送</span></p>
       <p><button onClick={onCompose}>写张新春贺卡</button><span>选好封面，定个日子打开</span></p>
     </section>

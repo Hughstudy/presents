@@ -19,7 +19,7 @@ async function enter(page: Page, mobile: boolean) {
   }
 }
 
-test('the small home tab keeps its own route, touch space and Back/Forward history', async ({ page, isMobile }) => {
+test('the fixed pattern link keeps its own route, touch space and Back/Forward history', async ({ page, isMobile }) => {
   await enter(page, isMobile)
   for (const percent of ['100%', '130%', '200%']) {
     await page.evaluate(size => { document.documentElement.style.fontSize = size }, percent)
@@ -32,7 +32,9 @@ test('the small home tab keeps its own route, touch space and Back/Forward histo
   }
   await page.goBack()
   await expect(page.locator('main.home')).toBeVisible()
-  expect(await page.evaluate(() => performance.getEntriesByType('resource').some(r => /\/cut[.-]/.test(r.name)))).toBe(false)
+  // Home now paints a window flower too, but the fixed editor stays on its own route.
+  await expect(page.locator('[data-site]')).toHaveCount(0)
+  expect(await page.evaluate(() => performance.getEntriesByType('resource').some(r => /\/cut\.js(?:\?|$)/.test(r.name)))).toBe(false)
   await page.goForward()
   await expect(page.locator('#open')).toBeDisabled()
   await page.getByRole('link', { name: '岁岁有你 首页' }).click()
@@ -61,7 +63,7 @@ test('recut, restore, undo and refold keep the actual holes through a full turn 
   await expect(page.locator('#skip')).toBeVisible()
   await expect(page.locator('#refold')).toBeVisible({ timeout: 8000 })
   await expect(page.locator('#hint')).toContainText('8 个花孔')
-  const sheet = () => page.locator('canvas').evaluate((c: HTMLCanvasElement) => c.toDataURL())
+  const sheet = () => page.locator('.table > canvas:not([id])').evaluate((c: HTMLCanvasElement) => c.toDataURL())
   const full = await sheet()
   await play('#refold')
   await play('#skip')
@@ -83,31 +85,57 @@ test('two cuts with identical words give different offline PNGs, with all 80 cha
   await page.context().setOffline(true)
   const drawing = await page.evaluateHandle(() => {
     const lines: string[] = []
+    // A fold can paint the letter too. Record only the ink sent to the PNG encoder.
+    const pages = new WeakMap<HTMLCanvasElement, string[]>()
     const draw = CanvasRenderingContext2D.prototype.fillText
     CanvasRenderingContext2D.prototype.fillText = function (text, x, y, ...other) {
-      if (this.canvas.width === 1200) {
+      if (!this.canvas.isConnected && this.canvas.width === 1200 && /\bInk\b/i.test(this.font) && !/Brush/i.test(this.font)) {
         const m = this.measureText(text), t = this.getTransform()
-        if ((x - m.actualBoundingBoxLeft) * t.a >= 0 && (x + m.actualBoundingBoxRight) * t.a <= 1200 &&
-            y >= m.actualBoundingBoxAscent && (y + m.actualBoundingBoxDescent) * t.d <= this.canvas.height) lines.push(text)
+        // Include both the paper margin and the export scale in the bounds.
+        const sides = [x - m.actualBoundingBoxLeft, x + m.actualBoundingBoxRight]
+        const ends = [y - m.actualBoundingBoxAscent, y + m.actualBoundingBoxDescent]
+        if (sides.every(u => ends.every(v => {
+          const p = new DOMPoint(u, v).matrixTransform(t)
+          return p.x >= 0 && p.y >= 0 && p.x <= this.canvas.width && p.y <= this.canvas.height
+        }))) {
+          const ink = pages.get(this.canvas) ?? []
+          ink.push(text)
+          pages.set(this.canvas, ink)
+        }
       }
       draw.call(this, text, x, y, ...other)
+    }
+    const encode = HTMLCanvasElement.prototype.toBlob
+    HTMLCanvasElement.prototype.toBlob = function (...args) {
+      if (this.width === 1200) lines.push(...(pages.get(this) ?? []))
+      encode.apply(this, args)
     }
     return lines
   })
   const tail = '\n给你\n🥟👩🏽‍🎨\n好好过年'
   const words = '春'.repeat(80 - Array.from(tail).length) + tail
-  const field = page.locator('textarea')
+  const field = page.locator('.table textarea')
   await play('[data-site="5"]')
   await play('#open')
   await play('#write')
+  await expect(page.locator('.table canvas#stationery')).toBeVisible()
+  await expect(page.locator('.table #sign, .table #stamp')).toHaveCount(0)
+  const verse = page.locator('.writing #edit-verse')
+  await expect(verse).toHaveAttribute('data-verse', /^.{5}，.{5}$/u)
+  const original = (await verse.getAttribute('data-verse'))!
   await field.fill(words + '长')
-  await expect(page.locator('#make')).toBeDisabled()
+  await expect(page.locator('#fold-letter')).toBeDisabled()
   await field.fill(words)
 
   async function save() {
+    await expect(page.locator('#fold-letter')).toBeEnabled()
+    await play('#fold-letter')
+    await expect(page.locator('#sign')).toBeVisible()
+    await expect(page.locator('#sign')).toHaveValue('')
     await play('#make')
-    const preview = page.locator('#print img')
+    const preview = page.locator('#picture-view #print img')
     await expect(preview).toHaveJSProperty('naturalWidth', 1200)
+    await expect(preview).toBeHidden()
     await expect(page.locator('[download]')).toHaveAttribute('href', (await preview.getAttribute('src'))!)
     const pending = page.waitForEvent('download')
     await play('[download]')
@@ -126,12 +154,15 @@ test('two cuts with identical words give different offline PNGs, with all 80 cha
   await expect(page.locator('#hint')).toContainText('4 个花孔、8 处花边')
   await play('#write')
   await expect(field).toHaveValue(words)
+  await expect(verse).toHaveAttribute('data-verse', original)
   expect((await save()).equals(one)).toBe(false)
   expect(network).toEqual([])
   expect(await page.context().storageState()).toEqual(before)
   expect(await page.evaluate(() => [location.hash, sessionStorage.length])).toEqual(['#cut', 0])
   page.once('dialog', d => d.dismiss())
   await play('#again')
+  await expect(page.locator('main')).toHaveAttribute('data-mode', 'preview')
+  await play('#picture-view summary')
   await expect(page.locator('#print img')).toBeVisible()
   page.once('dialog', d => d.accept())
   await play('#again')
@@ -148,6 +179,7 @@ test('a failed or stale export and cancelled file share keep the draft available
     HTMLCanvasElement.prototype.toBlob = function (done, ...args) {
       if (++attempt === 1) return done(null)
       if (attempt === 2) {
+        Reflect.set(window, 'pendingExport', true)
         window.addEventListener('release', () => done(new Blob(['stale'])), { once: true })
         return
       }
@@ -167,18 +199,39 @@ test('a failed or stale export and cancelled file share keep the draft available
   await play('[data-site="2"]')
   await play('#open')
   await play('#write')
-  await expect(page.locator('#make')).toBeDisabled()
+  await expect(page.locator('#fold-letter')).toBeDisabled()
+  const name = page.locator('input#sign')
+  await expect(page.locator('.table')).toHaveCount(1)
+  await expect(page.locator('.table > canvas:not([id])')).toBeVisible()
+  await expect(name).toBeHidden()
+  await expect(page.locator('#make')).toBeHidden()
+  const verse = page.locator('.writing #edit-verse')
+  await expect(verse).toHaveAccessibleName('编辑题词')
+  await play('#edit-verse')
+  await play('#own-verse')
+  const custom = '一树梅花春满院，万家灯火夜生辉'
+  await page.locator('#verse-text').fill(custom)
+  await play('#apply-verse')
+  await expect(verse).toHaveAttribute('data-verse', custom)
   await play('#pick')
   await play('#lines button:first-child')
+  await play('#fold-letter')
+  await expect(name).toBeVisible()
+  await expect(name).toBeEditable()
   await play('#make')
-  await expect(page.locator('#status')).toContainText('请重试')
+  await expect(page.locator('#seal-status')).toBeVisible()
+  await expect(page.locator('#seal-status')).toContainText('请重试')
   await play('#make')
+  await page.waitForFunction(() => Reflect.get(window, 'pendingExport'))
+  await play('#unfold-letter')
   const words = '沿窗外的光，想起你。'
-  await page.locator('textarea').fill(words)
+  await page.locator('.table textarea').fill(words)
   await page.evaluate(() => window.dispatchEvent(new Event('release')))
   await expect(page.locator('[download]')).not.toHaveAttribute('href')
+  await play('#fold-letter')
   await play('#make')
-  await expect(page.locator('#print img')).toHaveAttribute('alt', '青碧窗花，' + words)
+  const inscription = '青碧窗花，宣纸上竖题' + custom + '，'
+  await expect(page.locator('#print img')).toHaveAttribute('alt', inscription + words)
   await play('#share')
   await expect(page.locator('#share-status')).toBeEmpty()
   await play('#share')
@@ -188,4 +241,18 @@ test('a failed or stale export and cancelled file share keep the draft available
   await expect(page.locator('textarea')).toHaveValue(words)
   await expect(page.locator('#print img')).toHaveCount(0)
   await expect(page.locator('[download]')).not.toHaveAttribute('href')
+  await play('#fold-letter')
+  await name.fill('小满')
+  await play('#unfold-letter')
+  await expect(page.locator('.table textarea')).toHaveValue(words)
+  await play('#back')
+  await play('#write')
+  await expect(verse).toHaveAttribute('data-verse', custom)
+  await play('#fold-letter')
+  await expect(name).toHaveValue('小满')
+  await play('#make')
+  await expect(page.locator('#print img')).toHaveAttribute('alt', inscription + '印章小满，' + words)
+  page.once('dialog', d => d.accept())
+  await play('#again')
+  await expect(name).toHaveValue('')
 })

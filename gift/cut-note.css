@@ -1,0 +1,131 @@
+/* The full handwriting face is local to the desk and letter. No text is sent
+   away for font subsetting, including when editing a private greeting. */
+@font-face {
+  font-family: Ink;
+  font-display: swap;
+  src: url('@fontsource/ma-shan-zheng/files/ma-shan-zheng-chinese-simplified-400-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: Ink;
+  font-display: swap;
+  src: url('@fontsource/ma-shan-zheng/files/ma-shan-zheng-latin-400-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF;
+}
+main[data-mode=note] {
+  --writing: Ink, "Kaiti SC", STKaiti, KaiTi, "Songti SC", serif;
+}
+main[data-mode=note] .bench .table {
+  --u: .2cqw;
+  width: 100%; aspect-ratio: auto; margin: 0 auto;
+  container-type: inline-size;
+}
+[data-mode=note] .table::before, [data-mode=note] #window { display: none; }
+#stationery { height: auto; pointer-events: none; }
+[data-mode=note] .table > canvas:not([id]) {
+  position: absolute; width: calc(var(--flower-size) * var(--u)); height: auto;
+  top: calc(var(--flower-y) * var(--u)); left: calc(50% - var(--flower-size) * var(--u) / 2);
+  pointer-events: none;
+}
+.writing { color: #39281d; }
+.writing textarea {
+  position: absolute; border: 0; background: transparent; border-radius: 0;
+  outline: none; resize: none; text-align: center; min-height: 44px; left: 50%;
+  transform: translateX(-50%); color: transparent; caret-color: #a22917;
+  -webkit-appearance: none; appearance: none; font-family: var(--writing);
+  scroll-margin-block: 12svh;
+}
+.writing textarea {
+  top: calc((var(--message-top) - 12) * var(--u));
+  width: calc(var(--message-width) * var(--u));
+  font-size: max(16px, calc(28 * var(--u))); line-height: calc(var(--leading) * var(--u));
+  height: calc((var(--message-lines) * var(--leading) + 24) * var(--u));
+  padding: calc(12 * var(--u)) 0; overflow-wrap: anywhere; scrollbar-width: thin;
+  text-wrap: balance;
+}
+.writing textarea::placeholder { color: #806450; opacity: 1; }
+.writing textarea:is(:focus, [aria-invalid=true]) { color: #39281d; }
+.writing textarea:focus {
+  background: repeating-linear-gradient(transparent 0 calc(var(--leading) * var(--u) - 1px), #b8915844 0 calc(var(--leading) * var(--u)));
+  background-position: 0 calc(12 * var(--u));
+}
+.writing textarea:focus::placeholder { opacity: .53; }
+main[data-mode=note] .bench .tools {
+  margin: 0; padding: 0; width: 100%; box-shadow: none; background: none;
+}
+[data-mode=note] #status:empty { display: none; }
+[data-mode=note] .note {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center; gap: 4px 18px; font: 400 19px/1.35 var(--writing);
+}
+.note :is(#lines, #validation, .note-return, #back) { grid-column: 1 / -1; }
+.note #fold-letter {
+  grid-row: 1; grid-column: 2; border-radius: 5px;
+  padding-inline: 1em; font: 400 20px/1.3 var(--writing); letter-spacing: .06em;
+}
+.note #fold-letter:not(:disabled) { background: var(--red); }
+.note .strip { gap: 0; }
+.note #pick, .note #lines button { font: 400 19px/1.45 var(--writing); }
+.note #pick { color: #752717; }
+.note output { font: 400 16px/1.3 var(--writing); }
+.note .note-return { justify-content: center; gap: 4px 16px; }
+.note #validation { font: 400 17px/1.3 var(--writing); }
+[data-mode=note] #status { font: 400 17px/1.5 var(--writing); }
+@media (max-width: 799px) and (min-height: 541px), (max-width: 549px) {
+  [data-mode=note] .intro { grid-row: 3; }
+  [data-mode=note] .intro h1 { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  [data-mode=note] .intro #hint { font: 400 16px/1.4 var(--writing); color: #70523e; }
+  [data-mode=note] .bench { gap: 8px; }
+}
+@media (min-width: 800px), (min-width: 550px) and (max-height: 540px) {
+  main[data-mode=note] .bench .table { max-width: clamp(300px, 51svh, 496px); }
+  [data-mode=note] .intro #hint { font: 400 18px/1.5 var(--writing); }
+  [data-mode=note] .note { row-gap: 10px; }
+  [data-mode=note] .note-return { justify-content: flex-start; }
+}
+@media (max-width: 370px) {
+  .note #fold-letter { font-size: 18px; padding-inline: .65em; }
+  .note .strip { justify-content: flex-start; }
+}
+
+/* Only the editor shows the small margin note beside the two columns. */
+.visually-hidden { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+#edit-verse {
+  position: absolute; top: calc(58 * var(--u)); height: calc(249 * var(--u));
+  right: 8%; width: 38%; padding: 0 2.5% 0 0; justify-content: flex-end;
+}
+#edit-verse span {
+  writing-mode: vertical-rl; font: 400 max(13px, calc(18 * var(--u)))/1 var(--writing);
+  color: #913722; letter-spacing: .16em; border-inline: 1px solid #af695685;
+  padding-block: 1px; padding-inline: .42em;
+}
+#edit-verse:hover span { color: #b02816; }
+#verse-picker {
+  padding: 0; border: 0; border-radius: 5px; width: min(92vw, 390px); max-height: 90svh;
+  background: url('./art/fibers.svg'), #fff9ed; color: #3c281c; text-align: left;
+  box-shadow: 0 16px 68px #31160242; font: 400 20px/1.45 var(--writing);
+}
+#verse-picker::backdrop { background: #25140762; }
+#verse-picker > div { padding: 15px 22px 18px; }
+#verse-picker h2 { margin: 0; font: 400 24px/1.4 var(--writing); }
+.verse-heading, .verse-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.verse-heading button { color: #932c1a; padding-right: 0; font-size: 18px; }
+#verse-options { margin: 12px 0; }
+#verse-options button {
+  width: 100%; padding: 9px 0; border-top: 1px solid #86522e24;
+  font-size: clamp(18px, 5.5vw, 22px); min-height: 54px;
+}
+#verse-options button:last-child { border-bottom: 1px solid #86522e24; }
+#verse-options button[aria-pressed=true] { color: #a72515; }
+#verse-options button[aria-pressed=true]::before { content: '✓'; font: 15px system-ui; }
+#verse-form { margin: 14px 0; }
+#verse-text {
+  font: inherit; width: 100%; min-height: 46px; padding: 0; border: 0;
+  border-bottom: 1px solid #a56245; background: transparent; color: inherit;
+}
+#verse-help { margin-top: 8px; font-size: 16px; }
+#verse-text[aria-invalid=true] + p { color: #a02518; }
+#own-verse, #apply-verse { padding-inline: 1.2em; border-radius: 4px; background: #942715; color: #fffaed; }
+#apply-verse:disabled { background: #d6c7ae; color: #614934; }
+@media (max-width: 560px) {
+  #verse-picker { margin: auto auto max(12px, env(safe-area-inset-bottom)); }
+}

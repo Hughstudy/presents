@@ -51,45 +51,14 @@ test('one calendar of illustrated examples opens directly without saving to a bo
   expect(await page.context().storageState()).toEqual(before)
 })
 
-test('the first screen shows one remembered line and the way to write your own', async ({ page }) => {
+test('the letters below the opening scene still offer examples and a way to write', async ({ page }) => {
   const main = page.locator('main')
-  await expect(main.locator('blockquote')).toHaveText('你把橘子剥成一瓣一瓣，排在我的键盘旁边。')
-  await expect(main.getByText('示例', { exact: true })).toBeVisible()
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('这一刻，你想起了谁？')
-  // The smallest phones, and a common one inside WeChat's own top and bottom bars.
-  for (const [width, height] of [[320, 568], [390, 664], [844, 390], [1280, 800]]) {
-    await page.setViewportSize({ width, height })
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), String(width)).toBe(true)
-    // Each phrase of the line stays on one row and inside the page.
-    for (const box of await main.locator('blockquote span').evaluateAll(els => els.map(el => {
-      const range = document.createRange()
-      range.selectNodeContents(el)
-      const rows = new Set([...range.getClientRects()].filter(r => r.width).map(r => r.top))
-      return { rows: rows.size, right: range.getBoundingClientRect().right }
-    }))) {
-      expect(box.rows).toBe(1)
-      expect(box.right).toBeLessThanOrEqual(width)
-    }
-    if (height > 400) await expect(page.locator('.go')).toBeInViewport({ ratio: 1 })
-  }
-  // The picture is cropped by design. Check the quote itself inside that frame.
-  await page.setViewportSize({ width: 320, height: 568 })
-  for (const scale of [1.3, 2]) {
-    expect(await main.locator('blockquote').evaluate((quote, scale) => {
-      const width = quote.getBoundingClientRect()
-      quote.style.fontSize = parseFloat(getComputedStyle(quote).fontSize) * scale + 'px'
-      const range = document.createRange()
-      range.selectNodeContents(quote)
-      const fits = [...range.getClientRects()].every(r => r.left >= width.left - 1 && r.right <= width.right + 1)
-      quote.style.removeProperty('font-size')
-      return fits
-    }, scale)).toBe(true)
-  }
-  // A letter opened from the first screen comes back to the first screen.
-  await page.getByRole('button', { name: '先拆一封看看' }).click()
+  await expect(main.getByRole('button', { name: '给 TA 写一句' })).toBeVisible()
+  const look = main.getByRole('button', { name: '先拆一封看看' })
+  await look.click()
   await expect(page.locator('.pack h1')).toHaveText('你管这叫一人一半？')
   await page.getByRole('button', { name: '回到年信' }).click()
-  await expect(main.locator('blockquote')).toBeInViewport()
+  await expect(look).toBeInViewport()
   // Three examples at first; the rest open in place, and a later one is still there on return.
   await page.getByRole('button', { name: '看全部 15 封' }).click()
   await expect(main.locator('[data-sample]').filter({ visible: true })).toHaveCount(15)
@@ -582,11 +551,12 @@ test('leaving a sample or tapping the site name asks first only when words are u
   expect(asked).toHaveLength(2)
 })
 
-test('the reader who tries a letter from the first screen comes back to that button', async ({ page }) => {
+test('the reader who tries a letter from home comes back to that button', async ({ page }) => {
   const look = page.getByRole('button', { name: '先拆一封看看' })
   const strip = page.locator('#strip')
   for (const [width, height] of [[320, 568], [390, 664]]) {
     await page.setViewportSize({ width, height })
+    await look.scrollIntoViewIfNeeded()
     await expect(look).toBeInViewport({ ratio: 1 })
     expect((await look.boundingBox())!.height).toBeGreaterThanOrEqual(44)
     for (const way of ['button', 'back']) {
@@ -599,7 +569,7 @@ test('the reader who tries a letter from the first screen comes back to that but
         await page.keyboard.press('Enter')
       }
       await expect(look).toBeFocused()
-      expect(await page.evaluate(() => scrollY)).toBe(0)
+      await expect(look).toBeInViewport({ ratio: 1 })
     }
   }
 })

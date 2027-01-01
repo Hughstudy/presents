@@ -1,9 +1,15 @@
 // Everything around the cutting: unfolding, the note, the preview and the
 // picture. Both ways of cutting share it and bring their own paper and tools.
 import './cut.css'
-import { layout } from '../mini/fold/layout.js'
+import './cut-note.css'
+import { encodePrint, printGift, writingDesk } from './cut-print.js'
+import { dispatch, setupDelivery } from './cut-send.js'
+import { foldSheet, impress } from './cut-envelope.js'
+import { giftDescription } from './cut-reprint.js'
 import { problem } from '../mini/fold/work.js'
 import { decoration } from './cut-paper.js'
+import { randomVerse, validVerse, verses } from './cut-verses.js'
+import { inscriptionPicker } from './cut-inscription.js'
 
 const root = document.getElementById('root')
 const suggestions = ['给你的窗，剪了一点春天。', '今年的年夜饭，想挨着你坐。', '隔着这么远，也想跟你一起贴窗花。']
@@ -14,16 +20,15 @@ export const $$ = selector => [...root.querySelectorAll(selector)]
 //   draw(c, texture, progress, extra)  the paper from folded (0) to open (3)
 //   enter()     its tools, when cutting starts or goes on
 //   describe()  a line about the opened sheet
-//   picture()   the paper in words, for the finished image
+//   letter()    the cuts and paper needed to recreate the gift
 //   reset()     a new sheet
 //   changed()   optional, after the note or the step on screen has changed
-//   poster(texture)  optional, a canvas with its own picture to give
+//   shadow, printShadow   optional additions for the free editor
 export function stage(game) {
   document.title = game.name + ' · 岁岁有你'
   document.querySelector('meta[name=theme-color]').content = '#f4f0e6'
 
-  // Only fixed labels and paper geometry go into the template. Personal
-  // writing stays in the textarea until the maker requests a local picture.
+  // Only fixed labels and paper geometry go into the template.
   root.innerHTML = `<nav aria-label="主菜单">
   <a href="#" aria-label="岁岁有你 首页">岁岁有你</a>
   ${game.links}
@@ -38,6 +43,14 @@ export function stage(game) {
     <div class="table">
       <canvas width="840" height="840" aria-hidden="true"></canvas>
       ${game.marks}
+      <div class="writing" hidden>
+        <canvas id="stationery" width="900" aria-hidden="true"></canvas>
+        <button type="button" id="edit-verse" aria-label="编辑题词" aria-haspopup="dialog" aria-describedby="verse-now">
+          <span aria-hidden="true">改题词</span>
+        </button>
+        <span id="verse-now" class="visually-hidden" aria-live="polite"></span>
+        <textarea aria-label="想送给 TA 的话" aria-describedby="validation" placeholder="轻点这里，写下祝福" rows="1" autocomplete="off" spellcheck="false"></textarea>
+      </div>
     </div>
     <div class="tools">
       <div class="cutting">
@@ -45,33 +58,21 @@ export function stage(game) {
       </div>
       <button id="skip" class="outline">跳过动画</button>
       <div class="unfolded">
-        <button id="write" class="primary">给 TA 留一句</button>
+        <button id="write" class="primary">贴上窗花，写祝福</button>
         <button id="refold" class="outline">折回去再剪</button>
       </div>
       <div class="note">
-        <textarea aria-label="想送给 TA 的话" aria-describedby="validation" placeholder="看到这朵窗花，你想和谁说点什么？" rows="3" autocomplete="off" spellcheck="false"></textarea>
         <div class="strip"><button id="pick" aria-expanded="false" aria-controls="lines">挑一句</button>
           <output></output></div>
         <div id="lines" hidden>${suggestions.map(s => `<button>${s}</button>`).join('')}</div>
         <p role="alert" id="validation"></p>
-        <button id="make" class="primary">预览成品图</button>
+        <button id="fold-letter" class="primary">折起信纸</button>
         <button id="back">回到窗花</button>
       </div>
       <p role="status" id="status"></p>
     </div>
   </div>
-  <section class="preview" hidden>
-    <div id="print"></div>
-    <div class="tools">
-      <h1>这朵窗花，送给你</h1>
-      <p>图片里有完整留言，可以长按保存。</p>
-      <a download="窗花.png" class="primary">保存图片</a>
-      <button id="share" class="outline" hidden>分享图片</button>
-      <p id="share-status" role="status"></p>
-      <button id="edit">继续修改</button>
-      <button id="again">另剪一张</button>
-    </div>
-  </section>
+  ${dispatch}
 </main>`
 
   const main = $('main')
@@ -83,6 +84,21 @@ export function stage(game) {
   const grain = decoration(document.createElement('canvas'), game.gold)
   const texture = grain && c?.createPattern(grain, 'repeat')
   const field = $('textarea')
+  const sign = $('#sign'), stamp = $('#stamp')
+  const delivery = setupDelivery($)
+  const shade = (ctx, w, h, scale) => game.printShadow?.(ctx, w, h, scale, game.shadow())
+  let verse = randomVerse()
+  const refresh = writingDesk($('.table'), shade, () => verse)
+  function labelVerse() {
+    $('#edit-verse').dataset.verse = $('#verse-now').textContent = verse.join('，')
+  }
+  inscriptionPicker($('#edit-verse'), pair => {
+    verse = pair
+    labelVerse()
+    refresh(true)
+    updateNote()
+    game.changed?.()
+  })
   const status = $('#status')
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
   let reduced = motion.matches
@@ -101,16 +117,19 @@ export function stage(game) {
     request++
     if (url) URL.revokeObjectURL(url)
     url = null
+    delivery.clear()
     $('#print').replaceChildren()
     $('#share').onclick = null
     $('[download]').removeAttribute('href')
     $('#share-status').textContent = status.textContent = ''
     mode = main.dataset.mode = next
-    $('.bench').hidden = next === 'preview'
+    $('.bench').hidden = next === 'sign' || next === 'preview'
+    $('.dispatch').hidden = !$('.bench').hidden
+    $('.signing').hidden = next !== 'sign'
     $('.preview').hidden = next !== 'preview'
     $('.marks').hidden = $('.cutting').hidden = next !== 'cut'
     $('.unfolded').hidden = next !== 'open'
-    $('.note').hidden = next !== 'note'
+    $('.writing').hidden = $('.note').hidden = next !== 'note'
     $('#skip').hidden = next !== 'turn'
     if (next === 'cut') {
       $('h1').textContent = game.title
@@ -123,7 +142,11 @@ export function stage(game) {
     } else if (next === 'note') {
       $('h1').textContent = '给窗花留一句话'
       $('#hint').textContent = game.promise
+      labelVerse()
       updateNote()
+      refresh(true)
+    } else if (next === 'sign') {
+      updateSeal()
     }
     if (game.changed) game.changed()
     window.scrollTo(0, 0)
@@ -147,16 +170,23 @@ export function stage(game) {
   }
 
   let destination
-  function turn(open) {
+  function turn(open, { fresh = false, lead = 0 } = {}) {
     destination = open ? 'open' : 'cut'
     if (reduced) return show(destination)
+    $('h1').textContent = open ? '慢慢展开' : fresh ? '折一张新纸' : '沿折痕折回去'
+    $('#hint').textContent = open ? '看看光从哪里透进来。' : fresh ? '对折三次，就可以下剪了。' : '每一刀都还在。'
     show('turn')
-    $('h1').textContent = open ? '慢慢展开' : '沿折痕折回去'
-    $('#hint').textContent = open ? '看看光从哪里透进来。' : '每一刀都还在。'
+    const duration = open ? 3200 : fresh ? 1600 : 2600
     // A turn needs at most two samples per paper unit. Skip, interrupt and
     // completion restore the full 3× board through show().
-    const pixels = Math.min(560, Math.ceil(canvas.clientWidth * (window.devicePixelRatio || 1)))
-    animate(open ? 3200 : 2600, t => draw(3 * (open ? t : 1 - t), null, pixels), () => show(destination))
+    const pixels = Math.min(game.turnLimit?.() ?? 560, Math.ceil(canvas.clientWidth * (window.devicePixelRatio || 1)))
+    // Let the incoming sheet reach the desk before moving the first hinge.
+    animate(duration + lead, t => {
+      const elapsed = t * (duration + lead) - lead
+      if (elapsed < 0) return
+      const folded = elapsed / duration
+      draw(3 * (open ? folded : 1 - folded), null, pixels)
+    }, () => show(destination))
   }
   function still() {
     cancelAnimationFrame(frame)
@@ -178,12 +208,37 @@ export function stage(game) {
   document.addEventListener('visibilitychange', () => { if (document.hidden) settle() })
   $('#refold').onclick = () => turn(false)
   $('#skip').onclick = settle
-  $('#write').onclick = () => show('note')
+  $('#write').onclick = () => {
+    const from = canvas.getBoundingClientRect()
+    show('note')
+    if (reduced || !canvas.animate) return
+    // Carry the actual flower down onto the new writing paper.
+    const to = canvas.getBoundingClientRect()
+    canvas.animate([
+      { transform: 'translate(' + (from.left - to.left) + 'px,' + (from.top - to.top) + 'px) scale(' + from.width / to.width + ')',
+        transformOrigin: '0 0', filter: 'drop-shadow(4px 12px 6px #672c1840)' },
+      { transform: 'none', transformOrigin: '0 0', filter: 'drop-shadow(0 0 0 transparent)' },
+    ], { duration: 660, easing: 'cubic-bezier(.3,.04,.2,1)' })
+    $('#stationery').animate([{ opacity: 0, transform: 'translateY(20px)' }, { opacity: 1, transform: 'none' }], { duration: 430 })
+  }
   $('#back').onclick = () => show('open')
-  $('#edit').onclick = () => show('note')
+  $('#unfold-letter').onclick = $('#edit').onclick = async () => {
+    if (reduced || !main.animate) return show('note')
+    const folded = $('.packet').getBoundingClientRect()
+    show('note')
+    const desk = $('.bench')
+    desk.inert = true
+    desk.animate([{ opacity: 0 }, { opacity: 1 }], { delay: 1020, duration: 240, fill: 'backwards' })
+    try {
+      await foldSheet(main, poster(''), $('#stationery').getBoundingClientRect(), folded, true)
+    } finally {
+      desk.inert = false
+    }
+  }
   $('#again').onclick = () => {
-    if (!window.confirm('另剪一张会清空现在的剪口和留言，继续吗？')) return
-    field.value = ''
+    if (!window.confirm('另剪一张会清空现在的剪口、留言和姓名印章，继续吗？')) return
+    field.value = sign.value = ''
+    verse = randomVerse(verse)
     suggest(false)
     game.reset()
     show('cut')
@@ -196,14 +251,28 @@ export function stage(game) {
     $('output').textContent = Array.from(field.value).length + ' / 80'
     $('#validation').textContent = field.value && error
     field.setAttribute('aria-invalid', String(Boolean(field.value && error)))
-    $('#make').textContent = '预览成品图'
-    $('#make').disabled = !!error
+    $('#fold-letter').disabled = !!error
   }
   function written() {
     updateNote()
+    refresh()
     if (game.changed) game.changed()
   }
+  function updateSeal() {
+    request++
+    $('#seal-status').textContent = ''
+    $('#press-wax').disabled = $('#make').disabled = false
+    $('#make').textContent = '盖上火漆'
+    impress(stamp, sign.value)
+  }
+  sign.oninput = () => {
+    updateSeal()
+    game.changed?.()
+  }
   field.oninput = written
+  sign.onkeydown = event => {
+    if (event.key === 'Enter' && !event.isComposing) sign.blur()
+  }
   function suggest(visible) {
     $('#lines').hidden = !visible
     $('#pick').setAttribute('aria-expanded', String(visible))
@@ -219,47 +288,35 @@ export function stage(game) {
     }
   }
 
-  function poster() {
-    if (game.poster) return game.poster(texture)
-    const page = document.createElement('canvas')
-    const ink = page.getContext('2d')
-    const { width, inset, leading, lines, center, font } = layout(ink, field.value, 420)
-    const scale = 1200 / width
-    page.width = 1200
-    page.height = Math.ceil((400 + lines.length * leading) * scale)
-    ink.scale(scale, scale)
-    const light = ink.createLinearGradient(0, 0, 100, 42)
-    light.addColorStop(0, '#f2e1c4')
-    light.addColorStop(.45, '#fff9ea')
-    light.addColorStop(.65, '#faeeda')
-    light.addColorStop(1, '#fff9ea')
-    ink.fillStyle = light
-    ink.fillRect(0, 0, width, page.height / scale)
-    ink.save()
-    ink.translate((width - 322) / 2, 21)
-    ink.scale(1.15, 1.15)
-    game.draw(ink, grain && ink.createPattern(grain, 'repeat'), 3)
-    ink.restore()
-    ink.fillStyle = '#332821'
-    ink.textAlign = center ? 'center' : 'left'
-    ink.textBaseline = 'middle'
-    ink.font = font
-    lines.forEach((line, i) => ink.fillText(line, center ? width / 2 : inset, 339 + (i + .5) * leading))
-    return page
+  // Start loading the local calligraphy while the editor is still online.
+  // A device without the face can still print in its native serif font.
+  const lettering = Promise.allSettled([
+    document.fonts?.load('35px Brush', verses[0].join('')),
+    document.fonts?.load('28px Ink', '祝福A'),
+  ]).then(() => {
+    if (mode === 'note') refresh(true)
+    if (mode === 'sign') impress(stamp, sign.value)
+  })
+  function poster(name) {
+    return printGift(field.value, name, verse, shade,
+      c => game.draw(c, grain && c.createPattern(grain, 'repeat'), 3))
   }
 
-  async function encode(page, id) {
-    // Chromium schedules PNG work in idle time between frames. A static page
-    // can wait seconds. Request frames only while this export is pending.
-    let pending
-    function tick() {
-      if (request === id) pending = requestAnimationFrame(tick)
-    }
-    tick()
+  $('#fold-letter').onclick = async () => {
+    field.blur()
+    if (reduced || !main.animate) return show('sign')
+    const bounds = $('#stationery').getBoundingClientRect()
+    const page = poster('')
+    show('sign')
+    const signing = $('.signing'), packet = $('.packet')
+    $('.dispatch').inert = true
+    $('.packet').animate([{ opacity: 0 }, { opacity: 1 }], { delay: 950, duration: 235, fill: 'backwards' })
+    signing.animate([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }],
+      { delay: 940, duration: 380, fill: 'backwards' })
     try {
-      return await new Promise(resolve => page.toBlob(resolve, 'image/png'))
+      await foldSheet(main, page, bounds, packet.getBoundingClientRect())
     } finally {
-      cancelAnimationFrame(pending)
+      $('.dispatch').inert = false
     }
   }
 
@@ -289,45 +346,77 @@ export function stage(game) {
     }
   }
 
-  $('#make').onclick = async () => {
+  $('#press-wax').onclick = $('#make').onclick = async () => {
     const id = ++request
     const image = new Image()
-    image.alt = game.picture() + '，' + field.value
-    $('#make').disabled = true
-    $('#make').textContent = '正在生成图片…'
+    sign.blur()
+    $('#press-wax').disabled = $('#make').disabled = true
+    $('#make').textContent = '正在封信…'
     try {
-      const blob = await encode(poster(), id)
+      await lettering
       if (id !== request) return
-      if (!blob) throw Error('PNG unavailable')
+      const data = { ...game.letter(), text: field.value, name: sign.value.trim(), verse }
+      const page = poster(data.name)
+      image.alt = giftDescription(data)
+      const blob = await encodePrint(page, () => request === id)
+      if (id !== request) return
       image.src = URL.createObjectURL(blob)
       if (image.decode) await image.decode()
       else await new Promise((resolve, reject) => { image.onload = resolve; image.onerror = reject })
       if (id !== request) return URL.revokeObjectURL(image.src)
+      const packet = $('.packet')
+      if (!reduced && stamp.animate) {
+        const press = stamp.animate([
+          { transform: 'translate(8%, 6%) scale(1.14) rotate(-6deg)', filter: 'drop-shadow(3px 12px 6px #64291866)' },
+          { transform: 'translate(0, 0) scale(1.2)', filter: 'drop-shadow(4px 15px 6px #64291855)', offset: .42 },
+          { transform: 'scale(.925)', filter: 'none', offset: .65 },
+          { transform: 'scale(1.025)', filter: 'none', offset: .84 },
+          { transform: 'scale(1)', filter: 'none' },
+        ], { duration: 635, easing: 'ease-in-out', fill: 'forwards' })
+        packet.animate([{ transform: 'scale(1)' }, { transform: 'scale(.984)' }, { transform: 'scale(1)' }],
+          { duration: 245, delay: 256 })
+        await press.finished.catch(() => {})
+        press.cancel()
+        if (id !== request) return URL.revokeObjectURL(image.src)
+      }
+      const top = packet.getBoundingClientRect().top
       show('preview')
+      delivery.prepare(data, image)
       url = image.src
       $('#print').append(image)
       $('[download]').href = url
       offerShare(blob)
+      if (!reduced && packet.animate) {
+        const dy = top - packet.getBoundingClientRect().top
+        packet.animate([{ transform: 'translateY(' + dy + 'px)' }, { transform: 'none' }], { duration: 320, easing: 'ease-out' })
+        $('.preview').animate([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }],
+          { duration: 360, easing: 'ease-out' })
+      }
     } catch {
       if (image.src) URL.revokeObjectURL(image.src)
       if (id === request) {
-        updateNote()
-        status.textContent = '图片没能生成，剪口和留言都还在。请重试。'
-        status.scrollIntoView({ block: 'nearest' })
+        updateSeal()
+        $('#seal-status').textContent = '图片没能生成，剪口和留言都还在。请重试。'
+        $('#seal-status').scrollIntoView({ block: 'nearest' })
       }
     }
   }
 
   return {
-    draw, still, animate, turn, field,
-    // For other fields of the note: a picture on its way is out of date.
-    written,
+    draw, still, animate, turn, field, sign,
+    get verse() { return verse },
+    set verse(pair) { verse = validVerse(pair) ? pair : verses[0] },
     say: message => { status.textContent = message },
     // False if this browser cannot draw.
-    start(at = 'cut') {
+    start(at = 'cut', lead = 0) {
       setMotion(reduced)
-      if (c) show(at)
-      else main.textContent = '这个浏览器暂时画不出窗花，请换个浏览器试试。'
+      if (!c) {
+        main.textContent = '这个浏览器暂时画不出窗花，请换个浏览器试试。'
+        return
+      }
+      if (at === 'note' || (at === 'fold' && !reduced)) draw(3)
+      if (at === 'fold') turn(false, { fresh: true, lead })
+      else show(at)
     },
     get mode() { return mode },
     get reduced() { return reduced },

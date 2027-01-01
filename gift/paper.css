@@ -1,3 +1,9 @@
+@font-face {
+  font-family: Brush;
+  src: url('/brush.woff2') format('woff2');
+  font-display: swap;
+}
+
 /* One paper palette for calendar tiles, wrappers and printed notes. */
 .sun {
   --sun: #ffdc52;
