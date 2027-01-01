@@ -24,8 +24,7 @@ const table = stage({
             <button id="clear">重剪</button>
           </div>
         </div>
-        <button id="open" class="primary">展开看看</button>
-        <a id="free" href="#cut-free">想剪在哪儿就剪在哪儿？试试随心剪</a>`,
+        <button id="open" class="primary">展开看看</button>`,
   draw: (c, texture, progress, scrap) =>
     drawPaper(c, cuts, papers[color], texture, progress, table.mode === 'cut' ? blade : 0, scrap),
   enter: selectTool,
@@ -101,6 +100,8 @@ $('#clear').onclick = () => {
 }
 
 $('#open').onclick = () => table.turn(true)
+// It comes last, so that nothing on this page had to move for it.
+$('#status').insertAdjacentHTML('afterend', '<a id="free" href="#cut-free">想剪在哪儿就剪在哪儿？试试随心剪</a>')
 $('#free').onclick = event => {
   const busy = cuts.some(Boolean) || table.field.value
   if (busy && !window.confirm('去随心剪会放下现在这张，继续吗？')) event.preventDefault()

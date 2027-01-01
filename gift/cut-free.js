@@ -1,12 +1,13 @@
 // 随心剪: pick a shape, put it anywhere on the folded paper, adjust it, cut.
 // A dashed shape is not cut yet. The paper itself is worked out in
 // cut-sheet.js, and everything after the cutting is shared in cut-stage.js.
-import { drawSheet, middle, papers, tilt } from './cut-paper.js'
+import { drawSheet, flatten, middle, papers, tilt } from './cut-paper.js'
 import {
   blank, difference, necks, outline, parts, place, shapes, side, snip, touches, whole,
 } from './cut-sheet.js'
 import { $, $$, stage } from './cut-stage.js'
 import { suggest } from './cut-suggest.js'
+import { drawTable, drawWindow, picture, shadows } from './cut-window.js'
 import './cut-free.css'
 
 const key = 'suisui:cut-free:v1'
@@ -23,13 +24,16 @@ const icons = shapes.map(s => line(s.points))
 // Turned the way people draw them, for the buttons only.
 const upright = [-45, 90, 90, 0, 90, -90]
 
-let color = 0, shape = 0
+let color = 0, shape = 0, shadow = 0
 // What was done, and the paper after each step. `cleared` is kept for undo.
 let steps = [], sheets = [{ rows: blank(), pieces: 1, found: [], fallen: [] }], cleared = null
 // Dashed shapes: one that the maker places, or a group from the random button.
 let waiting = null
-let offered = false, thin = null, checking, loops
+let offered = false, thin = null, checking, loops, flat
 let saved = true, opened = false
+// The two backgrounds as they were last drawn.
+const painted = {}, root = document.getElementById('root')
+let later, resizing
 const sheet = () => sheets[sheets.length - 1]
 
 const table = stage({
@@ -71,7 +75,11 @@ const table = stage({
           <button id="cancel">取消</button>
         </div>
         <button id="go" class="primary"></button>`,
-  draw: (c, texture, progress) => drawSheet(c, trace, papers[color], texture, progress, null, zoom),
+  draw(c, texture, progress) {
+    const moves = progress > 0 && progress < 3
+    if (moves) flat ||= flatten(trace, papers[color], texture)
+    drawSheet(c, trace, papers[color], texture, progress, null, zoom, moves ? flat : null)
+  },
   enter() {
     waiting = null
     offered = false
@@ -82,16 +90,30 @@ const table = stage({
   get promise() {
     return '成品图会显示全文。' + (saved ? '留言也存在这台设备上。' : '这个浏览器存不了草稿，离开前请先保存图片。')
   },
-  picture: () => papers[color].name + '窗花',
+  picture: () => `${papers[color].name}窗花，贴在映着${shadows[shadow].name}的纸窗上` + (signed() && '，落款' + signed()),
+  poster: texture => picture(table.field.value, signed(), shadows[shadow],
+    c => drawSheet(c, trace, papers[color], texture, 3)),
   reset() {
-    color = shape = 0
+    color = shape = shadow = 0
+    sign.value = ''
     replay([])
     cleared = null
   },
-  changed: save,
+  changed() {
+    save()
+    scene()
+  },
 })
 const board = $('#board')
+document.querySelector('meta[name=theme-color]').content = '#e6c08c'
+$('nav').insertAdjacentHTML('beforebegin', '<canvas id="desk" aria-hidden="true"></canvas>')
+$('.table').insertAdjacentHTML('afterbegin', '<canvas id="window" aria-hidden="true"></canvas>')
+$('#status').insertAdjacentHTML('beforebegin', `<div class="strip" id="shadows" role="group" aria-label="窗影">
+  <span>窗影</span>${shadows.map((s, i) => `<button data-shadow="${i}">${s.name}</button>`).join('')}
+</div>`)
 $('#status').insertAdjacentHTML('afterend', '<p id="keep"></p>')
+table.field.insertAdjacentHTML('afterend', '<input id="sign" maxlength="20" aria-label="落款，可以不写" placeholder="落款，可不写，像：小满 给外婆" autocomplete="off" spellcheck="false">')
+const sign = $('#sign'), signed = () => sign.value.trim()
 
 function trace(c) {
   loops ||= outline(sheet().rows)
@@ -115,7 +137,7 @@ function replay(list) {
   refresh()
 }
 function refresh() {
-  loops = null
+  loops = flat = null
   thin = null
 }
 
@@ -337,7 +359,7 @@ function cancel() {
 }
 $('#cancel').onclick = cancel
 $('#random').onclick = $('#other').onclick = () => {
-  const cuts = suggest(sheet().rows)
+  const cuts = suggest(sheet().rows, Math.random, thin?.length)
   if (!cuts) return table.say('纸上没有合适的空处了。')
   offered = false
   waiting = { cuts, group: true }
@@ -429,6 +451,7 @@ $('#clear').onclick = () => {
 }
 for (const b of $$('[data-paper]')) b.onclick = () => {
   color = +b.dataset.paper
+  flat = null
   save()
   table.still()
   render()
@@ -443,13 +466,75 @@ function describe() {
     (pieces > 1 ? `折痕剪断了，散成了 ${pieces} 片。` : '')
 }
 
+// ---- The table and the window ----------------------------------------------
+
+// The table lies under the folded paper, and the opened flower hangs in the
+// window. Each is a still picture, drawn again only for another shadow or
+// size. The one that is out of sight waits for a quiet moment.
+function scene() {
+  const { mode } = table, hangs = mode === 'turn' ? !opened : mode !== 'cut'
+  root.dataset.at = hangs ? 'window' : 'table'
+  $$('[data-shadow]').forEach((b, i) => b.setAttribute('aria-pressed', String(i === shadow)))
+  clearTimeout(later)
+  const [now, next] = hangs ? [hang, lay] : [lay, hang]
+  now()
+  later = setTimeout(next, 400)
+}
+// A canvas as large as asked, or nothing if it already shows the right thing.
+function fresh(id, w, h, sharp) {
+  const label = [shadow, Math.round(w), Math.round(h)].join()
+  if (painted[id] === label || !w || !h) return null
+  painted[id] = label
+  const canvas = $('#' + id), c = canvas.getContext('2d')
+  const scale = Math.min(window.devicePixelRatio || 1, sharp, Math.sqrt(2e6 / (w * h)))
+  canvas.width = w * scale
+  canvas.height = h * scale
+  c.scale(scale, scale)
+  return [c, scale]
+}
+function lay() {
+  // The note shows the window alone, and smaller.
+  if (table.mode === 'note') return
+  const w = document.documentElement.clientWidth, desk = $('#desk')
+  // The height of a phone's window changes as its bars come and go.
+  const need = Math.max(window.innerHeight, $('main').getBoundingClientRect().bottom + window.scrollY + 24)
+  const h = desk.offsetWidth === w && desk.offsetHeight >= need ? desk.offsetHeight : need + 80
+  const box = $('.table').getBoundingClientRect()
+  const page = box.width && fresh('desk', w, h, 1.4)
+  if (!page) return
+  desk.style.height = h + 'px'
+  drawTable(page[0], w, h, { x: box.left + window.scrollX, y: box.top + window.scrollY, size: box.width }, shadows[shadow], page[1])
+}
+function hang() {
+  if (table.mode === 'note') return
+  const box = $('.table').getBoundingClientRect(), all = $('#window').getBoundingClientRect()
+  const page = fresh('window', all.width, all.height, 2)
+  if (!page) return
+  drawWindow(page[0], {
+    w: all.width, h: all.height, frame: box.width * .036,
+    board: { x: box.left - all.left, y: box.top - all.top, size: box.width },
+  }, shadows[shadow], page[1])
+}
+window.addEventListener('resize', () => {
+  clearTimeout(resizing)
+  resizing = setTimeout(scene, 150)
+})
+for (const b of $$('[data-shadow]')) b.onclick = () => {
+  shadow = +b.dataset.shadow
+  table.say('窗外换成了' + shadows[shadow].name)
+  save()
+  scene()
+}
+sign.oninput = save
+
 // ---- The draft on this device ---------------------------------------------
 
 function save() {
   if (table.mode !== 'turn') opened = table.mode !== 'cut'
   try {
-    if (steps.length || table.field.value) {
-      localStorage.setItem(key, JSON.stringify({ v: 1, paper: color, open: opened, text: table.field.value, steps }))
+    const words = { text: table.field.value, name: sign.value }
+    if (steps.length || words.text || words.name) {
+      localStorage.setItem(key, JSON.stringify({ v: 1, paper: color, shadow, open: opened, ...words, steps }))
       saved = true
     } else localStorage.removeItem(key)
   } catch {
@@ -460,7 +545,7 @@ const range = (n, low, high) => Number.isInteger(n * 2) && n >= low && n <= high
 function read() {
   try {
     const draft = JSON.parse(localStorage.getItem(key))
-    const fine = draft?.v === 1 && typeof draft.text === 'string' && draft.steps.every(({ cuts, keep }) =>
+    const fine = draft?.v === 1 && typeof draft.text === 'string' && typeof draft.name === 'string' && draft.steps.every(({ cuts, keep }) =>
       range(keep, 0, 99) && cuts.length && cuts.every(([which, x, y, size, turn]) =>
         shapes[which] && range(x, 0, side) && range(y, 0, x) && range(size, smallest, biggest) && range(turn, 0, 360)))
     return fine && draft
@@ -483,8 +568,10 @@ saved = canSave()
 const draft = read()
 if (draft) {
   color = papers[draft.paper] ? draft.paper : 0
+  shadow = shadows[draft.shadow] ? draft.shadow : 0
   replay(draft.steps)
   table.field.value = draft.text
+  sign.value = draft.name.slice(0, 20)
 }
 table.start(draft?.open && steps.length ? 'open' : 'cut')
 if (steps.length) table.say('上次剪到这儿，接着来吧。')

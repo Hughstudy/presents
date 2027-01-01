@@ -23,11 +23,11 @@ function away(points, x, y) {
 
 // Cuts that leave the paper in one piece with no new thin spot, or null if
 // there is no room left. `random` is Math.random, or a fixed row in tests.
-export function suggest(rows, random = Math.random) {
+// `weak` is the number of thin spots, if it is known already.
+export function suggest(rows, random = Math.random, weak = necks(rows).length) {
   const pick = list => list[Math.floor(random() * list.length)]
   const between = (a, b) => a + random() * (b - a)
   const opening = clearance(rows)
-  const weak = necks(rows).length
 
   function compose() {
     const cuts = [], taken = []

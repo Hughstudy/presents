@@ -5,7 +5,7 @@ import { middle, tilt } from '../gift/cut-paper.js'
 test.use({ reducedMotion: 'reduce' })
 
 const key = 'suisui:cut-free:v1'
-type Draft = { open: boolean, text: string, paper: number, steps: { cuts: number[][], keep: number }[] } | null
+type Draft = { open: boolean, text: string, name: string, paper: number, shadow: number, steps: { cuts: number[][], keep: number }[] } | null
 
 async function enter(page: Page, mobile: boolean) {
   if (mobile) await page.setViewportSize({ width: 320, height: 568 })
@@ -51,7 +51,7 @@ async function enter(page: Page, mobile: boolean) {
       await expect(page.locator('#go')).toBeEnabled()
     },
     draft: (): Promise<Draft> => page.evaluate(k => JSON.parse(localStorage.getItem(k)!), key),
-    board: () => page.locator('canvas').evaluate((c: HTMLCanvasElement) => c.toDataURL()),
+    board: () => page.locator('.table canvas:not([id])').evaluate((c: HTMLCanvasElement) => c.toDataURL()),
   }
 }
 
@@ -115,7 +115,7 @@ test('every control is easy to touch at 320 px and with large text', async ({ pa
   async function check(state: string) {
     for (const percent of ['100%', '130%', '200%']) {
       await page.evaluate(size => { document.documentElement.style.fontSize = size }, percent)
-      const small = await page.evaluate(() => Array.from(document.querySelectorAll('a,button,#board,textarea'), b => [b.textContent, b.getBoundingClientRect()] as const)
+      const small = await page.evaluate(() => Array.from(document.querySelectorAll('a,button,#board,textarea,input'), b => [b.textContent, b.getBoundingClientRect()] as const)
         .filter(([, b]) => b.width && (b.width < 44 || b.height < 44 || b.left < 0 || b.right > innerWidth)).map(([t, b]) => `${t} ${b.width} ${b.height}`))
       expect(small, `${state} ${percent}`).toEqual([])
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${state} ${percent}`).toBe(true)
@@ -141,6 +141,12 @@ test('every control is easy to touch at 320 px and with large text', async ({ pa
   await check('split')
   await press('#go')
   await check('open')
+  await press('#write')
+  await check('note')
+  await page.locator('textarea').fill('想你')
+  await press('#make')
+  await expect(page.locator('#print img')).toBeVisible()
+  await check('picture')
 })
 
 test('dragging moves, turns and resizes a shape without scrolling the page', async ({ page, isMobile }) => {
@@ -296,7 +302,7 @@ test('leaving keeps the flower and the words, and another sheet clears them', as
   await press('#write')
   await expect(page.locator('textarea')).toHaveValue('给你的窗')
   await press('#make')
-  await expect(page.locator('#print img')).toHaveAttribute('alt', '青碧窗花，给你的窗')
+  await expect(page.locator('#print img')).toHaveAttribute('alt', '青碧窗花，贴在映着梅枝的纸窗上，给你的窗')
   page.once('dialog', d => d.accept())
   await press('#again')
   expect(await draft()).toBeNull()
@@ -310,6 +316,69 @@ test('leaving keeps the flower and the words, and another sheet clears them', as
     await page.reload()
     await expect(page.locator('#go')).toBeDisabled()
   }
+})
+
+test('the maker picks whose shadow falls on the paper, and signs the picture', async ({ page, isMobile }) => {
+  const { press, tap, cut, draft, board } = await enter(page, isMobile)
+  const shown = (id: string) => page.locator(id).evaluate((c: HTMLCanvasElement) => c.toDataURL())
+  await tap(120, 60)
+  await cut()
+  const flower = await board()
+  await expect(page.locator('#root')).toHaveAttribute('data-at', 'table')
+  const seen = new Set<string>()
+  for (const [i, name] of ['梅枝', '竹影', '小猫'].entries()) {
+    await press(`[data-shadow="${i}"]`)
+    await expect(page.locator('#shadows [aria-pressed=true]')).toHaveText(name)
+    seen.add(await shown('#desk'))
+    expect((await draft())!.shadow).toBe(i)
+    // The title and the hint stay easy to read wherever the shadow falls.
+    const worst = await page.evaluate(() => {
+      const desk = document.querySelector('#desk') as HTMLCanvasElement, scale = desk.width / desk.getBoundingClientRect().width
+      const light = (rgb: ArrayLike<number>) => [.2126, .7152, .0722].reduce((sum, k, i) => {
+        const v = rgb[i] / 255
+        return sum + k * (v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)
+      }, 0)
+      return Math.min(...Array.from(document.querySelectorAll('.intro h1, #hint, nav a, nav button'), text => {
+        const box = text.getBoundingClientRect(), ink = light(getComputedStyle(text).color.match(/\d+/g)!.map(Number))
+        const { data } = desk.getContext('2d')!.getImageData((box.left + scrollX) * scale, (box.top + scrollY) * scale, box.width * scale, box.height * scale)
+        let dark = 1
+        for (let p = 0; p < data.length; p += 4) dark = Math.min(dark, light([data[p], data[p + 1], data[p + 2]]))
+        return (dark + .05) / (ink + .05)
+      }))
+    })
+    expect(worst, name).toBeGreaterThan(4.5)
+  }
+  expect(seen.size).toBe(3)
+  // The shadow is not part of the sheet.
+  expect(await board()).toBe(flower)
+  await press('#go')
+  await expect(page.locator('#root')).toHaveAttribute('data-at', 'window')
+  const cat = await shown('#window')
+  await press('[data-shadow="1"]')
+  expect(await shown('#window')).not.toBe(cat)
+  await press('[data-shadow="2"]')
+  expect(await shown('#window')).toBe(cat)
+
+  await press('#write')
+  await page.locator('textarea').fill('窗外的猫也想你')
+  await press('#make')
+  const height = () => page.locator('#print img').evaluate((i: HTMLImageElement) => i.naturalHeight)
+  await expect(page.locator('#print img')).toHaveAttribute('alt', '朱红窗花，贴在映着小猫的纸窗上，窗外的猫也想你')
+  const plain = await height()
+  await press('#edit')
+  await page.locator('#sign').fill('小满 给外婆')
+  await page.reload()
+  await expect(page.locator('#root')).toHaveAttribute('data-at', 'window')
+  await expect(page.locator('#shadows [aria-pressed=true]')).toHaveText('小猫')
+  await press('#write')
+  await expect(page.locator('#sign')).toHaveValue('小满 给外婆')
+  await press('#make')
+  await expect(page.locator('#print img')).toHaveAttribute('alt', '朱红窗花，贴在映着小猫的纸窗上，落款小满 给外婆，窗外的猫也想你')
+  expect(await height()).toBeGreaterThan(plain)
+  page.once('dialog', d => d.accept())
+  await press('#again')
+  expect(await draft()).toBeNull()
+  await expect(page.locator('#shadows [aria-pressed=true]')).toHaveText('梅枝')
 })
 
 test('a browser that cannot keep a draft says so at once', async ({ page, isMobile }) => {

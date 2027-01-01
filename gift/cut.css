@@ -90,6 +90,7 @@ canvas { display: block; width: 100%; height: 100%; }
 .primary:not(:disabled):hover { background: #153f35; color: #fff; }
 .outline { color: var(--green); border: 1px solid #8b9e90; }
 #free { font-size: .875rem; color: var(--soft); text-decoration: underline; text-underline-offset: 4px; }
+main:not([data-mode=cut]) #free { display: none; }
 #status { min-height: 1.6em; }
 [role=alert]:empty, #share-status:empty { display: none; }
 [role=alert] { color: var(--red); }
@@ -141,6 +142,8 @@ textarea {
   }
   .table, [data-mode=note] .table { width: min(100%, max(208px, 100svh - 52px)); }
   .tools, .cutting { gap: 4px; }
+  .bench .tools { position: relative; }
+  #free { position: absolute; top: 100%; left: 0; right: 0; }
   .preview .tools { position: static; margin: 0; }
 }
 @media (prefers-reduced-motion: reduce) {

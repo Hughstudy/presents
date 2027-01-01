@@ -17,6 +17,7 @@ export const $$ = selector => [...root.querySelectorAll(selector)]
 //   picture()   the paper in words, for the finished image
 //   reset()     a new sheet
 //   changed()   optional, after the note or the step on screen has changed
+//   poster(texture)  optional, a canvas with its own picture to give
 export function stage(game) {
   document.title = game.name + ' · 岁岁有你'
   document.querySelector('meta[name=theme-color]').content = '#f4f0e6'
@@ -219,6 +220,7 @@ export function stage(game) {
   }
 
   function poster() {
+    if (game.poster) return game.poster(texture)
     const page = document.createElement('canvas')
     const ink = page.getContext('2d')
     const { width, inset, leading, lines, center, font } = layout(ink, field.value, 420)
