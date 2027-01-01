@@ -1,7 +1,7 @@
 // A folded eighth of the square. All measurements refer to the actual paper,
 // including the guides and the pieces that fall off. The work area is 280².
 const side = 200
-const tilt = -Math.PI / 24
+export const tilt = -Math.PI / 24
 const diagonal = Math.SQRT1_2
 const creases = [[diagonal, -diagonal], [1, 0], [0, 1]]
 
@@ -168,6 +168,10 @@ function face(c, trace, paper, grain, reverse, lifting) {
   c.stroke()
 }
 
+// The folded triangle fills the upper part of its square. Enlarged, it sits
+// a little lower, so that it stays in the middle of the board.
+export const middle = zoom => 140 + 90 * (zoom - 1)
+
 // Draw a sheet somewhere between folded (0) and open (3). `trace` lays down
 // the outline of the folded eighth, and `over` paints on top of it. `zoom`
 // enlarges the folded paper only.
@@ -179,7 +183,7 @@ export function drawSheet(c, trace, paper, grain, progress, over, zoom = 1) {
   // Ease back to make room for the sheet as it doubles in width, then height.
   const size = zoom - (zoom - .6) * openX
   c.save()
-  c.translate(140, 140)
+  c.translate(140, 140 + (middle(zoom) - 140) * (1 - openX))
   c.rotate(step === 0 ? tilt * (1 - turn) : 0)
   c.scale(size, size)
   c.translate(-100 * (1 - openX), -100 * (1 - openY))

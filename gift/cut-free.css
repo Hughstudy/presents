@@ -1,0 +1,33 @@
+#board { position: absolute; inset: 0; touch-action: none; cursor: crosshair; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; border-radius: 12px; }
+#board svg { display: block; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+#board path, #board circle { vector-effect: non-scaling-stroke; fill: none; stroke-linejoin: round; }
+#gone path { fill: #2b0c06b0; stroke: none; }
+/* A dark line below the light dashes, so that they show on and off the paper. */
+#waiting path:first-child { stroke: #5b2113; stroke-width: 2.5; }
+#waiting path:last-child { stroke: #fff3d2; stroke-width: 2; stroke-dasharray: 4 3; }
+#ghost { fill: #fffaf0b8; stroke: #8b4a2c; stroke-width: 1.5; stroke-dasharray: 4 4; }
+#grip path { stroke: #173d3b; stroke-width: 1.5; }
+#board #grip circle { fill: #fffdf6; stroke: #173d3b; stroke-width: 2; }
+#board #thin circle { stroke: #ffe45e; stroke-width: 2.5; filter: drop-shadow(0 0 1px #3b1206) drop-shadow(0 0 1px #3b1206); }
+#scraps path { stroke: none; transform-box: fill-box; transform-origin: center; animation: fall .62s cubic-bezier(.4, 0, .9, .6) forwards; }
+@keyframes fall {
+  20% { transform: translate(-3px, -6px) rotate(-12deg); opacity: 1; }
+  to { transform: translate(-14px, 96px) rotate(-83deg); opacity: 0; }
+}
+/* The folded paper leaves this corner of the board free. */
+.marks #swap {
+  left: 0; bottom: 0; top: auto; transform: none; width: auto; height: 44px; padding: 0 14px;
+  border-radius: 22px; background: #fffdf6; color: var(--green); font-size: .9rem; font-weight: 650;
+  box-shadow: 0 1px 5px #79543440;
+}
+.marks #swap::after { display: none; }
+.blades { flex-wrap: wrap; gap: 2px; }
+.blades button { flex: 1 0 44px; flex-direction: column; flex-wrap: nowrap; gap: 1px; padding: 5px 2px; font-size: .78rem; }
+.blades svg { width: 20px; height: 20px; fill: var(--blade); }
+#adjust { justify-content: center; gap: 2px; }
+#adjust button { flex: 1 0 auto; color: var(--green); font-weight: 650; }
+#go.snip { background: var(--red); }
+#go.snip:hover { background: #86261a; }
+#keep { font-size: .8125rem; }
+[data-mode]:not([data-mode=cut]) #keep { display: none; }
+#keep.warn { color: var(--red); }

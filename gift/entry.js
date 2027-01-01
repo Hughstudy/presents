@@ -9,17 +9,21 @@ if (location.hash === '#little') {
 // #write opens the little-thing letter straight on its writing page.
 const isGift = () => /^#(?:little=|gift|g2=|write$)/.test(location.hash)
 const isFold = () => /^#fold(?:=|$)/.test(location.hash)
-const cut = location.hash === '#cut'
+// #cut has fixed places. #cut-free lets the maker choose the place.
+const isCut = () => /^#cut(?:-free)?$/.test(location.hash)
+const cut = isCut()
 const fold = isFold()
 const gift = isGift()
 window.addEventListener('hashchange', (event) => {
-  if (cut || location.hash === '#cut' || fold || isFold() || location.hash === '#little' || isGift() !== gift) {
+  if (cut || isCut() || fold || isFold() || location.hash === '#little' || isGift() !== gift) {
     // Don't let the calendar show its damaged-link fallback during navigation.
     event.stopImmediatePropagation()
     location.reload()
   }
 })
-if (cut) {
+if (location.hash === '#cut-free') {
+  import('./cut-free.js')
+} else if (cut) {
   import('./cut.js')
 } else if (fold) {
   import('./fold.js')

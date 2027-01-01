@@ -89,6 +89,7 @@ canvas { display: block; width: 100%; height: 100%; }
 .primary:disabled { background: #e1dacc; color: var(--soft); }
 .primary:not(:disabled):hover { background: #153f35; color: #fff; }
 .outline { color: var(--green); border: 1px solid #8b9e90; }
+#free { font-size: .875rem; color: var(--soft); text-decoration: underline; text-underline-offset: 4px; }
 #status { min-height: 1.6em; }
 [role=alert]:empty, #share-status:empty { display: none; }
 [role=alert] { color: var(--red); }
