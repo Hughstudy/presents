@@ -40,14 +40,14 @@ const sides = (...corners) => corners.flatMap(([a, b], i) => {
 // own axis on the flat fold, so that its two halves open as one figure.
 export const shapes = [
   { name: '花瓣', along: 0, points: curve([-1, 0], [-.5, -.66], [.5, -.66], [1, 0], [.5, .66], [-.5, .66], [-1, 0]) },
-  { name: '月牙', along: 90, points: curve([-1, -.5], [-.86, .62], [.86, .62], [1, -.5], [.5, .1], [-.5, .1], [-1, -.5]) },
+  { name: '月牙', along: 90, points: curve([-.96, -.28], [-.83, .84], [.83, .84], [.96, -.28], [.48, .32], [-.48, .32], [-.96, -.28]) },
   { name: '菱形', along: 0, points: sides([1, 0], [0, .64], [-1, 0], [0, -.64]) },
   { name: '圆点', along: 0, points: curve([1, 0], [1, .5523], [.5523, 1], [0, 1], [-.5523, 1], [-1, .5523], [-1, 0],
     [-1, -.5523], [-.5523, -1], [0, -1], [.5523, -1], [1, -.5523], [1, 0]) },
   { name: '水滴', along: 0, points: curve([-1, 0], [-.45, -.16], [-.2, -.62], [.38, -.62], [.74, -.62], [1, -.34], [1, 0],
     [1, .34], [.74, .62], [.38, .62], [-.2, .62], [-.45, .16], [-1, 0]) },
-  { name: '爱心', along: 0, points: curve([-.95, 0], [-.5, -.34], [-.1, -.98], [.42, -.9], [.94, -.82], [.9, -.14], [.46, 0],
-    [.9, .14], [.94, .82], [.42, .9], [-.1, .98], [-.5, .34], [-.95, 0]) },
+  { name: '爱心', along: 0, points: curve([-.95, 0], [-.5, -.34], [-.13, -.94], [.39, -.86], [.9, -.78], [.86, -.14], [.44, 0],
+    [.86, .14], [.9, .78], [.39, .86], [-.13, .94], [-.5, .34], [-.95, 0]) },
 ]
 
 // Engines may differ in the last digit of a sine. Rounding removes that.
@@ -151,15 +151,17 @@ export function parts(rows) {
   return [...found.values()].sort((a, b) => b.area - a.area)
 }
 
+const snipped = (rows, cuts) => cuts.reduce((paper, cut) => cutOut(paper, place(cut)), rows)
+export const touches = (rows, cuts) => area(rows) - area(snipped(rows, cuts)) >= dust
+
 // One step: a cut, or a group from the random button. `keep` is the place of
 // the part that stays, in order of size. Returns null if nothing was cut, or
 // if less than a hundredth of the sheet would stay.
 export function snip(rows, { cuts, keep = 0 }) {
-  const before = area(rows)
-  const found = parts(cuts.reduce((paper, cut) => cutOut(paper, place(cut)), rows))
+  if (!touches(rows, cuts)) return null
+  const found = parts(snipped(rows, cuts))
   const kept = found[keep]
   if (!kept || kept.area < whole / 100) return null
-  if (before - found.reduce((sum, part) => sum + part.area, 0) < dust) return null
   return { ...kept, fallen: found.filter(part => part !== kept), found }
 }
 
@@ -335,74 +337,124 @@ export function clearance(rows) {
   }
 }
 
+const aside = [-wide, -1, 1, wide]
+const around = [...aside, -wide - 1, -wide + 1, wide - 1, wide + 1]
+const foldsAt = p => (p < 2 * wide ? 1 : 0) | (p % (wide + 1) ? 0 : 2)
+
 // Places where the opened sheet is narrower than `least`, narrowest first.
 //
-// Take away the paper near an edge. Strips that are too narrow are then gone
-// altogether. Such a strip is a neck if it joins two places of what is left,
-// or one place to its own mirror image behind a fold. The tip of a point
-// joins one place only. Following a strip from its widest cells down, the
-// cell that makes the join is its narrowest place.
+// Every cell takes the name of its nearest opening. Where two names meet, or
+// one meets its own image behind a fold, the paper between them is twice as
+// wide as the way to the opening. That finds every thin bridge, however
+// short it is. It leaves out a tongue that hangs inside a single opening. So
+// let the broad paper grow back into the narrow as well, and see where two
+// broad places meet. The tip of a point has a broad place on one side only.
 export function necks(rows) {
-  const grid = cells(rows), limit = least * fine / 2
+  const grid = cells(rows), limit = (least * fine / 2) ** 2
   const edge = distances(p => !grid[p] || p % wide === wide - 1)
-  const core = distances(p => grid[p] === 1 && edge[p] > limit * limit)
-  const near = (limit + 1.2) ** 2
-  const around = [-wide - 1, -wide, -wide + 1, -1, 1, wide - 1, wide, wide + 1]
-  const foldsAt = p => (p < 2 * wide ? 1 : 0) | (p % (wide + 1) ? 0 : 2)
-
-  // Groups of cells. Each knows whether it includes solid paper, which folds
-  // that solid paper reaches, and which folds the strip itself reaches.
-  const root = new Int32Array(grid.length).fill(-1)
-  const solid = new Uint8Array(grid.length), held = new Uint8Array(grid.length), met = new Uint8Array(grid.length)
-  function find(p) {
-    while (root[p] !== p) p = root[p] = root[root[p]]
-    return p
-  }
-  function join(a, b) {
-    root[b] = a
-    solid[a] |= solid[b]
-    held[a] |= held[b]
-    met[a] |= met[b]
-  }
-  const strip = [], banks = []
-  for (let p = wide; p < grid.length - wide; p++) {
-    if (grid[p] !== 1 || core[p] <= near) continue
-    strip.push(p)
-    for (const s of around) {
-      const q = p + s
-      if (root[q] >= 0 || grid[q] !== 1 || core[q] > near) continue
-      root[q] = q
-      solid[q] = 1
-      held[q] = foldsAt(q)
-      banks.push(q)
-    }
-  }
-  for (const p of banks) for (const s of around) {
-    if (root[p + s] < 0) continue
-    const a = find(p), b = find(p + s)
-    if (a !== b) join(a, b)
-  }
+  const levels = Array.from({ length: limit + 1 }, () => [])
+  const names = new Int32Array(grid.length), places = new Int32Array(grid.length)
   const found = []
-  for (const p of strip.sort((a, b) => edge[b] - edge[a])) {
-    let joins = 0
-    root[p] = p
-    met[p] = foldsAt(p)
-    for (const s of around) {
-      if (root[p + s] < 0) continue
-      const a = find(p), b = find(p + s)
-      if (a === b) continue
-      if (solid[a] && solid[b]) joins++
-      join(a, b)
-    }
-    const a = find(p)
-    if (solid[a] && met[a] & ~held[a]) {
-      joins++
-      held[a] |= met[a]
-    }
+  // From one opening to this cell, and on from the next cell to the other.
+  function report(p) {
     const x = (p % wide - .5) / fine, y = (Math.floor(p / wide) - .5) / fine
-    if (joins && !found.some(n => Math.hypot(n.x - x, n.y - y) < least)) {
-      found.push({ x, y, width: (2 * Math.sqrt(edge[p]) - 1) / fine })
+    const other = aside.filter(s => names[p + s] !== names[p] && names[p + s]).map(s => edge[p + s])
+    found.push({ x, y, width: (Math.sqrt(edge[p]) + Math.sqrt(Math.min(edge[p], ...other))) / fine })
+  }
+  // Give a number to one group of cells. `each` sees all of them.
+  const queue = new Int32Array(grid.length)
+  function flood(start, marks, id, steps, belongs, each) {
+    let end = 1
+    queue[0] = start
+    marks[start] = id
+    for (let at = 0; at < end; at++) {
+      const p = queue[at]
+      each(p)
+      for (let i = 0; i < steps.length; i++) {
+        const q = p + steps[i]
+        if (marks[q] || q < wide || q >= grid.length - wide || !belongs(q)) continue
+        marks[q] = id
+        queue[end++] = q
+      }
+    }
+    return end
+  }
+
+  // 0 is unnamed. The outside of the sheet is an opening behind both folds.
+  const openFolds = [0], broad = [{ folds: 0, sure: false }], crumbs = []
+  flood(2 * wide - 1, names, openFolds.push(3) - 1, around, p => !edge[p], () => {})
+  for (let p = wide; p < grid.length - wide; p++) {
+    if (!edge[p] && !names[p]) {
+      const id = openFolds.push(0) - 1
+      const size = flood(p, names, id, around, q => !edge[q], q => { openFolds[id] |= foldsAt(q) })
+      if (size < 8) crumbs.push(...queue.subarray(0, size))
+    } else if (grid[p] === 1 && edge[p] <= limit) levels[edge[p]].push(p)
+    else if (grid[p] === 1 && !places[p]) {
+      // A little widening in a narrow strip is not a place of its own.
+      const place = { folds: 0, sure: false }
+      flood(p, places, broad.push(place) - 1, aside, q => grid[q] === 1 && edge[q] > limit, q => {
+        place.folds |= foldsAt(q)
+        if (edge[q] > limit + 2.4 * Math.sqrt(limit) + 1.44) place.sure = true
+      })
     }
   }
-  return found.reverse()
+  // The sharp end of a cut can break up on this grid. No cut is as small as
+  // these crumbs, so each belongs to the opening next to it.
+  for (const p of crumbs) names[p] = 0
+  for (let more = true; more;) {
+    more = false
+    for (const p of crumbs) for (let y = -3; y <= 3 && !names[p]; y++) for (let x = -3; x <= 3; x++) {
+      const q = p + y * wide + x
+      if (edge[q] || !names[q]) continue
+      names[p] = names[q]
+      more = true
+      break
+    }
+  }
+  for (const level of levels) for (const p of level) {
+    let nearest = Infinity
+    for (let i = 0; i < around.length; i++) {
+      const q = p + around[i]
+      if (names[q] && edge[q] < nearest) {
+        nearest = edge[q]
+        names[p] = names[q]
+      }
+    }
+  }
+  const between = p => aside.some(s => names[p + s] && names[p + s] !== names[p]) || foldsAt(p) & ~openFolds[names[p]]
+  const meeting = levels.map(level => level.filter(between))
+  const met = new Uint8Array(grid.length).fill(1)
+  for (const level of meeting) for (const p of level) met[p] = 0
+  for (const level of meeting) for (const p of level) {
+    if (met[p]) continue
+    report(p)
+    flood(p, met, 1, around, () => true, () => {})
+  }
+
+  const same = broad.map((_, i) => i)
+  const find = i => same[i] === i ? i : same[i] = find(same[i])
+  for (const level of levels.reverse()) for (const p of level) {
+    const here = { folds: foldsAt(p), sure: false }
+    let own = broad.push(here) - 1, joins = false
+    same.push(own)
+    places[p] = own
+    for (const s of aside) {
+      if (!places[p + s]) continue
+      const other = find(places[p + s])
+      if (other === own) continue
+      const a = broad[own], b = broad[other]
+      if (a.sure ? b.sure || b.folds & ~a.folds : b.sure && a.folds & ~b.folds) joins = true
+      b.folds |= a.folds
+      b.sure ||= a.sure
+      same[own] = other
+      own = other
+    }
+    if (joins && !between(p)) report(p)
+  }
+
+  const apart = []
+  for (const spot of found.sort((a, b) => a.width - b.width)) {
+    if (!apart.some(n => Math.hypot(n.x - spot.x, n.y - spot.y) < least)) apart.push(spot)
+  }
+  return apart
 }

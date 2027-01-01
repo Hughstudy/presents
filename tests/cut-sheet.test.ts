@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { area, blank, difference, least, necks, outline, parts, place, shapes, side, snip, whole } from '../gift/cut-sheet.js'
+import { apart, imagesOf } from './cut-tools.ts'
 
 type Cut = number[]
 type Step = { cuts: Cut[], keep?: number }
@@ -159,6 +160,32 @@ test('almost cut through holds by a neck, and a little more lets it fall', () =>
   assert.deepEqual(necks(cut([diamond, 100, 0, 30, 90], [diamond, 110, 110, 26, 45])), [])
 })
 
+test('a short bridge between points counts, and so does a gate to a tongue', () => {
+  for (const [name, cuts, width] of [
+    ['two points', [[diamond, 80, 50, 15, 0], [diamond, 113, 50, 15, 0]], 3],
+    ['a point at a fold', [[diamond, 100, 11.5, 15, 0]], 3.8],
+    ['a point at the free edge', [[diamond, 182, 90, 15, 0]], 3],
+  ] as [string, Cut[], number][]) {
+    const found = necks(cut(...cuts))
+    assert.equal(found.length, 1, name)
+    assert.ok(Math.abs(found[0].width - width) <= .5, name + found[0].width)
+  }
+  assert.deepEqual(necks(cut([diamond, 80, 50, 15, 0], [diamond, 117, 50, 15, 0])), [])
+  // One single opening goes almost all the way around a tongue of paper.
+  const ring = (gate: number) => Array.from({ length: 11 }, (_, i) =>
+    [dot, Math.round(140 + 24 * Math.cos(i * Math.PI / 6)), Math.round(60 + 24 * Math.sin(i * Math.PI / 6)), i % 10 ? 8 : gate, 0])
+  assert.equal(openings(cut(...ring(11))).length, 1)
+  assert.equal(necks(cut(...ring(11))).length, 1)
+  assert.deepEqual(necks(cut(...ring(8))), [])
+})
+
+test('every shape fits the circle that its size promises', () => {
+  for (const { name, points } of shapes) {
+    const size = Math.max(...points.map((p: number[]) => Math.hypot(p[0], p[1])))
+    assert.ok(size > .9 && size < 1.001, name + size)
+  }
+})
+
 let seed = 20270101
 function random() {
   seed = seed * 48271 % 2147483647
@@ -242,6 +269,35 @@ test('the pieces of random sheets match a separate count on the opened sheet', (
   assert.ok(checked > 90 && split > 20, `${checked} sheets, ${split} split`)
 })
 
+test('thin spots agree with the true distances between random shapes', () => {
+  let thin = 0, fine = 0
+  for (let i = 0; i < 500 && thin + fine < 160; i++) {
+    const turn = random() * 2 * Math.PI, sizes = [7 + random() * 14, 7 + random() * 14].map(Math.round)
+    const x = 70 + random() * 110, y = 8 + random() * (x - 16), far = sizes[0] + sizes[1] + random() * 9 - 4
+    const cuts = [[x, y], [x + far * Math.cos(turn), y + far * Math.sin(turn)]].map(([u, v], k) =>
+      [Math.floor(random() * shapes.length), Math.round(u * 2) / 2, Math.round(v * 2) / 2, sizes[k], Math.round(random() * 360)])
+    // All their images on the opened sheet that can be near.
+    const images = cuts.map(imagesOf)
+    let gap = Infinity, clear = true
+    images.forEach(([own, ...others], k) => {
+      if (own.some(([x, y]) => x > side || y < 0 || y > x || Math.hypot(x, y) < 40)) clear = false
+      for (const other of others) gap = Math.min(gap, apart(own, other))
+      for (const more of images.slice(k + 1)) for (const other of more) gap = Math.min(gap, apart(own, other))
+      gap = Math.min(gap, side - Math.max(...own.map(p => p[0])))
+    })
+    // The grid has half a unit to a cell, so leave the limit itself out.
+    if (!clear || gap < .75 || Math.abs(gap - least) < .6) continue
+    const [found] = necks(snip(blank(), { cuts })!.rows)
+    assert.equal(!!found, gap < least, gap + JSON.stringify(cuts))
+    if (!found) fine++
+    else {
+      thin++
+      assert.ok(Math.abs(found.width - gap) <= 1, `${found.width} ${gap}` + JSON.stringify(cuts))
+    }
+  }
+  assert.ok(thin > 40 && fine > 40, `${thin} thin, ${fine} fine`)
+})
+
 test('a design read back from text cuts exactly the same paper', () => {
   for (let i = 0; i < 12; i++) {
     const steps: Step[] = []
@@ -262,20 +318,19 @@ test('a design read back from text cuts exactly the same paper', () => {
   const rows = cut(...all)
   let sum = 0
   for (const row of rows) for (const x of row) sum = (sum * 31 + x * 64) % 1000000007
-  assert.equal(sum, 371335594)
+  assert.equal(sum, 821244077)
 })
 
 test('the picture follows the worked out paper', () => {
   for (let i = 0; i < 25; i++) {
     const step = snip(blank(), { cuts: scatter(6) })
     if (!step) continue
-    // The paper is in one part, so the biggest loop is its outside and all
-    // the others are holes.
-    const loops = outline(step.rows).map(loop => Math.abs(loop.reduce((sum, [x, y], k) => {
+    // Outlines and holes turn opposite ways, so the sum is the paper.
+    let drawn = 0
+    for (const loop of outline(step.rows)) loop.forEach(([x, y], k) => {
       const [u, v] = loop[(k + 1) % loop.length]
-      return sum + (x * v - u * y) / 2
-    }, 0))).sort((a, b) => b - a)
-    const drawn = loops[0] - loops.slice(1).reduce((sum, n) => sum + n, 0)
+      drawn += (x * v - u * y) / 2
+    })
     assert.ok(Math.abs(drawn - step.area) < 12, `${drawn} ${step.area}`)
   }
   const xs = outline(blank(), 1).flat()

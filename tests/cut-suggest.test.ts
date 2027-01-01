@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { blank, clearance, difference, necks, parts, place, shapes, side, snip } from '../gift/cut-sheet.js'
 import { suggest } from '../gift/cut-suggest.js'
+import { apart, imagesOf } from './cut-tools.ts'
 
 const crescent = shapes.findIndex(s => s.name === '月牙')
 function dice(seed: number) {
@@ -15,6 +16,26 @@ const starts: number[][][] = [
   [[3, 70, 0, 18, 0], [0, 120, 120, 26, 45]],
   [[5, 130, 60, 24, 20], [3, 200, 100, 16, 0], [1, 60, 30, 14, 0]],
 ]
+
+// Between all openings of a group on the opened sheet, in their true shape.
+function closest(group: number[][]) {
+  let least = Infinity
+  const images = group.map(imagesOf)
+  images.forEach(([own, flat, slant], i) => {
+    const [, x, y] = group[i]
+    if (y) least = Math.min(least, apart(own, flat))
+    if (x !== y) least = Math.min(least, apart(own, slant))
+    for (const more of images.slice(i + 1)) for (const other of more) least = Math.min(least, apart(own, other))
+  })
+  return least
+}
+
+test('a crescent and its neighbour keep their distance', () => {
+  for (const seed of [1701951533, 5, 99, 1234, 777777]) {
+    const group = suggest(blank(), dice(seed))!
+    assert.ok(closest(group) >= 5.9, closest(group) + JSON.stringify(group))
+  }
+})
 
 // Spread over three tests, so that a failure names its starting paper.
 for (const [which, cuts] of starts.entries()) {
@@ -31,6 +52,7 @@ for (const [which, cuts] of starts.entries()) {
       assert.equal(after.pieces, 1, label)
       assert.ok(necks(after.rows).length <= weak, label)
       // Every opening stays apart, from the maker's cuts and from the others.
+      assert.ok(closest(group) >= 5.9, closest(group) + label)
       assert.equal(parts(difference(rows, after.rows)).length, group.length, label)
       const old = clearance(rows)
       for (const cut of group) {

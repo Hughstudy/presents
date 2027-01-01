@@ -36,7 +36,7 @@ export function suggest(rows, random = Math.random) {
       let d = opening(x, y)
       for (const { points, x: u, y: v, size } of taken) {
         for (const [a, b] of [[x, y], [x, -y], [y, x], [-y, x]]) {
-          if (Math.hypot(a - u, b - v) - size < Math.min(d, enough)) d = Math.min(d, away(points, a, b))
+          if (Math.hypot(a - u, b - v) - size * 1.001 < Math.min(d, enough)) d = Math.min(d, away(points, a, b))
         }
       }
       return d
