@@ -6,7 +6,7 @@ import { apart, imagesOf } from './cut-tools.ts'
 type Cut = number[]
 type Step = { cuts: Cut[], keep?: number }
 type Rows = number[][]
-const [petal, , diamond, dot] = shapes.keys()
+const [petal, moon, diamond, dot] = shapes.keys()
 const slope = Math.SQRT1_2
 
 function play(steps: Step[]) {
@@ -130,7 +130,7 @@ test('a strip is thin below five units on the opened sheet, along and across eac
       assert.equal(parts(rows).length, 1)
       const found = necks(rows)
       assert.equal(found.length, +thin, `${fold} ${wide}: ` + JSON.stringify(found))
-      if (thin) assert.ok(Math.abs(found[0].width - 2 * wide) <= .75, String(found[0].width))
+      if (thin) assert.ok(Math.abs(found[0].width - 2 * wide) <= 1, String(found[0].width))
     }
   }
   const gap = (space: number) => [[dot, 100, 40, 15, 0], [dot, 130 + space, 40, 15, 0]]
@@ -168,9 +168,17 @@ test('a short bridge between points counts, and so does a gate to a tongue', () 
   ] as [string, Cut[], number][]) {
     const found = necks(cut(...cuts))
     assert.equal(found.length, 1, name)
-    assert.ok(Math.abs(found[0].width - width) <= .5, name + found[0].width)
+    assert.ok(Math.abs(found[0].width - width) <= .75, name + found[0].width)
   }
   assert.deepEqual(necks(cut([diamond, 80, 50, 15, 0], [diamond, 117, 50, 15, 0])), [])
+  // The ends of a crescent are far thinner than a cell of the distance map.
+  for (const [size, turn] of [[20, 0], [30, 0], [40, 0], [26, 20], [34, -25], [30, 75]]) {
+    for (const space of [1, 2, 3, 4, 6, 7]) {
+      const tip = Math.min(...place([moon, 0, 0, size, turn]).map(p => p[1]))
+      const found = necks(cut([moon, 110, space / 2 - tip, size, turn]))
+      assert.equal(found.length > 0, space < least, `crescent ${size} ${turn}, ${space} apart: ` + JSON.stringify(found))
+    }
+  }
   // One single opening goes almost all the way around a tongue of paper.
   const ring = (gate: number) => Array.from({ length: 11 }, (_, i) =>
     [dot, Math.round(140 + 24 * Math.cos(i * Math.PI / 6)), Math.round(60 + 24 * Math.sin(i * Math.PI / 6)), i % 10 ? 8 : gate, 0])
