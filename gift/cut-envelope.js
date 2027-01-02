@@ -1,7 +1,7 @@
 import './cut-envelope.css'
 import { lettered, lettering } from './cut-ink.js'
 import { papers } from './cut-paper.js'
-import { stampPrint } from './cut-print.js'
+import { hand, stampPrint } from './cut-print.js'
 
 // The writer and the reader see the same folded sheet. Only the reader can
 // pull off the seal. Never put the enclosed text in the unopened markup.
@@ -117,10 +117,52 @@ export function folding(host, page) {
 
 export const broken = '<div class="mail-error"><h1>这封信没有装完整</h1><p>请让寄信人再发一次完整链接。</p><a href="#">看看窗花</a></div>'
 
+// The same words as large text, for eyes that find the picture too small. They
+// follow the text size of the phone, and can be read aloud and copied.
+function readLarge(host, { text, name, verse }, closed) {
+  const view = document.createElement('dialog')
+  view.className = 'large-letter'
+  view.setAttribute('aria-label', '放大读信')
+  view.innerHTML = '<article tabindex="-1"><p></p><p></p></article><button>返回</button>'
+  const article = view.firstElementChild, [above, words] = article.children
+  const write = (place, lines) => {
+    place.textContent = lines
+    place.style.fontFamily = hand(lines)
+  }
+  write(above, verse.join('\n'))
+  write(words, text)
+  if (name) {
+    const mark = document.createElement('canvas'), c = mark.getContext('2d')
+    mark.width = mark.height = 300
+    mark.setAttribute('role', 'img')
+    mark.setAttribute('aria-label', '印章，' + name)
+    c.setTransform(3, 0, 0, 3, 150, 150)
+    stampPrint(c, name)
+    article.append(mark)
+  }
+  function leave() {
+    if (!view.isConnected) return
+    view.remove()
+    closed()
+  }
+  view.onclose = leave
+  // Its own event can come later than the second of two quick taps.
+  view.lastElementChild.onclick = () => {
+    view.close()
+    leave()
+  }
+  host.append(view)
+  view.showModal()
+  article.focus()
+}
+
 // A sender's trial opening borrows the existing PNG. The reader's is drawn
 // once, and may still be on its way when the strip is torn.
 //   getImage()   its address, its description and the page it was made from
-export function receive(host, letter, getImage, trial = false) {
+//   shield   only for a trial: what the writer's page does when something has
+//            come up or gone under the finger
+export function receive(host, letter, getImage, shield) {
+  const trial = !!shield
   const motion = () => !host.closest('.reduced') && !!host.animate &&
     !matchMedia('(prefers-reduced-motion: reduce)').matches
   function close() {
@@ -214,11 +256,19 @@ export function receive(host, letter, getImage, trial = false) {
         result.className = 'open-letter'
         result.tabIndex = -1
         result.innerHTML = `<div class="letter-sheet"></div>
+          <button class="read-large">放大读信</button>
           <div class="letter-row">${trial ? '' : '<a download="窗花.png">保存图片</a>'}
           <button>重新封好</button>${trial ? '' : '<a href="#">我也剪一朵</a>'}</div>`
         const save = result.querySelector('[download]')
         if (save) save.href = img.src
-        result.querySelector('button').onclick = () => {
+        const [large, again] = result.querySelectorAll('button')
+        large.onclick = () => readLarge(host, letter, () => {
+          large.focus({ preventScroll: true })
+          shield?.()
+        })
+        // Older phones do not know the dialog.
+        large.hidden = !window.HTMLDialogElement
+        again.onclick = () => {
           close()
           host.querySelector('.paper-seal').focus()
         }
@@ -233,7 +283,7 @@ export function receive(host, letter, getImage, trial = false) {
           wait.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 245, fill: 'forwards' })
           await faces.move(img.getBoundingClientRect(), folded, true)
           result.style.visibility = ''
-          result.lastElementChild.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 230 })
+          for (const links of [large, result.lastElementChild]) links.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 230 })
           faces.drop(true)
         }
         wait.remove()

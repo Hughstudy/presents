@@ -14,8 +14,16 @@ export const letter = {
   kind: 'free', paper: 0, shadow: 0, steps: [{ cuts: randomBloom(undefined, () => .37), keep: 0 }],
   text: '外婆，今年不能回家过年了。\n等天暖一点我就回来看你。', name: '小满', verse: ['灯火照归路', '春风到我家'],
 }
-export async function flower(page: Page, { shadow = 0, signature = letter.name } = {}) {
-  const { paper, steps, text, verse } = letter
+// A busy phone tells only later that a dialog has been closed.
+export const closeLate = (page: Page) => page.addInitScript(() => addEventListener('close', event => {
+  if (!event.isTrusted) return
+  event.stopImmediatePropagation()
+  setTimeout(() => event.target!.dispatchEvent(new Event('close')), 600)
+}, true))
+//   times   how often the same cuts are made
+export async function flower(page: Page, { shadow = 0, signature = letter.name, times = 1 } = {}) {
+  const { paper, text, verse } = letter, [{ cuts, keep }] = letter.steps
+  const steps = [{ cuts: Array(times).fill(cuts).flat(), keep }]
   await page.addInitScript(draft => localStorage.setItem('suisui:cut-free:v1', draft),
     JSON.stringify({ v: 1, paper, shadow, open: true, verse, text, name: signature, steps }))
   await page.goto('./#cut-free')

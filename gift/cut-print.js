@@ -11,7 +11,7 @@ const inset = 28, messageTop = 632, leading = 48
 const device = '"Kaiti SC", STKaiti, KaiTi, "Songti SC", serif'
 // Each text is drawn in one face. Brush lettering with gaps in it looks
 // worse than the device's own.
-const hand = (words, brush = lettered(words)) => (brush ? 'Ink, ' : '') + device
+export const hand = (words, brush = lettered(words)) => (brush ? 'Ink, ' : '') + device
 
 // How far the middle of a line lies above its baseline, as a part of its size.
 // While only the first characters are there, Chromium would take the measure

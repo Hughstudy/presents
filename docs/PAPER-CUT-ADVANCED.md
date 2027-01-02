@@ -107,9 +107,13 @@ Tap 「盖印封信」 once, and [the seal](../gift/cut-sealing.js) does the res
 
 Once sealed, the maker can try opening the envelope, copy its link, download the PNG or share the image on supported devices. Expand 「查看成品图」 to inspect the image or tap 「继续修改」 to unfold the sheet and go on writing, or to change the name.
 
-Web views inside apps may refuse the Clipboard API. The page then selects the link and copies it with the older command. It says 「链接已复制」 only if the whole link was selected and nothing cancelled the copy. Otherwise the selected link stays on the page for a long press.
+「复制拆封链接」 copies the bare link and stays the first choice. 「复制文案和链接」 puts one line before it, because a link alone looks like an advertisement: 「给你剪了一朵窗花，还写了几句话，点开慢慢看：」. It tells nothing of the letter itself.
+
+Web views inside apps may refuse the Clipboard API. The page then selects the text and copies it with the older command. It says 「已复制」 only if the whole text was selected and nothing cancelled the copy. Otherwise the selected text stays on the page for a long press.
 
 The reader can tap the closed letter anywhere or drag its strip to the right to peel it off, then reseal the letter. The strip uses the existing signature field, so previously issued links still open.
+
+「放大读信」 below the open letter shows the same words as large text, 28 px at a width of 320 and 33 px at 390. It follows the text size that is set in the phone, can be read aloud, and closes with 「返回」 or Escape. The picture stays as it is for a long press. Browsers without the dialog element, such as iOS before 15.4, do not get the button.
 
 **Anyone with the full link can read it.** There is no encryption or identity check. The [fragment codec](../gift/cut-letter.js) encodes the paper colour, complete cut geometry, selected shadow if applicable, couplet, greeting and signature in `#cut-letter=`. Resealing the envelope or deleting the local draft leaves shared copies readable.
 
@@ -137,6 +141,6 @@ Run `node scripts/font.mjs` after changing a couplet, a suggested line or a labe
 - Browser tests with taps only, dragging and the keyboard, for the draft (including a reload after 「留另一块」), for 44 px targets at 320 px width, and on a slowed processor.
 - Browser tests for slow, stalled and lost files, and a unit test for what a letter may cost.
 - [Browser tests](../tests/cut-touch.spec.ts) for fingers, a phone's keyboard, text enlarged to 150 % and a refused clipboard, at 320 and 390 px, for the places of both prints, and for a sealing that is broken off in any of its parts.
-- [Browser tests](../tests/cut-desk.spec.ts) for the desk.
+- Browser tests for [the desk](../tests/cut-desk.spec.ts) and for [the large text](../tests/cut-reading.spec.ts), also enlarged to 200 %.
 - The basic mode's tests pass without edits.
-- A real phone, WeChat and the native share sheet need a person.
+- A real phone, WeChat and the native share sheet need a person. [The checklist](WECHAT-TEST.md) has a part for this letter.

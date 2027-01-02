@@ -11,9 +11,10 @@ export const dispatch = `<section class="dispatch" hidden>
       <button class="primary" id="copy-letter" aria-describedby="link-hint">复制拆封链接</button>
       <button id="try-letter">试拆一下</button>
     </div>
-    <input id="letter-address" readonly aria-label="拆封链接" hidden>
+    <textarea id="letter-address" readonly wrap="off" aria-label="拆封链接" hidden></textarea>
     <p role="status" id="copy-status"></p>
     <div class="mail-row image-actions">
+      <button id="copy-words" aria-describedby="link-hint">复制文案和链接</button>
       <a download="窗花.png">保存成品图</a>
       <button id="share" hidden>分享图片</button>
     </div>
@@ -32,15 +33,19 @@ export const dispatch = `<section class="dispatch" hidden>
 export function setupDelivery($, shield) {
   const dialog = $('#letter-preview'), host = $('#letter-preview .mail')
   const copy = $('#copy-letter'), status = $('#copy-status'), manual = $('#letter-address')
-  $('#close-letter').onclick = () => {
-    dialog.close()
-    shield()
-  }
   $('#picture-view summary').onclick = () => shield()
   const root = dialog.closest('#root')
-  dialog.onclose = () => {
+  function leave() {
+    if (dialog.open) return
     host.replaceChildren()
     root.classList.remove('trying')
+  }
+  dialog.onclose = leave
+  // Its own event can come later than the second of two quick taps.
+  $('#close-letter').onclick = () => {
+    dialog.close()
+    leave()
+    shield()
   }
   let link, attempt = 0
   const selected = text => document.activeElement === manual && manual.value === text &&
@@ -61,7 +66,7 @@ export function setupDelivery($, shield) {
       removeEventListener('copy', check)
     }
   }
-  async function take(button, text) {
+  async function take(button, text, what, here) {
     // The answer to an earlier tap may come after that to a later one.
     const mine = ++attempt
     let done = true
@@ -73,18 +78,22 @@ export function setupDelivery($, shield) {
       // Web views inside apps may refuse the Clipboard API and still allow this.
       manual.hidden = false
       manual.value = text
+      manual.rows = text.split('\n').length
       done = copySelected(text)
       if (done) button.focus({ preventScroll: true })
     }
     if (mine !== attempt) return
     manual.hidden = done
-    status.textContent = done ? '链接已复制，发给想念的人吧。'
-      : selected(text) ? '请长按选中的链接，手动复制。' : '请长按这个链接，全选后复制。'
+    status.textContent = done ? what + '已复制，发给想念的人吧。'
+      : selected(text) ? `请长按选中的${what}，手动复制。` : `请长按${here}，全选后复制。`
     // The same words again still answer a second tap.
     if (!button.closest('.reduced')) status.animate?.([{ opacity: 0 }, { opacity: 1 }], 400)
     if (!done) manual.scrollIntoView({ block: 'nearest' })
   }
-  copy.onclick = () => take(copy, link)
+  copy.onclick = () => take(copy, link, '链接', '这个链接')
+  // A link alone looks like an advertisement. These words say who it is from.
+  const words = $('#copy-words')
+  words.onclick = () => take(words, '给你剪了一朵窗花，还写了几句话，点开慢慢看：\n' + link, '文案和链接', '这段文字')
   return {
     clear() {
       attempt++
@@ -97,17 +106,17 @@ export function setupDelivery($, shield) {
     prepare(data, picture) {
       try {
         link = location.origin + location.pathname + encodeLetter(data)
-        $('#mail-actions').hidden = false
+        $('#mail-actions').hidden = words.hidden = false
         $('#link-hint').textContent = '链接含完整留言，拿到链接的人都能拆开。'
         $('#try-letter').onclick = () => {
-          receive(host, data, () => picture, true)
+          receive(host, data, () => picture, shield)
           root.classList.add('trying')
           dialog.showModal()
           shield()
           host.querySelector('.paper-seal').focus({ preventScroll: true })
         }
       } catch (error) {
-        $('#mail-actions').hidden = true
+        $('#mail-actions').hidden = words.hidden = true
         $('#link-hint').textContent = error instanceof RangeError ? error.message : '无法生成拆封链接，请保存成品图。'
       }
     },

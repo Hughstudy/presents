@@ -15,14 +15,20 @@
 .dispatch .tools .primary { background: #9d2d1d; border-radius: 5px; color: #fffaec; letter-spacing: .085em; }
 .dispatch .tools .primary:hover { background: #852115; }
 .dispatch .tools .primary:disabled { color: #fff7ee; background: #a06350; }
+.dispatch p { text-wrap: balance; }
 .dispatch #copy-status { color: #7c2e1a; min-height: 1.5em; }
+/* Each line stays in one piece. The link runs out of sight on the right. */
 #letter-address {
-  display: block; min-height: 44px; width: 100%; margin: auto; padding: 4px 8px;
+  display: block; width: 100%; margin: auto; padding: 10px 8px; resize: none; overflow: auto hidden; scrollbar-width: none;
   border: none; border-bottom: 1px solid #9d6a44; background: #fff9ed; border-radius: 0;
-  text-align: center; font: 16px system-ui; color: #5c2119;
+  text-align: center; font: 16px/1.5 system-ui; color: #5c2119;
 }
+#letter-address::-webkit-scrollbar { display: none; }
 .mail-row { display: flex; align-items: center; justify-content: space-evenly; gap: 10px; }
 .mail-row > * { flex: 1; color: #73271a; }
+/* Three of them need two rows on the narrowest phones. */
+.image-actions { flex-wrap: wrap; row-gap: 0; }
+.image-actions > * { flex: 1 1 auto; }
 #mail-actions { margin-top: 5px; }
 #try-letter { flex: 0 0 6em; min-height: 48px; border: 1px solid #a3583c; border-radius: 5px; }
 .dispatch .tools.preview { gap: 6px; }

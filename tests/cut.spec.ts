@@ -237,7 +237,7 @@ test('a failed or stale export and cancelled file share keep the draft available
   await expect(page.locator('#share-status')).toContainText('请保存图片')
   expect(await shares.jsonValue()).toEqual([['files', 'image/png'], ['files', 'image/png']])
   await play('#edit')
-  await expect(page.locator('textarea')).toHaveValue(words)
+  await expect(page.locator('.writing textarea')).toHaveValue(words)
   await expect(page.locator('#print img')).toHaveCount(0)
   await expect(page.locator('[download]')).not.toHaveAttribute('href')
   await name.fill('小满')
