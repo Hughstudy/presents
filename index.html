@@ -16,10 +16,10 @@
         position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px;
         margin: 0; background: #f8efde; color: #6d2f20; font: 18px/1.5 system-ui, sans-serif; text-align: center;
       }
-      .on-its-way > * { margin: 0; animation: still-here .4s 1.5s backwards; }
+      .on-its-way > * { margin: 0; color: inherit; font: inherit; animation: still-here .4s 1.5s backwards; }
       .on-its-way button {
         min-height: 48px; padding: 0 1.4em; border: 1px solid #a3583c; border-radius: 6px;
-        background: none; color: inherit; font: inherit; animation-delay: 8s;
+        background: none; animation-delay: 8s;
       }
       .on-its-way.lost > * { animation: none; }
       @keyframes still-here { from { opacity: 0; visibility: hidden; } to { visibility: visible; } }
