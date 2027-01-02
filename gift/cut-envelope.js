@@ -63,14 +63,17 @@ export async function foldSheet(host, page, bounds, target, opening = false) {
     stack.append(face)
   }
   const translate = (x, y) => 'translate3d(' + x + 'px,' + y + 'px,0)'
-  const start = translate(bounds.left + 40 * scale, bounds.top + 40 * scale + h)
+  const x = bounds.left + 40 * scale, y = bounds.top + 40 * scale + h
+  const start = translate(x, y)
+  // A sheet that was scrolled partly out of sight drifts into view as it folds.
+  const seen = translate(x, Math.max(8, Math.min(y, innerHeight - h - 8)))
   const end = translate(target.left, target.top) + ' scale(' + target.width / w + ',' + target.height / h + ')'
   host.append(stack)
   const timing = { duration: 1190, direction: opening ? 'reverse' : 'normal', fill: 'both' }
   try {
     const run = stack.animate([
-      { transform: start, opacity: 1 },
-      { transform: start, opacity: 1, offset: .44, easing: ease },
+      { transform: start, opacity: 1, easing: 'ease-in-out' },
+      { transform: seen, opacity: 1, offset: .44, easing: ease },
       { transform: end, opacity: 1, offset: .87 }, { transform: end, opacity: 0 },
     ], timing)
     for (const [i, from, angle] of [[1, .02, 180], [2, .33, -180]]) {
@@ -127,6 +130,8 @@ export function receive(host, name, getImage, trial = false) {
       else pull(0)
     }
     seal.onclick = event => { if (!pulled || !event.detail) open() }
+    // A tap beside the strip does it too. Only the strip can be pulled.
+    wait.onclick = event => { if (!seal.contains(event.target)) open() }
 
     async function open() {
       if (opening) return

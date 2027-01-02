@@ -17,8 +17,8 @@ main:is([data-mode=sign], [data-mode=preview]) {
 .dispatch .tools .primary { background: #9d2d1d; border-radius: 5px; color: #fffaec; letter-spacing: .085em; }
 .dispatch .tools .primary:hover { background: #852115; }
 .dispatch .tools .primary:disabled { color: #fff7ee; background: #a06350; }
-.dispatch :is(#copy-status,#seal-status):empty { display: none; }
-.dispatch #copy-status { color: #7c2e1a; }
+.dispatch #seal-status:empty { display: none; }
+.dispatch #copy-status { color: #7c2e1a; min-height: 1.5em; }
 #sign, #letter-address {
   display: block; min-height: 52px; width: 88%; margin: auto; padding: 4px 8px;
   border: none; border-bottom: 1px solid #9d6a44; background: none; border-radius: 0;

@@ -429,7 +429,7 @@ function cut() {
   offered = spare().length > 0
   changed(offered ? split() : group ? `剪下了 ${cuts.length} 处` : '剪下了' + shapes[cuts[0][0]].name, before)
   // A second tap that comes too soon must not open the sheet.
-  guard($('#go'), 350)
+  guard($('#go'), 620)
 }
 const split = () => `剪成了 ${spare().length + 1} 块，留下大的。点另一块可换。`
 // Fallen parts that are big enough to be worth keeping.

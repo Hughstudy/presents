@@ -159,6 +159,7 @@ export function stage(game) {
     } else if (next === 'sign') {
       updateSeal()
     }
+    keepClear()
     // Fetch the rest of the lettering once the opening animation is over.
     if (next !== 'turn') wholeFace()
     if (game.changed) game.changed()
@@ -208,6 +209,7 @@ export function stage(game) {
   }
   function settle() {
     finishSeal?.()
+    main.getAnimations?.({ subtree: true }).forEach(a => a.finish())
     if (mode === 'turn') show(destination)
     else if (mode === 'cut') still()
   }
@@ -267,7 +269,15 @@ export function stage(game) {
     $('#validation').textContent = field.value && error
     field.setAttribute('aria-invalid', String(Boolean(field.value && error)))
     $('#fold-letter').disabled = !!error
+    keepClear()
     prepare()
+  }
+  // While the keyboard is open, the browser keeps the line that is being
+  // written in sight. It has to stop above the row with the button.
+  function keepClear() {
+    const row = $('.note'), { position, bottom } = getComputedStyle(row)
+    document.documentElement.style.scrollPaddingBottom = mode === 'note' && position === 'sticky'
+      ? row.offsetHeight + parseFloat(bottom) + 12 + 'px' : ''
   }
   function written() {
     updateNote()
@@ -287,6 +297,7 @@ export function stage(game) {
     game.changed?.()
   }
   field.oninput = written
+  addEventListener('resize', keepClear)
   sign.onkeydown = event => {
     if (event.key === 'Enter' && !event.isComposing) sign.blur()
   }

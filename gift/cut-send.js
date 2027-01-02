@@ -47,21 +47,43 @@ export function setupDelivery($) {
   $('#close-letter').onclick = () => dialog.close()
   dialog.onclose = () => host.replaceChildren()
   let link
+  // It worked only if the whole link was selected and nobody cancelled the copy.
+  function copySelected() {
+    let whole = false
+    const check = event => {
+      whole = !event.defaultPrevented && manual.selectionEnd - manual.selectionStart === manual.value.length
+    }
+    addEventListener('copy', check)
+    try {
+      return document.execCommand('copy') && whole
+    } catch {
+      return false
+    } finally {
+      removeEventListener('copy', check)
+    }
+  }
   copy.onclick = async () => {
     const current = link
+    let done = true
+    status.textContent = ''
     try {
       await navigator.clipboard.writeText(current)
-      if (link !== current) return
-      manual.hidden = true
-      status.textContent = '链接已复制，发给想念的人吧。'
     } catch {
       if (link !== current) return
+      // Web views inside apps may refuse the Clipboard API and still allow this.
       manual.hidden = false
       manual.value = current
-      manual.focus()
-      manual.select()
-      status.textContent = '请长按选中的链接，手动复制。'
+      manual.focus({ preventScroll: true })
+      manual.setSelectionRange(0, current.length)
+      done = copySelected()
+      if (done) copy.focus({ preventScroll: true })
     }
+    if (link !== current) return
+    manual.hidden = done
+    status.textContent = done ? '链接已复制，发给想念的人吧。' : '请长按选中的链接，手动复制。'
+    // The same words again still answer a second tap.
+    if (!copy.closest('.reduced')) status.animate?.([{ opacity: 0 }, { opacity: 1 }], 400)
+    if (!done) manual.scrollIntoView({ block: 'nearest' })
   }
   return {
     clear() {

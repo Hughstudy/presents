@@ -120,8 +120,8 @@ test('choosing the displayed flower goes straight to a note and the maker can st
 
 test('a desk that got lost on the way brings the same flower on another try', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' })
-  // WeChat adds something like this to an address.
-  const query = '?from=singlemessage&campaign=2027'
+  // WeChat adds something like the first part to an address. The second is not ours to remove.
+  const query = '?from=singlemessage&again=2027'
   await page.goto('./' + query)
   const chosen = await pattern(flower(page))
   const verse = (await home(page).locator('.xuan-paper h1 span').allTextContents()).join('，')

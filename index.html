@@ -31,8 +31,8 @@
       <button type="button" onclick="tryAgain()" hidden>再试一次</button>
     </div>
     <script>
-      // tryAgain() adds a number to the address. It has to go, or Back leaves the page standing.
-      const query = location.search.replace(/[?&]again=\d+$/, '')
+      // tryAgain() adds a mark of its own to the address. It has to go, or Back leaves the page standing.
+      const query = location.search.replace(/[?&]_retry=\d{13}$/, '')
       if (query !== location.search) history.replaceState(history.state, '', location.pathname + query + location.hash)
       const note = document.querySelector('.on-its-way'), [message, again] = note.children
       let waiting = []
@@ -59,7 +59,7 @@
         // WebKit keeps a preload that failed, even after a reload, until the page asks for the file in another way.
         for (const link of document.querySelectorAll('link[rel=modulepreload]')) fetch(link.href).catch(() => {})
         // With a new address, because WeChat can answer a reload with its old copy of this page.
-        history.replaceState(history.state, '', query + (query ? '&' : '?') + 'again=' + Date.now() + location.hash)
+        history.replaceState(history.state, '', query + (query ? '&' : '?') + '_retry=' + Date.now() + location.hash)
         location.reload()
       }
       onItsWay()

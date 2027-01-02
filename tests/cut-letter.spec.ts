@@ -281,9 +281,11 @@ test('the same letter folds, reopens for corrections and seals by carving, inkin
   await expect(page.locator('#print img')).toHaveAttribute('alt', /印章小满，窗影梅枝，愿你的窗前，四季有花。$/, { timeout: 8000 })
   const steps = ['carve', 'ink', 'press']
   expect((await stages.evaluate(read => read())).filter(stage => steps.includes(stage))).toEqual(steps)
-  await page.evaluate(() => Object.defineProperty(navigator.clipboard, 'writeText', {
-    value: () => Promise.reject(new Error('clipboard unavailable')),
-  }))
+  // Neither way to copy works, so the link has to stay on the page.
+  await page.evaluate(() => {
+    Object.defineProperty(navigator.clipboard, 'writeText', { value: () => Promise.reject(new Error('clipboard unavailable')) })
+    document.execCommand = () => false
+  })
   await page.locator('#copy-letter').click()
   const fallback = page.locator('#letter-address')
   await expect(fallback).toBeVisible()

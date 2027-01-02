@@ -66,7 +66,8 @@ The basic mode, every other part of the site, and old letters and links.
 
 - Thin spots are marked on the paper soon after the cut. A line of text counts them and the button changes to 「照样展开」. There is no extra dialog, because opening loses nothing.
 - Only `#cut-free` saves a draft. It holds the steps, the paper colour, whether the sheet was open, the window shadow, the selected or custom couplet, the greeting and the optional signature. A step is one cut or one random group, **together with the part that the maker chose to keep**, as its place in the order of size. Replaying the steps therefore gives the same paper after a swap too. It is kept in `localStorage` after every change and restored on return. The page says that the message is stored too. 「另剪一张」 deletes the draft. If storage fails, the page says so at once.
-- Unfolding keeps the hinges and the 3.2 seconds of the basic mode. Reduced motion, skip and going to the background land on the same still picture.
+- Unfolding keeps the hinges and the 3.2 seconds of the basic mode. Reduced motion, skip and going to the background land on the same still picture. 「减少动效」 also ends a letter that is already folding.
+- For 620 ms after 「剪下去」 the button waits, so that the second tap of a slow double tap does not open the sheet.
 
 ### The table and the window
 
@@ -83,6 +84,7 @@ Both modes let the maker edit the upright ivory xuan paper directly. Every new s
 - Tap 「自己写」 to enter both lines in one field, with up to seven characters per column. Use a comma to mark the break or let the editor split the text automatically. 「取消」 keeps the original couplet.
 - The chosen couplet stays with the flower through edits and refolding and appears in the exported PNG.
 - Tap the message below the flower to write the greeting. Tap 「折起信纸」 to watch the sheet fold, then optionally sign with up to 20 characters. The stamp preview updates as the maker types. A blank name leaves a plum blossom.
+- On a phone the row with 「挑一句」 and 「折起信纸」 stays at the lower edge of the screen. Its height is kept free with `scroll-padding-bottom`, so that the browser shows the line being written above it, also while the keyboard is open. A sheet that was scrolled partly out of sight drifts into view while it folds.
 - The greeting and signature use the bundled Ma Shan Zheng calligraphic font. Missing glyphs use system fonts. See [Slow connections](#slow-connections) for how it is loaded.
 - The PNG includes the complete greeting. The name appears only inside the seal. Leaving the name blank omits the seal entirely. Editing prompts and the wooden frame stay out of the image.
 
@@ -90,7 +92,9 @@ Both modes let the maker edit the upright ivory xuan paper directly. Every new s
 
 Tap 「盖印封信」 to dip a carved wooden stamp in vermilion ink and press it across the edge of the vertical paper strip. Once sealed, the maker can try opening the envelope, copy its link, download the PNG or share the image on supported devices. Expand 「查看成品图」 to inspect the image or tap 「继续修改」 to return to writing.
 
-The reader can tap the strip or drag it to the right to peel it off, then reseal the letter. The strip uses the existing signature field, so previously issued links still open.
+Web views inside apps may refuse the Clipboard API. The page then selects the link and copies it with the older command. It says 「链接已复制」 only if the whole link was selected and nothing cancelled the copy. Otherwise the selected link stays on the page for a long press.
+
+The reader can tap the closed letter anywhere or drag its strip to the right to peel it off, then reseal the letter. The strip uses the existing signature field, so previously issued links still open.
 
 **Anyone with the full link can read it.** There is no encryption or identity check. The [fragment codec](../gift/cut-letter.js) encodes the paper colour, complete cut geometry, selected shadow if applicable, couplet, greeting and signature in `#cut-letter=`. Resealing the envelope or deleting the local draft leaves shared copies readable.
 
@@ -117,5 +121,6 @@ Run `node scripts/font.mjs` after changing a couplet, a suggested line or a labe
 - Unit tests for cuts on a fold, across both folds, on the edge, overlapping, splitting and almost cut through, for strips along each fold just under and over the 5 unit limit, for exact replay, also after keeping the other part and cutting again, for the piece count against a separate count on the opened sheet, and for hundreds of seeded random groups.
 - Browser tests with taps only, dragging and the keyboard, for the draft (including a reload after 「留另一块」), for 44 px targets at 320 px width, and on a slowed processor.
 - Browser tests for slow, stalled and lost files, and a unit test for what a letter may cost.
+- [Browser tests](../tests/cut-touch.spec.ts) for fingers, a phone's keyboard, text enlarged to 150 % and a refused clipboard, at 320 and 390 px.
 - The basic mode's tests pass without edits.
 - A real phone, WeChat and the native share sheet need a person.
