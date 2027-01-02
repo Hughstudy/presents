@@ -40,9 +40,9 @@ nav, main:not(.single) { width: min(89%, 1080px); margin: auto; }
 nav { height: 78px; display: flex; align-items: center; gap: 26px; position: relative; }
 .brand { font-size: 21px; font-weight: 800; gap: 7px; letter-spacing: .04em; margin-right: auto; white-space: nowrap; }
 .brand img { width: 34px; }
-.how, .my-books, .music { font-size: 15px; font-weight: 500; height: 42px; white-space: nowrap; }
+.how, .my-books, .music { font-size: 15px; font-weight: 500; height: 44px; white-space: nowrap; }
 .how:hover, .my-books:hover { color: var(--red); }
-.music { width: 42px; border-radius: 50%; }
+.music { width: 44px; border-radius: 50%; }
 .music.playing { background: var(--red); color: white; }
 .music.playing svg { animation: sway 1.6s ease-in-out infinite alternate; }
 @keyframes sway { from { transform: rotate(-12deg); } to { transform: rotate(12deg); } }
@@ -196,10 +196,10 @@ dialog::backdrop {
 .close {
   position: absolute;
   z-index: 2;
-  top: 8px;
-  right: 8px;
-  width: 40px;
-  height: 40px;
+  top: 6px;
+  right: 6px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
   color: var(--muted);
 }
@@ -381,11 +381,12 @@ dialog.reveal { animation: none; background: transparent; box-shadow: none; }
   .hero .text-link { margin-top: 10px; }
 }
 @media (max-width: 760px) {
-  nav { height: 65px; gap: 8px; }
+  /* With enlarged text the last button takes a second line. */
+  nav { height: auto; min-height: 65px; gap: 0 8px; flex-wrap: wrap; align-content: center; justify-content: flex-end; }
   .brand { font-size: 17px; gap: 5px; }
   .brand img { width: 26px; }
   .my-books { font-size: 14px; }
-  .how, .music { width: 38px; font-size: 17px; }
+  .how, .music { flex: none; width: 44px; font-size: 17px; }
   .how span, .date-range { display: none; }
   .hero { padding: 28px 0 34px; display: block; }
   .hero .ornament { font-size: 13px; }
@@ -415,9 +416,9 @@ dialog.reveal { animation: none; background: transparent; box-shadow: none; }
   .single .ornament, .paper .ornament { font-size: 15px; }
 }
 @media (max-width: 365px) {
-  nav { gap: 2px; }
+  nav { gap: 0; }
   .brand { font-size: 17px; }
-  .my-books { padding: 0 7px; font-size: 13px; gap: 4px; }
+  .my-books { padding: 0; font-size: 13px; gap: 4px; }
   .actions button { font-size: 14px; }
   .paper, .single { padding-left: 16px; padding-right: 16px; }
   .designs { gap: 3px; }

@@ -11,7 +11,7 @@ type Enter = () => Promise<void>
 async function approach(sheet: HTMLCanvasElement, cuts: number[][], verse: string[], enter: Enter) {
   const keep = cuts.length > 0
   const instant = () => {
-    carryBloom(cuts, 0, verse)
+    carryBloom(cuts, verse)
     return enter()
   }
   if (matchMedia('(prefers-reduced-motion: reduce)').matches || !sheet.animate) return instant()
@@ -47,7 +47,7 @@ async function approach(sheet: HTMLCanvasElement, cuts: number[][], verse: strin
     ], rise).finished
     if (!sheet.isConnected) return
     const settle = { duration: 410, easing: 'cubic-bezier(.35,0,.17,1)', fill: 'forwards' } as const
-    carryBloom(cuts, settle.duration, verse)
+    carryBloom(cuts, verse, settle.duration)
     await enter()
     target = document.querySelector('.table > canvas:not([id])')
     if (!target || document.hidden || document.querySelector('#root.reduced')) return
@@ -65,6 +65,7 @@ async function approach(sheet: HTMLCanvasElement, cuts: number[][], verse: strin
 
 export function CutScene({ onCut }: { onCut: Enter }) {
   const paper = useRef<HTMLCanvasElement>(null)
+  const gauge = useRef<HTMLElement>(null)
   const leaving = useRef(false)
   const [cuts] = useState(() => randomBloom())
   const [verse] = useState(() => randomVerse())
@@ -75,6 +76,17 @@ export function CutScene({ onCut }: { onCut: Enter }) {
     window.addEventListener('storage', update)
     return () => window.removeEventListener('storage', update)
   }, [cuts])
+  // WeChat can enlarge the text of every page. What stands on the sheet belongs
+  // to its picture, and keeps its size.
+  useLayoutEffect(() => {
+    const box = gauge.current!
+    const fit = () => box.parentElement!.style.setProperty('--enlarged', String(Math.max(1, box.offsetHeight / 100)))
+    fit()
+    if (!window.ResizeObserver) return
+    const watch = new ResizeObserver(fit)
+    watch.observe(box)
+    return () => watch.disconnect()
+  }, [])
 
   function begin(keep: boolean) {
     if (leaving.current) return
@@ -86,6 +98,7 @@ export function CutScene({ onCut }: { onCut: Enter }) {
   return <section className="home-scene" data-open="">
     <button className="new-paper" type="button" aria-label="开始随心剪" onClick={() => begin(false)} />
     <div className="xuan-paper">
+      <i ref={gauge} className="gauge" aria-hidden="true">x</i>
       <h1>{verse.map(line => <span key={line}>{line}</span>)}</h1>
       <canvas ref={paper} width="840" height="840" aria-hidden="true" />
       <button className="use-flower" type="button" aria-label="就这一张" aria-describedby="seal-help"
@@ -94,7 +107,7 @@ export function CutScene({ onCut }: { onCut: Enter }) {
         <small id="seal-help">点印写祝福</small>
       </button>
     </div>
-    <div className="start-cut"><Scissors aria-hidden="true" />轻点画面，随心剪一张</div>
+    <div className="start-cut"><Scissors aria-hidden="true" /><span>轻点画面，</span><span>随心剪一张</span></div>
     {resume && <a className="resume-cut" href="#cut-free">继续上次</a>}
   </section>
 }

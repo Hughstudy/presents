@@ -5,11 +5,11 @@ import { drawSheet, flatten, middle, papers, tilt } from './cut-paper.js'
 import {
   blank, difference, necks, outline, parts, place, shapes, side, snip, touches, whole,
 } from './cut-sheet.js'
-import { $, $$, stage } from './cut-stage.js'
+import { $, $$, guard, guarded, stage } from './cut-stage.js'
 import { suggest } from './cut-suggest.js'
 import { takeBloom, turnLimit } from './cut-bloom.js'
 import { biggest, key, readDraft, smallest } from './cut-draft.js'
-import { drawTable, drawWindow, printShadow, shadows } from './cut-window.js'
+import { drawTable, drawWindow, shadows } from './cut-window.js'
 import './cut-free.css'
 
 const zoom = 1.15
@@ -101,7 +101,6 @@ const table = stage({
   promise: '',
   letter: () => ({ kind: 'free', paper: color, steps, shadow }),
   shadow: () => shadows[shadow],
-  printShadow,
   reset,
   changed() {
     if (table.mode !== 'turn') lift?.cancel()
@@ -121,9 +120,7 @@ $('#shadows').insertAdjacentHTML('afterend', '<p id="keep"></p>')
 const { sign } = table
 
 // Lift the flower from the writing paper before the first fold.
-$('#back').insertAdjacentHTML('beforebegin',
-  '<div class="note-return"><button id="note-refold">折回去再剪</button></div>')
-$('.note-return').prepend($('#back'))
+$('.note-return').insertAdjacentHTML('beforeend', '<button id="note-refold">折回去再剪</button>')
 $('#note-refold').onclick = () => {
   const flower = $('.table > canvas:not([id])')
   if (table.reduced || !flower.animate) return table.turn(false)
@@ -429,9 +426,7 @@ function cut() {
   offered = spare().length > 0
   changed(offered ? split() : group ? `剪下了 ${cuts.length} 处` : '剪下了' + shapes[cuts[0][0]].name, before)
   // A second tap that comes too soon must not open the sheet.
-  const go = $('#go')
-  go.setAttribute('aria-disabled', 'true')
-  setTimeout(() => go.removeAttribute('aria-disabled'), 350)
+  guard($('#go'), 620)
 }
 const split = () => `剪成了 ${spare().length + 1} 块，留下大的。点另一块可换。`
 // Fallen parts that are big enough to be worth keeping.
@@ -476,7 +471,7 @@ function fall(before) {
 
 $('#go').onclick = () => {
   if (waiting) return cut()
-  if ($('#go').hasAttribute('aria-disabled')) return
+  if (guarded($('#go'))) return
   // The warning always comes first, even if the sheet is opened at once.
   if (!thin && look()) return
   table.turn(true)
@@ -524,7 +519,7 @@ function scene() {
   document.documentElement.dataset.at = root.dataset.at = hangs ? 'window' : 'table'
   $$('[data-shadow]').forEach((b, i) => b.setAttribute('aria-pressed', String(i === shadow)))
   clearTimeout(later)
-  if (mode === 'note' || mode === 'sign' || mode === 'preview') return
+  if (mode === 'note' || mode === 'preview') return
   const [now, next] = hangs ? [hang, lay] : [lay, hang]
   now()
   if (mode !== 'turn') later = setTimeout(next, 400)
@@ -568,6 +563,7 @@ for (const b of $$('[data-shadow]')) b.onclick = () => {
   table.say('窗外换成了' + shadows[shadow].name)
   save()
   scene()
+  if (table.mode === 'open') table.relight()
 }
 
 // ---- The draft on this device ---------------------------------------------

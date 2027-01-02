@@ -87,6 +87,32 @@ test('music started at the foot of the home page is still shown as playing insid
   await expect(music).toHaveAttribute('aria-pressed', 'false')
 })
 
+test('the small round buttons of a calendar are easy to touch on a narrow phone', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.getByRole('button', { name: '做一本十五天祝福历' }).click()
+  const small = () => page.evaluate(() => Array.from(document.querySelectorAll('.how, .music, .my-books, .close'), b => b.getBoundingClientRect())
+    .filter(b => b.width && (b.width < 44 || b.height < 44 || b.left < 0 || b.right > innerWidth)).length)
+  await expect(page.locator('.close')).toBeVisible()
+  // The window grows while it opens.
+  await expect.poll(small).toBe(0)
+  await page.getByLabel('我的昵称').fill('阿南')
+  await page.getByRole('button', { name: '创建并邀请' }).click()
+  await page.getByRole('button', { name: '查看我的祝福历' }).click()
+  await expect(page.locator('.how')).toBeVisible()
+  await expect(page.locator('.music')).toBeVisible()
+  // Android WeChat enlarges text in this way.
+  for (const width of [320, 390]) for (const percent of [100, 150]) {
+    await page.setViewportSize({ width, height: 568 })
+    await page.evaluate(percent => document.documentElement.style.setProperty('-webkit-text-size-adjust', percent + '%'), percent)
+    expect(await small(), `${width} px, text ${percent} %`).toBe(0)
+    expect(await page.evaluate(() => {
+      const row = Array.from(document.querySelectorAll('nav button'), b => b.getBoundingClientRect())
+      return row.some((a, i) => row.slice(i + 1).some(b => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1))
+    }), 'overlap').toBe(false)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0)
+  }
+})
+
 test('the home page asks for one small thing, and the reader can say which line was theirs', async ({ page, visitor }) => {
   const title = '阿宁给你留了几句话'
   await expect(page.getByRole('button', { name: '做一本十五天祝福历' })).toBeVisible()

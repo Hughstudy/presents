@@ -61,6 +61,31 @@ test('an edge tap folds a fresh sheet, and the direct route restores the same bl
   expect(await pattern(sheet(page))).toBe(blank)
 })
 
+test('enlarged text leaves the sheet as it is, and the line below it whole', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'Only phones enlarge the text of a page')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  for (const size of [{ width: 320, height: 568 }, { width: 390, height: 664 }]) {
+    await page.setViewportSize(size)
+    await page.goto('./')
+    await expect(page.locator('.use-flower')).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+    // Everything that is written on the sheet, as seen from its flower.
+    const places = () => page.locator('.xuan-paper :is(h1 span, .use-flower span, .use-flower small)').evaluateAll(list => {
+      const { x, y } = document.querySelector('.xuan-paper canvas')!.getBoundingClientRect()
+      return list.flatMap(part => { const { left, top, right, bottom } = part.getBoundingClientRect(); return [left - x, top - y, right - x, bottom - y] })
+    })
+    const before = await places()
+    expect(before.length).toBe(16)
+    for (const percent of [125, 150]) {
+      // Android WeChat enlarges text in this way.
+      await page.evaluate(percent => document.documentElement.style.setProperty('-webkit-text-size-adjust', percent + '%'), percent)
+      await expect.poll(async () => Math.max(...(await places()).map((v, i) => Math.abs(v - before[i]))), `${size.width} px, text ${percent} %`).toBeLessThan(3)
+      const line = await page.locator('.start-cut').evaluate(line => Array.from(line.children, part => part.getBoundingClientRect()).every(b => b.left >= 0 && b.right <= innerWidth))
+      expect(line, `${size.width} px, text ${percent} %`).toBe(true)
+    }
+  }
+})
+
 test('the flower itself also starts a fresh sheet and its folding animation can be skipped', async ({ page, isMobile }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await page.goto('./')
@@ -87,7 +112,7 @@ test('choosing the displayed flower goes straight to a note and the maker can st
   if (isMobile) await choose(page).tap()
   else await choose(page).press('Enter')
   await expect(page).toHaveURL(/#cut-free$/)
-  await expect(page.locator('textarea')).toBeVisible()
+  await expect(page.locator('.writing textarea')).toBeVisible()
   await expect(page.locator('#board')).toBeHidden()
   expect(await pattern(sheet(page))).toBe(chosen)
   await page.locator('#back').click()
@@ -118,6 +143,35 @@ test('choosing the displayed flower goes straight to a note and the maker can st
   expect(edited.replaceAll('0', '').length).toBeLessThan(chosen.replaceAll('0', '').length)
 })
 
+test('a desk that got lost on the way brings the same flower on another try', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  // WeChat adds something like the first part to an address. The second is not ours to remove.
+  const query = '?from=singlemessage&again=2027'
+  await page.goto('./' + query)
+  const chosen = await pattern(flower(page))
+  const verse = (await home(page).locator('.xuan-paper h1 span').allTextContents()).join('，')
+  const desk = /\/cut-free[-\w]*\.js/
+  await page.route(desk, route => route.abort('connectionreset'))
+  await choose(page).click()
+  await expect(page.getByText('网络不稳，页面没能打开。')).toBeVisible()
+  await expect(page.locator('.paper-flight canvas')).toBeVisible()
+  await page.unroute(desk)
+  await page.getByRole('button', { name: '再试一次' }).click()
+  await expect(page.locator('.writing #edit-verse')).toHaveAttribute('data-verse', verse)
+  expect(await pattern(sheet(page))).toBe(chosen)
+  expect(new URL(page.url()).search).toBe(query)
+  // Back and Forward then work as they do without the detour.
+  const field = page.locator('.writing textarea')
+  await field.fill('外婆，新年好！')
+  await page.goBack()
+  await expect(choose(page)).toBeVisible()
+  await expect(page.getByRole('link', { name: '继续上次' })).toBeVisible()
+  expect(new URL(page.url()).search).toBe(query)
+  await page.goForward()
+  await expect(field).toHaveValue('外婆，新年好！')
+  expect(new URL(page.url()).search).toBe(query)
+})
+
 test.describe('with reduced motion', () => {
   test.use({ reducedMotion: 'reduce' })
 
@@ -145,9 +199,7 @@ test.describe('with reduced motion', () => {
     const verse = page.locator('.writing #edit-verse')
     await expect(verse).toHaveAttribute('data-verse', original)
     await page.locator('.table textarea').fill('一剪春风，寄给你。')
-    await page.locator('#fold-letter').click()
     await page.locator('#sign').fill('小满')
-    await page.locator('#unfold-letter').click()
     await page.locator('#note-refold').click()
     await expect(page.locator('#board')).toBeVisible()
     await page.locator('#go').click()
@@ -155,7 +207,6 @@ test.describe('with reduced motion', () => {
     await page.locator('#write').click()
     await expect(page.locator('.table textarea')).toHaveValue('一剪春风，寄给你。')
     await expect(verse).toHaveAttribute('data-verse', original)
-    await page.locator('#fold-letter').click()
     await expect(page.locator('#sign')).toHaveValue('小满')
   })
 
@@ -167,11 +218,10 @@ test.describe('with reduced motion', () => {
     await choose(page).click()
     const preview = page.locator('#print img')
     const paper = page.locator('.table')
-    const message = paper.locator('textarea'), name = page.locator('input#sign')
+    const message = paper.locator('.writing textarea'), name = page.locator('input#sign')
     await expect(paper.locator('canvas#stationery')).toBeVisible()
     await expect(sheet(page)).toBeVisible()
     await message.fill('新年好')
-    await page.locator('#fold-letter').click()
     await page.locator('#make').click()
     await expect(preview).toHaveJSProperty('naturalWidth', 1200)
     await expect(preview).toHaveAttribute('alt', '朱红窗花，宣纸上竖题' + original + '，窗影梅枝，新年好')
@@ -197,15 +247,22 @@ test.describe('with reduced motion', () => {
       type Mark = { text: string, font: string, x: number, y: number }
       const sheets = new WeakMap<HTMLCanvasElement, Mark[]>()
       const last = { marks: [] as Mark[] }
+      const marksOf = (canvas: HTMLCanvasElement) => sheets.get(canvas) ?? sheets.set(canvas, []).get(canvas)!
       const draw = CanvasRenderingContext2D.prototype.fillText
       CanvasRenderingContext2D.prototype.fillText = function (text, x, y, ...args) {
-        if (this.canvas.width === 1200) {
-          const p = new DOMPoint(x, y).matrixTransform(this.getTransform())
-          const marks = sheets.get(this.canvas) ?? []
-          marks.push({ text, font: this.font, x: p.x, y: p.y })
-          sheets.set(this.canvas, marks)
-        }
+        const p = new DOMPoint(x, y).matrixTransform(this.getTransform())
+        marksOf(this.canvas).push({ text, font: this.font, x: p.x, y: p.y })
         draw.call(this, text, x, y, ...args)
+      }
+      // The seal is printed on its own first, and then set on the sheet as a whole.
+      const lay = CanvasRenderingContext2D.prototype.drawImage
+      CanvasRenderingContext2D.prototype.drawImage = function (...args: unknown[]) {
+        const [from, x, y, w, h] = args as [HTMLCanvasElement, number, number, number, number]
+        if (args.length === 5 && this.canvas.width === 1200) for (const mark of sheets.get(from) ?? []) {
+          const p = new DOMPoint(x + mark.x / from.width * w, y + mark.y / from.height * h).matrixTransform(this.getTransform())
+          marksOf(this.canvas).push({ ...mark, x: p.x, y: p.y })
+        }
+        Reflect.apply(lay, this, args)
       }
       const encode = HTMLCanvasElement.prototype.toBlob
       HTMLCanvasElement.prototype.toBlob = function (...args) {
@@ -217,7 +274,6 @@ test.describe('with reduced motion', () => {
     const words = '春'.repeat(75) + '\n又一年。'
     const sign = '叶小满'
     await message.fill(words)
-    await page.locator('#fold-letter').click()
     await name.fill(sign)
     await expect(page.locator('canvas#stamp')).toBeVisible()
     await expect(name).toBeFocused()
@@ -261,7 +317,6 @@ test.describe('with reduced motion', () => {
     await page.locator('#edit').click()
     const longName = '北院小满'.repeat(5)
     await expect(message).toHaveValue(words)
-    await page.locator('#fold-letter').click()
     await expect(name).toHaveValue(sign)
     await name.fill(longName)
     await page.locator('#make').click()
@@ -272,7 +327,6 @@ test.describe('with reduced motion', () => {
     expect(groups.every(m => m.text.length <= 5)).toBe(true)
     expect(await height()).toBe(signedHeight)
     await page.locator('#edit').click()
-    await page.locator('#fold-letter').click()
     await name.fill('')
     await page.locator('#make').click()
     await expect(preview).toHaveJSProperty('naturalWidth', 1200)
@@ -310,8 +364,7 @@ test.describe('with reduced motion', () => {
     await expect(resume).toHaveCount(0)
     const original = await pattern(flower(page))
     await choose(page).click()
-    await page.locator('textarea').fill('愿你的窗前，四季有花。')
-    await page.locator('#fold-letter').click()
+    await page.locator('.writing textarea').fill('愿你的窗前，四季有花。')
     await page.locator('#sign').fill('小满')
     await page.locator('#make').click()
     await expect(page.locator('#print img')).toHaveAttribute('alt', /印章小满，窗影梅枝，愿你的窗前，四季有花。$/)
@@ -339,8 +392,7 @@ test.describe('with reduced motion', () => {
     expect(await draft(page)).toBe(saved)
     expect(await pattern(sheet(page))).toBe(original)
     await page.locator('#write').click()
-    await expect(page.locator('textarea')).toHaveValue('愿你的窗前，四季有花。')
-    await page.locator('#fold-letter').click()
+    await expect(page.locator('.writing textarea')).toHaveValue('愿你的窗前，四季有花。')
     await expect(page.locator('#sign')).toHaveValue('小满')
     await backHome.click()
     replace = true

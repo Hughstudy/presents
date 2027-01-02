@@ -1,18 +1,7 @@
-/* The full handwriting face is local to the desk and letter. No text is sent
-   away for font subsetting, including when editing a private greeting. */
-@font-face {
-  font-family: Ink;
-  font-display: swap;
-  src: url('@fontsource/ma-shan-zheng/files/ma-shan-zheng-chinese-simplified-400-normal.woff2') format('woff2');
-}
-@font-face {
-  font-family: Ink;
-  font-display: swap;
-  src: url('@fontsource/ma-shan-zheng/files/ma-shan-zheng-latin-400-normal.woff2') format('woff2');
-  unicode-range: U+0000-00FF;
-}
 main[data-mode=note] {
   --writing: Ink, "Kaiti SC", STKaiti, KaiTi, "Songti SC", serif;
+  /* The page scrolls where this is needed (uncover), in every browser alike. */
+  overflow-anchor: none;
 }
 main[data-mode=note] .bench .table {
   --u: .2cqw;
@@ -21,8 +10,9 @@ main[data-mode=note] .bench .table {
 }
 [data-mode=note] .table::before, [data-mode=note] #window { display: none; }
 #stationery { height: auto; pointer-events: none; }
+/* The flower lies on the sheet, also while that comes up below it. */
 [data-mode=note] .table > canvas:not([id]) {
-  position: absolute; width: calc(var(--flower-size) * var(--u)); height: auto;
+  position: absolute; z-index: 1; width: calc(var(--flower-size) * var(--u)); height: auto;
   top: calc(var(--flower-y) * var(--u)); left: calc(50% - var(--flower-size) * var(--u) / 2);
   pointer-events: none;
 }
@@ -53,28 +43,68 @@ main[data-mode=note] .bench .tools {
   margin: 0; padding: 0; width: 100%; box-shadow: none; background: none;
 }
 [data-mode=note] #status:empty { display: none; }
-[data-mode=note] .note {
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center; gap: 4px 18px; font: 400 19px/1.35 var(--writing);
+[data-mode=note] .note { grid-template-columns: minmax(0, 1fr); gap: 4px; font: 400 19px/1.35 var(--writing); }
+/* Nothing in this row may change its height while somebody is writing. */
+.note .strip { flex-wrap: nowrap; gap: 8px; white-space: nowrap; }
+/* Where the hint does not fit, as with enlarged text, it wraps out of sight. */
+.note #name-hint {
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: center;
+  flex: 1 1 0; min-width: 0; height: 30px; overflow: hidden; font: 400 15px/1.3 var(--writing); color: #6b4a35;
 }
-.note :is(#lines, #validation, .note-return, #back) { grid-column: 1 / -1; }
-.note #fold-letter {
-  grid-row: 1; grid-column: 2; border-radius: 5px;
-  padding-inline: 1em; font: 400 20px/1.3 var(--writing); letter-spacing: .06em;
+#name-hint::before { content: ''; height: 30px; width: 1px; }
+/* With enlarged text the button takes a line of its own, and the name stays whole. */
+.sign-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; font-size: 20px; }
+.signature-line { position: relative; flex: 1000 1 8.2em; }
+#sign {
+  display: block; width: 100%; min-height: 48px; padding: 4px 54px 4px 4px;
+  border: 0; border-bottom: 1px solid #9d6a44; border-radius: 0; background: none;
+  font: 400 20px/1.35 var(--writing); color: #5c2119;
 }
-.note #fold-letter:not(:disabled) { background: var(--red); }
-.note .strip { gap: 0; }
+#sign::placeholder { font-size: 18px; color: #835942; opacity: 1; }
+#sign:focus { outline: 0; border-color: #9a231c; box-shadow: 0 1px #9a231c; }
+#stamp { position: absolute; right: 0; top: 1px; width: 46px; height: 46px; pointer-events: none; }
+.note #make {
+  flex: 1 0 auto; width: auto; padding-inline: .9em; border-radius: 5px;
+  font: 400 20px/1.3 var(--writing); letter-spacing: .06em;
+}
+.note #make:not(:disabled) { background: #9d2d1d; color: #fffaec; }
+.note #make:not(:disabled):hover { background: #852115; }
+.note #seal-status { font: 400 17px/1.3 var(--writing); color: #7c2e1a; }
+.note #seal-status:empty { display: none; }
+/* The same seal shows faintly where it will sign. */
+#inside-mark {
+  position: absolute; width: 20%; height: auto; left: 20.6%; top: calc(141 * var(--u));
+  opacity: .3; transition: opacity .5s; pointer-events: none;
+}
+.signed #inside-mark { opacity: 1; }
 .note #pick, .note #lines button { font: 400 19px/1.45 var(--writing); }
 .note #pick { color: #752717; }
-.note output { font: 400 16px/1.3 var(--writing); }
-.note .note-return { justify-content: center; gap: 4px 16px; }
+.note output { font: 400 16px/1.3 var(--writing); min-width: 3.3em; text-align: right; }
+.note-return { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; font: 400 19px/1.35 var(--writing); }
 .note #validation { font: 400 17px/1.3 var(--writing); }
 [data-mode=note] #status { font: 400 17px/1.5 var(--writing); }
 @media (max-width: 799px) and (min-height: 541px), (max-width: 549px) {
   [data-mode=note] .intro { grid-row: 3; }
   [data-mode=note] .intro h1 { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
-  [data-mode=note] .intro #hint { font: 400 16px/1.4 var(--writing); color: #70523e; }
-  [data-mode=note] .bench { gap: 8px; }
+  [data-mode=note] .intro #hint { font: 400 16px/1.4 var(--writing); color: #634630; }
+  /* The row with the main button stays within reach, and the suggested lines
+     open above it. The links that follow wait at the end of the page. */
+  [data-mode=note] .bench { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+  main[data-mode=note] .bench .tools { display: contents; }
+  [data-mode=note] .intro { order: 1; }
+  [data-mode=note] .note {
+    display: flex; flex-direction: column; max-height: 100vh; max-height: 100svh;
+    position: sticky; bottom: 0; z-index: 2;
+    margin-inline: -16px; padding: 8px 16px calc(8px + env(safe-area-inset-bottom, 0px));
+    background: var(--desk); box-shadow: 0 -1px #fff6e4b3, 0 -2px 2px #6e492b2e, 0 -9px 12px -8px #6e492b66;
+  }
+  /* The sheet has no mat here, so it starts where that would. */
+  main[data-mode=note] .bench .table { margin-top: calc(-30 * var(--u)); }
+  .note > * { flex: none; }
+  .note #lines {
+    order: -1; flex: 0 1 auto; grid-auto-rows: max-content;
+    max-height: 40vh; max-height: 40svh; overflow-y: auto; overscroll-behavior: contain;
+  }
 }
 @media (min-width: 800px), (min-width: 550px) and (max-height: 540px) {
   main[data-mode=note] .bench .table { max-width: clamp(300px, 51svh, 496px); }
@@ -83,8 +113,9 @@ main[data-mode=note] .bench .tools {
   [data-mode=note] .note-return { justify-content: flex-start; }
 }
 @media (max-width: 370px) {
-  .note #fold-letter { font-size: 18px; padding-inline: .65em; }
-  .note .strip { justify-content: flex-start; }
+  .note #make { font-size: 18px; padding-inline: .65em; }
+  .note #name-hint { font-size: 14px; }
+  .sign-row { gap: 8px 10px; }
 }
 
 /* Only the editor shows the small margin note beside the two columns. */
@@ -101,7 +132,7 @@ main[data-mode=note] .bench .tools {
 #edit-verse:hover span { color: #b02816; }
 #verse-picker {
   padding: 0; border: 0; border-radius: 5px; width: min(92vw, 390px); max-height: 90svh;
-  background: url('./art/fibers.svg'), #fff9ed; color: #3c281c; text-align: left;
+  background: var(--fiber), #fff9ed; color: #3c281c; text-align: left;
   box-shadow: 0 16px 68px #31160242; font: 400 20px/1.45 var(--writing);
 }
 #verse-picker::backdrop { background: #25140762; }
@@ -129,3 +160,26 @@ main[data-mode=note] .bench .tools {
 @media (max-width: 560px) {
   #verse-picker { margin: auto auto max(12px, env(safe-area-inset-bottom)); }
 }
+
+/* The seal is cut, signs the open sheet and closes the folded one. Only what
+   it has touched carries its print. */
+.sealing-scene, .sealing-scene canvas { position: absolute; top: 0; left: 0; z-index: 11; pointer-events: none; will-change: transform; }
+.sealing-note {
+  position: fixed; inset: auto 0 0; z-index: 12; display: grid; justify-items: center; gap: 4px;
+  padding: 18px 16px calc(14px + env(safe-area-inset-bottom, 0px));
+}
+.sealing-note::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; transition: opacity .7s;
+  background: linear-gradient(to top, var(--desk) 80%, transparent);
+}
+:is([data-sealing=fold], [data-sealing=close]) .sealing-note::before { opacity: 0; }
+.sealing-note p { color: #672418; font: 400 26px/1.4 Brush, Ink, KaiTi, serif; letter-spacing: .12em; }
+.sealing-note button { color: #73271a; font: 400 18px/1.3 Brush, KaiTi, serif; }
+@media (min-width: 800px), (min-width: 550px) and (max-height: 540px) {
+  .sealing-note { inset: 0 max(16px, 50vw - 500px) 0 auto; width: min(38%, 382px); align-content: center; }
+  .sealing-note::before { display: none; }
+}
+[data-sealing] :is(#edit-verse, .intro, .preview) { visibility: hidden; }
+[data-sealing] #inside-mark { transition: none; }
+[data-sealing]:not(.signed) #inside-mark,
+[data-sealing]:not(.sealed) .packet :is(.seal-print, .paper-band canvas) { opacity: 0; }

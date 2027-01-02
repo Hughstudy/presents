@@ -278,14 +278,14 @@ function App() {
 const app = createRoot(document.getElementById('root')!)
 app.render(<App />)
 
-async function openCut() {
-  history.pushState(null, '', '#cut-free')
+// carryBloom() has already put the desk's address and the flower into the history.
+function openCut() {
   stopMusic()
   app.unmount()
-  try {
-    await import('../gift/cut-free.js')
-  } catch {
-    // A deployment may have replaced the lazy chunk since the page opened.
-    location.reload()
-  }
+  return window.onItsWay(import('../gift/cut-free.js'))
+}
+
+declare global {
+  // In index.html.
+  interface Window { onItsWay(page: Promise<unknown>): Promise<void> }
 }

@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { middle, tilt } from '../gift/cut-paper.js'
+import { faceArrived } from './cut-tools.ts'
 
 test.use({ reducedMotion: 'reduce' })
 
@@ -161,10 +162,9 @@ test('every control is easy to touch at 320 px and with large text', async ({ pa
   expect(await extra()).toBeLessThanOrEqual(1)
   await press('#write')
   await check('note')
-  await page.locator('textarea').fill('想你')
-  await press('#fold-letter')
-  await expect(page.locator('#sign')).toBeVisible()
-  await check('sign')
+  await page.locator('.writing textarea').fill('想你')
+  await page.locator('#sign').fill('欧阳小满')
+  await check('signed')
   await press('#make')
   await expect(page.locator('#picture-view summary')).toBeVisible()
   await check('sealed')
@@ -370,7 +370,7 @@ test('leaving keeps the flower and the words, and another sheet clears them', as
   await press('#go')
   await press('#write')
   const verse = await defaultVerse(page)
-  await page.locator('textarea').fill('给你的窗')
+  await page.locator('.writing textarea').fill('给你的窗')
   await press('#back')
   const open = await board()
   // Back from a finished flower, the way it was lost before.
@@ -380,9 +380,8 @@ test('leaving keeps the flower and the words, and another sheet clears them', as
   await expect(page.locator('h1').first()).toHaveText('你的窗花，开了')
   expect(await board()).toBe(open)
   await press('#write')
-  await expect(page.locator('textarea')).toHaveValue('给你的窗')
+  await expect(page.locator('.writing textarea')).toHaveValue('给你的窗')
   await expect(verseButton(page)).toHaveAttribute('data-verse', verse)
-  await press('#fold-letter')
   await press('#make')
   await expect(page.locator('#print img')).toHaveAttribute('alt', '青碧窗花，宣纸上竖题' + verse + '，窗影梅枝，给你的窗')
   page.once('dialog', d => d.accept())
@@ -447,12 +446,11 @@ test('choosing a verse saves it, while invalid or cancelled edits leave the choi
   await press('#write')
   await expect(edit).toHaveAttribute('data-verse', choice)
   await page.locator('.table textarea').fill('春日见')
-  await press('#fold-letter')
   await press('#make')
   await expect(page.locator('#print img')).toHaveAttribute('alt', '朱红窗花，宣纸上竖题' + choice + '，窗影梅枝，春日见')
 })
 
-test('the maker picks a shadow, writes on the paper and adds a name to the seal after folding', async ({ page, isMobile }) => {
+test('the maker picks a shadow, writes on the paper and signs beside it', async ({ page, isMobile }) => {
   const { press, tap, cut, draft, board } = await enter(page, isMobile)
   const shown = (id: string) => page.locator(id).evaluate((c: HTMLCanvasElement) => c.toDataURL())
   await tap(120, 60)
@@ -502,8 +500,13 @@ test('the maker picks a shadow, writes on the paper and adds a name to the seal 
   const name = page.locator('input#sign'), message = pageArt.locator('.writing textarea')
   await expect(paper).toBeVisible()
   await expect(pageArt.locator('#sign, #stamp')).toHaveCount(0)
-  await expect(name).toBeHidden()
-  await expect(page.locator('#stamp')).toBeHidden()
+  await expect(name).toBeEditable()
+  await expect(name).toHaveAttribute('maxlength', '20')
+  await expect(name).toHaveValue('')
+  // Without a name, a plum blossom is the seal and the sheet stays blank.
+  await expect(page.locator('canvas#stamp')).toBeVisible()
+  await expect(page.locator('#name-hint')).toHaveText('不署名，用梅花封口')
+  await expect(page.locator('#inside-mark')).toBeHidden()
   const area = (await paper.boundingBox())!
   await expect(message).toBeEditable()
   for (const field of [message, verseButton(page)]) {
@@ -514,34 +517,22 @@ test('the maker picks a shadow, writes on the paper and adds a name to the seal 
     expect(rect.y + rect.height).toBeLessThanOrEqual(area.y + area.height + 1)
   }
   await message.fill('窗外的猫也想你')
-  await press('#fold-letter')
-  await expect(page.locator('main')).toHaveAttribute('data-mode', 'sign')
-  await expect(message).toBeHidden()
-  await expect(name).toBeEditable()
-  await expect(name).toHaveAttribute('maxlength', '20')
-  await expect(name).toHaveValue('')
-  await expect(page.locator('canvas#stamp')).toBeVisible()
   await press('#make')
   const height = () => page.locator('#print img').evaluate((i: HTMLImageElement) => i.naturalHeight)
   await expect(page.locator('#print img')).toHaveAttribute('alt', inscription + '，窗影小猫，窗外的猫也想你')
   const plain = await height()
   await press('#edit')
   await expect(message).toHaveValue('窗外的猫也想你')
-  await press('#fold-letter')
   const unsignedSeal = await shown('#stamp')
   await name.fill('小满 给外婆')
   await expect.poll(() => shown('#stamp')).not.toBe(unsignedSeal)
-  await press('#unfold-letter')
-  await expect(message).toHaveValue('窗外的猫也想你')
-  await expect(verseButton(page)).toHaveAttribute('data-verse', verse)
-  await press('#fold-letter')
-  await expect(name).toHaveValue('小满 给外婆')
+  await expect(page.locator('#inside-mark')).toBeVisible()
+  await expect(page.locator('#name-hint')).toBeHidden()
   await page.reload()
   await expect(page.locator('#root')).toHaveAttribute('data-at', 'window')
   await expect(page.locator('#shadows [aria-pressed=true]')).toHaveText('小猫')
   await press('#write')
   await expect(verseButton(page)).toHaveAttribute('data-verse', verse)
-  await press('#fold-letter')
   await expect(name).toHaveValue('小满 给外婆')
   await press('#make')
   await expect(page.locator('#print img')).toHaveAttribute('alt', inscription + '，印章小满 给外婆，窗影小猫，窗外的猫也想你')
@@ -580,28 +571,28 @@ test('a draft that stops being saved is no longer promised', async ({ page, isMo
 test('a picture on its way is dropped when the name seal changes', async ({ page, isMobile }) => {
   await page.addInitScript(() => {
     const real = HTMLCanvasElement.prototype.toBlob
+    // First come, first served. The desk may draw the next picture ahead.
+    const waiting: (() => Promise<void>)[] = []
+    Reflect.set(window, 'waiting', waiting)
     HTMLCanvasElement.prototype.toBlob = function (done, ...args) {
       if (this.width !== 1200) return real.call(this, done, ...args)
-      Reflect.set(window, 'finish', () => new Promise<void>(resolve => {
-        Reflect.deleteProperty(window, 'finish')
-        real.call(this, blob => { done(blob); resolve() }, ...args)
-      }))
+      waiting.push(() => new Promise<void>(resolve => real.call(this, blob => { done(blob); resolve() }, ...args)))
     }
   })
+  const started = () => page.waitForFunction(() => Reflect.get(window, 'waiting').length)
   const finish = async () => {
-    await page.waitForFunction(() => typeof Reflect.get(window, 'finish') === 'function')
-    await page.evaluate(() => Reflect.get(window, 'finish')())
+    await started()
+    await page.evaluate(() => Reflect.get(window, 'waiting').shift()())
   }
   const { press, tap, cut } = await enter(page, isMobile)
   await tap(120, 60)
   await cut()
   await press('#go')
   await press('#write')
-  await page.locator('textarea').fill('想起你')
-  await press('#fold-letter')
+  await page.locator('.writing textarea').fill('想起你')
   await press('#make')
   await expect(page.locator('#make')).toBeDisabled()
-  await page.waitForFunction(() => typeof Reflect.get(window, 'finish') === 'function')
+  await started()
   await page.locator('#sign').fill('小满')
   await expect(page.locator('#make')).toBeEnabled()
   await expect(page.locator('#make')).toHaveText('盖印封信')
@@ -610,6 +601,104 @@ test('a picture on its way is dropped when the name seal changes', async ({ page
   await press('#make')
   await finish()
   await expect(page.locator('#print img')).toHaveAttribute('alt', /印章小满，窗影梅枝，想起你$/)
+})
+
+test('a picture that fails late does not spoil the next one', async ({ page, isMobile }) => {
+  await page.addInitScript(() => {
+    const real = HTMLCanvasElement.prototype.toBlob
+    const exports: ((fail: boolean) => void)[] = []
+    Reflect.set(window, 'exports', exports)
+    HTMLCanvasElement.prototype.toBlob = function (done, ...args) {
+      if (this.width !== 1200) return real.call(this, done, ...args)
+      exports.push(fail => fail ? done(null) : real.call(this, done, ...args))
+    }
+  })
+  const started = (n: number) => page.waitForFunction(n => Reflect.get(window, 'exports').length >= n, n)
+  const { press, tap, cut } = await enter(page, isMobile)
+  await tap(120, 60)
+  await cut()
+  await press('#go')
+  await press('#write')
+  await page.locator('.writing textarea').fill('第一封')
+  await press('#make')
+  await started(1)
+  await page.locator('.writing textarea').fill('第二封')
+  await press('#make')
+  await started(2)
+  await page.evaluate(() => {
+    const [first, second] = Reflect.get(window, 'exports')
+    first(true)
+    setTimeout(second, 100)
+  })
+  await expect(page.locator('#print img')).toHaveAttribute('alt', /第二封$/)
+  await expect(page.locator('#seal-status')).toHaveText('')
+  // The file behind 「保存成品图」 still exists.
+  expect(await page.locator('.image-actions [download]').evaluate((a: HTMLAnchorElement) =>
+    fetch(a.href).then(file => file.blob()).then(file => file.size, () => 0))).toBeGreaterThan(10_000)
+})
+
+test('the second tap of a double tap does not skip the animation that the first one starts', async ({ page, isMobile }) => {
+  const { press, tap, cut } = await enter(page, isMobile)
+  const main = page.locator('main')
+  const twice = async (button: Locator) => {
+    const { x, y, width, height } = (await button.boundingBox())!
+    for (const pause of [300, 0]) {
+      if (isMobile) await page.touchscreen.tap(x + width / 2, y + height / 2)
+      else await page.mouse.click(x + width / 2, y + height / 2)
+      await page.waitForTimeout(pause)
+    }
+  }
+  await tap(120, 60)
+  await cut()
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.waitForTimeout(400)
+  await twice(page.locator('#go'))
+  await expect(main).toHaveAttribute('data-mode', 'turn')
+  await press('#skip')
+  await expect(main).toHaveAttribute('data-mode', 'open')
+  await press('#write')
+  await page.locator('.writing textarea').fill('春日见')
+  await page.locator('.writing textarea').blur()
+  await page.locator('#make').scrollIntoViewIfNeeded()
+  // The desk draws the picture in the pause before the tap.
+  await page.waitForTimeout(2000)
+  await twice(page.locator('#make'))
+  await expect(main).toHaveAttribute('data-sealing', 'carve')
+  // Nor does the second tap on 跳过动画 meet the buttons that follow.
+  const skip = page.locator('.sealing-note button')
+  await expect(skip).not.toHaveAttribute('aria-disabled')
+  let asked = false
+  page.on('dialog', dialog => { asked = true; return dialog.dismiss() })
+  await twice(skip)
+  await page.waitForTimeout(600)
+  await expect(main).toHaveAttribute('data-mode', 'preview')
+  expect(asked).toBe(false)
+})
+
+test('an animation that was broken off does not shorten the pause before the next one can be skipped', async ({ page, isMobile }) => {
+  const { press, tap, cut } = await enter(page, isMobile)
+  const main = page.locator('main')
+  await tap(120, 60)
+  await cut()
+  await page.waitForTimeout(400)
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await press('#go')
+  await expect(main).toHaveAttribute('data-mode', 'turn')
+  await page.waitForTimeout(450)
+  await press('#motion')
+  await expect(main).toHaveAttribute('data-mode', 'open')
+  await press('#motion')
+  // One call, so that a slow test machine cannot use up the time in between.
+  const early = await page.evaluate(async () => {
+    const [main, refold, skip] = ['main', '#refold', '#skip'].map(s => document.querySelector<HTMLElement>(s)!)
+    refold.click()
+    await new Promise(done => setTimeout(done, 550))
+    skip.click()
+    return main.dataset.mode
+  })
+  expect(early).toBe('turn')
+  await press('#skip')
+  await expect(main).toHaveAttribute('data-mode', 'cut')
 })
 
 test('the slow unfolding can be skipped and lands on the same sheet, and the picture stays on the device', async ({ page, isMobile }) => {
@@ -630,12 +719,11 @@ test('the slow unfolding can be skipped and lands on the same sheet, and the pic
   await press('#skip')
   expect(await board()).toBe(still)
 
+  await faceArrived(page)
   const network: string[] = []
   page.on('request', r => { if (/^https?:/.test(r.url())) network.push(r.url()) })
   await press('#write')
-  await page.locator('textarea').fill('想起你')
-  await press('#fold-letter')
-  await expect(page.locator('main')).toHaveAttribute('data-mode', 'sign', { timeout: 8000 })
+  await page.locator('.writing textarea').fill('想起你')
   await press('#make')
   await expect(page.locator('main')).toHaveAttribute('data-mode', 'preview', { timeout: 8000 })
   await expect(page.locator('#print img')).toHaveJSProperty('naturalWidth', 1200)

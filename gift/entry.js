@@ -1,5 +1,3 @@
-import './paper.css'
-
 // The former standalone gallery now opens the same calendar list.
 if (location.hash === '#little') {
   history.replaceState({ showLetters: true }, '', location.pathname)
@@ -23,18 +21,19 @@ window.addEventListener('hashchange', (event) => {
     location.reload()
   }
 })
+// onItsWay() is in index.html.
 if (location.hash.startsWith('#cut-letter=')) {
-  import('./cut-receive.js')
+  onItsWay(import('./cut-receive.js'))
 } else if (location.hash === '#cut-free') {
-  import('./cut-free.js')
+  onItsWay(import('./cut-free.js'))
 } else if (cut) {
-  import('./cut.js')
+  onItsWay(import('./cut.js'))
 } else if (fold) {
-  import('./fold.js')
+  onItsWay(import('./fold.js'))
 } else if (gift) {
   // The letter app sets the title itself: the sender's name on a received letter.
   document.getElementById('root').id = 'app'
-  import('./app.js')
+  onItsWay(import('./app.js'))
 } else {
-  import('../src/main.tsx')
+  onItsWay(import('../src/main.tsx'))
 }

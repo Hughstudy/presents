@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
+import { faceArrived } from './cut-tools.ts'
 
 test.use({ reducedMotion: 'reduce' })
 
@@ -79,6 +80,7 @@ test('recut, restore, undo and refold keep the actual holes through a full turn 
 
 test('two cuts with identical words give different offline PNGs, with all 80 characters in bounds', async ({ page, isMobile }) => {
   const play = await enter(page, isMobile)
+  await faceArrived(page)
   const before = await page.context().storageState()
   const network: string[] = []
   page.on('request', r => { if (/^https?:/.test(r.url())) network.push(r.url()) })
@@ -124,12 +126,11 @@ test('two cuts with identical words give different offline PNGs, with all 80 cha
   await expect(verse).toHaveAttribute('data-verse', /^.{5}，.{5}$/u)
   const original = (await verse.getAttribute('data-verse'))!
   await field.fill(words + '长')
-  await expect(page.locator('#fold-letter')).toBeDisabled()
+  await expect(page.locator('#make')).toBeDisabled()
   await field.fill(words)
 
   async function save() {
-    await expect(page.locator('#fold-letter')).toBeEnabled()
-    await play('#fold-letter')
+    await expect(page.locator('#make')).toBeEnabled()
     await expect(page.locator('#sign')).toBeVisible()
     await expect(page.locator('#sign')).toHaveValue('')
     await play('#make')
@@ -174,16 +175,16 @@ test('two cuts with identical words give different offline PNGs, with all 80 cha
 test('a failed or stale export and cancelled file share keep the draft available', async ({ page, isMobile }) => {
   const play = await enter(page, isMobile)
   const shares = await page.evaluateHandle(() => {
+    // The desk also draws a picture ahead, in a pause. So the steps of this
+    // test decide how an export ends, not the number of attempts.
     const encode = HTMLCanvasElement.prototype.toBlob
-    let attempt = 0
+    let exporting = 'fails'
+    window.addEventListener('exporting', event => { exporting = (event as CustomEvent<string>).detail })
     HTMLCanvasElement.prototype.toBlob = function (done, ...args) {
-      if (++attempt === 1) return done(null)
-      if (attempt === 2) {
-        Reflect.set(window, 'pendingExport', true)
-        window.addEventListener('release', () => done(new Blob(['stale'])), { once: true })
-        return
-      }
-      encode.call(this, done, ...args)
+      if (exporting === 'fails') return done(null)
+      if (exporting === 'works') return encode.call(this, done, ...args)
+      Reflect.set(window, 'pendingExport', true)
+      window.addEventListener('release', () => done(new Blob(['stale'])), { once: true })
     }
     const files: string[][] = []
     Object.defineProperties(navigator, {
@@ -195,16 +196,15 @@ test('a failed or stale export and cancelled file share keep the draft available
     })
     return files
   })
+  const exporting = (how: string) => page.evaluate(how => window.dispatchEvent(new CustomEvent('exporting', { detail: how })), how)
   await play('[data-paper="1"]')
   await play('[data-site="2"]')
   await play('#open')
   await play('#write')
-  await expect(page.locator('#fold-letter')).toBeDisabled()
+  await expect(page.locator('#make')).toBeDisabled()
   const name = page.locator('input#sign')
   await expect(page.locator('.table')).toHaveCount(1)
   await expect(page.locator('.table > canvas:not([id])')).toBeVisible()
-  await expect(name).toBeHidden()
-  await expect(page.locator('#make')).toBeHidden()
   const verse = page.locator('.writing #edit-verse')
   await expect(verse).toHaveAccessibleName('编辑题词')
   await play('#edit-verse')
@@ -215,20 +215,19 @@ test('a failed or stale export and cancelled file share keep the draft available
   await expect(verse).toHaveAttribute('data-verse', custom)
   await play('#pick')
   await play('#lines button:first-child')
-  await play('#fold-letter')
   await expect(name).toBeVisible()
   await expect(name).toBeEditable()
   await play('#make')
   await expect(page.locator('#seal-status')).toBeVisible()
   await expect(page.locator('#seal-status')).toContainText('请重试')
+  await exporting('waits')
   await play('#make')
   await page.waitForFunction(() => Reflect.get(window, 'pendingExport'))
-  await play('#unfold-letter')
   const words = '沿窗外的光，想起你。'
   await page.locator('.table textarea').fill(words)
+  await exporting('works')
   await page.evaluate(() => window.dispatchEvent(new Event('release')))
   await expect(page.locator('[download]')).not.toHaveAttribute('href')
-  await play('#fold-letter')
   await play('#make')
   const inscription = '青碧窗花，宣纸上竖题' + custom + '，'
   await expect(page.locator('#print img')).toHaveAttribute('alt', inscription + words)
@@ -238,17 +237,14 @@ test('a failed or stale export and cancelled file share keep the draft available
   await expect(page.locator('#share-status')).toContainText('请保存图片')
   expect(await shares.jsonValue()).toEqual([['files', 'image/png'], ['files', 'image/png']])
   await play('#edit')
-  await expect(page.locator('textarea')).toHaveValue(words)
+  await expect(page.locator('.writing textarea')).toHaveValue(words)
   await expect(page.locator('#print img')).toHaveCount(0)
   await expect(page.locator('[download]')).not.toHaveAttribute('href')
-  await play('#fold-letter')
   await name.fill('小满')
-  await play('#unfold-letter')
-  await expect(page.locator('.table textarea')).toHaveValue(words)
   await play('#back')
   await play('#write')
   await expect(verse).toHaveAttribute('data-verse', custom)
-  await play('#fold-letter')
+  await expect(page.locator('.table textarea')).toHaveValue(words)
   await expect(name).toHaveValue('小满')
   await play('#make')
   await expect(page.locator('#print img')).toHaveAttribute('alt', inscription + '印章小满，' + words)

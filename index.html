@@ -10,9 +10,61 @@
     <meta property="og:title" content="岁岁有你 · 剪窗花" />
     <meta property="og:description" content="一纸裁春色，一剪寄相思。剪一朵窗花，送给心里的人。" />
     <title>岁岁有你 · 剪窗花</title>
+    <style>
+      /* In this file, because a style sheet on its way would keep even the message below from showing. */
+      @import '/gift/paper.css';
+      #root:empty, #app:empty { position: fixed; inset: 0; background: #f8efde; }
+      /* Above the flower that flies to the desk. */
+      .on-its-way {
+        position: fixed; z-index: 1001; inset: min(80%, 100% - 100px) 0 auto; display: grid; justify-items: center; gap: 12px;
+        color: #6d2f20; font: 18px/1.5 system-ui, sans-serif; text-align: center;
+      }
+      .on-its-way > * { margin: 0; color: inherit; font: inherit; }
+      .on-its-way button { min-height: 48px; padding: 0 1.4em; border: 1px solid #a3583c; border-radius: 6px; background: none; }
+      .on-its-way > [hidden] { display: none; }
+    </style>
   </head>
   <body>
     <div id="root"></div>
+    <div class="on-its-way" role="status">
+      <p hidden>正在打开，请稍等…</p>
+      <button type="button" onclick="tryAgain()" hidden>再试一次</button>
+    </div>
+    <script>
+      // tryAgain() adds a mark of its own to the address. It has to go, or Back leaves the page standing.
+      const query = location.search.replace(/[?&]_retry=\d{13}$/, '')
+      if (query !== location.search) history.replaceState(history.state, '', location.pathname + query + location.hash)
+      const note = document.querySelector('.on-its-way'), [message, again] = note.children
+      let waiting = []
+      // Says so if a page takes long to come, and at once if it got lost.
+      function onItsWay(page) {
+        if (!waiting.length) {
+          document.body.append(note)
+          waiting = [setTimeout(() => { message.hidden = false }, 1500), setTimeout(() => { again.hidden = false }, 8000)]
+        }
+        return page && page.then(() => {
+          for (const timer of waiting.splice(0)) clearTimeout(timer)
+          message.hidden = again.hidden = true
+          note.remove()
+        }, lost)
+      }
+      function lost(error) {
+        console.error(error)
+        message.textContent = '网络不稳，页面没能打开。'
+        message.hidden = again.hidden = false
+        // Nothing comes any more, so what the last page shows can stay.
+        return new Promise(() => {})
+      }
+      function tryAgain() {
+        // WebKit keeps a preload that failed, even after a reload, until the page asks for the file in another way.
+        for (const link of document.querySelectorAll('link[rel=modulepreload]')) fetch(link.href).catch(() => {})
+        // With a new address, because WeChat can answer a reload with its old copy of this page.
+        history.replaceState(history.state, '', query + (query ? '&' : '?') + '_retry=' + Date.now() + location.hash)
+        location.reload()
+      }
+      onItsWay()
+      addEventListener('error', event => { if (event.target.tagName === 'SCRIPT') lost(event) }, true)
+    </script>
     <script type="module" src="/gift/entry.js"></script>
   </body>
 </html>

@@ -60,17 +60,19 @@ const blooms = centers.flatMap(center => rims.map(rim => [...center, ...rim]))
 // full resolution even on a phone with a high device pixel ratio.
 export const turnLimit = () => matchMedia('(max-width: 480px)').matches ? 392 : 560
 
-// A one-use handoff within this tab. An empty list means fresh paper,
-// whereas a direct visit to the editor can restore the local draft.
-let arriving
-export function carryBloom(cuts, lead, verse) {
-  arriving = { cuts, lead, verse }
+// Goes to the desk with a flower and a couplet. No cuts mean fresh paper,
+// whereas a direct visit to the desk can restore the local draft. The history
+// entry keeps both, in case the desk only arrives after a reload.
+let lead = 0
+export function carryBloom(cuts, verse, landing = 0) {
+  lead = landing
+  history.pushState({ bloom: { cuts, verse } }, '', '#cut-free')
 }
 
 export function takeBloom() {
-  const bloom = arriving
-  arriving = undefined
-  return bloom
+  const bloom = history.state?.bloom
+  if (bloom) history.replaceState(null, '')
+  return bloom && { ...bloom, lead }
 }
 
 /**

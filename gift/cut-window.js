@@ -161,7 +161,7 @@ function soften(c, mask, { scale, color, blur, mode = 'source-over' }) {
   c.restore()
 }
 
-function dice(seed) {
+export function dice(seed) {
   return () => {
     seed = seed * 16807 % 2147483647
     return seed / 2147483647
@@ -242,16 +242,16 @@ export function drawWindow(c, view, shadow, scale) {
   for (const bar of [[0, 0, w, frame], [0, 0, frame, h], [w - frame, 0, w, h], [0, h - frame, w, h]]) wood(c, bar)
 }
 
-/** The table in the morning sun, which falls through the same window. */
-export function drawTable(c, w, h, board, shadow, scale) {
-  const plank = c.createLinearGradient(0, 0, w * .5, h)
+// `long` is the length that the boards are made for. They can go on below it.
+function planks(c, w, h, long = h) {
+  const plank = c.createLinearGradient(0, 0, w * .5, long)
   plank.addColorStop(0, '#e6c08c')
   plank.addColorStop(.55, '#d9ae76')
   plank.addColorStop(1, '#cfa069')
   c.fillStyle = plank
   c.fillRect(0, 0, w, h)
   const next = dice(7)
-  const wide = Math.max(120, h / 6)
+  const wide = Math.max(120, long / 6)
   for (let top = 0; top < h; top += wide) {
     c.fillStyle = ['#ffffff12', '#8a55240f', '#ffffff08'][Math.floor(next() * 3)]
     c.fillRect(0, top, w, wide)
@@ -269,18 +269,28 @@ export function drawTable(c, w, h, board, shadow, scale) {
     c.fillStyle = '#fff3d54d'
     c.fillRect(0, top + wide, w, 1)
   }
+}
 
-  // The light is a window lying on the table. Its bars, and whatever stands
-  // outside, are missing from it.
+// The light is a window lying on the table, without its bars.
+function panes({ x, y, size }, tall = 1.72) {
+  const view = { w: size * 1.3, h: size * tall, board: { x: size * .15, y: size * .1, size }, frame: 0 }
+  return m => {
+    m.save()
+    m.transform(1, .1, -.3, 1, x + size * .16, y - size * .34)
+    m.fillRect(0, 0, view.w, view.h)
+    m.globalCompositeOperation = 'destination-out'
+    for (const [a, b, d, e] of bars(view)) m.fillRect(a - 2, b - 2, d - a + 4, e - b + 4)
+    m.restore()
+  }
+}
+
+/** The table in the morning sun, which falls through the same window. */
+export function drawTable(c, w, h, board, shadow, scale) {
+  planks(c, w, h)
   const { x, y, size } = board, [mask, m] = cover(w, h)
-  const view = { w: size * 1.3, h: size * 1.72, board: { x: size * .15, y: size * .1, size }, frame: 0 }
-  m.save()
-  m.transform(1, .1, -.3, 1, x + size * .16, y - size * .34)
-  m.fillRect(0, 0, view.w, view.h)
-  m.globalCompositeOperation = 'destination-out'
-  for (const [a, b, d, e] of bars(view)) m.fillRect(a - 2, b - 2, d - a + 4, e - b + 4)
-  m.restore()
-  // The folded paper leaves the lower left of the board free.
+  panes(board)(m)
+  // Whatever stands outside is missing from the light. The folded paper
+  // leaves the lower left of the board free.
   m.globalCompositeOperation = 'destination-out'
   m.transform(1, .1, -.3, 1, x + size * .56, y + size * .96)
   m.scale(size / 340, size / 340)
@@ -296,6 +306,34 @@ export function drawTable(c, w, h, board, shadow, scale) {
     m.fillRect(-over, -over, w + 2 * over, y + size * .16 + over)
   }
   soften(c, mask, { scale, color: '#fff4d9a8', blur: 5 })
+}
+
+/**
+ * The same table in paler wood, for a letter that is written, folded and read
+ * on it. Nothing there may draw the eye from the words: the bars of the window
+ * are hardly seen, and only the chosen shadow keeps its shape.
+ */
+export function drawDesk(c, { w, h, long }, board, foot, shadow, scale) {
+  planks(c, w, h, long)
+  c.fillStyle = '#fbf2e0a8'
+  c.fillRect(0, 0, w, h)
+  // All that the window does not light is a little darker.
+  const shade = document.createElement('canvas'), dense = .5
+  shade.width = Math.ceil(w * dense)
+  shade.height = Math.ceil(h * dense)
+  const s = shade.getContext('2d'), [light, l] = cover(w, h)
+  s.scale(dense, dense)
+  s.fillStyle = '#7d4f2412'
+  s.fillRect(0, 0, w, h)
+  panes(board, Math.max(1.72, h / board.size + .7))(l)
+  soften(s, light, { scale: dense, color: '#000', blur: 12, mode: 'destination-out' })
+  c.drawImage(shade, 0, 0, w, h)
+  if (!shadow) return
+  const [shape, m] = cover(w, h)
+  m.transform(1, .1, -.3, 1, foot.x, foot.y)
+  m.scale(board.size / 340, board.size / 340)
+  shadow.draw(m)
+  soften(c, shape, { scale, color: '#7d4f241a', blur: 6 })
 }
 
 // The gift keeps the chosen silhouette in the margin, without the window frame.
