@@ -6,7 +6,7 @@ import { lettered, lettering, wholeFace } from './cut-ink.js'
 import { encodePrint, writingDesk } from './cut-print.js'
 import { dispatch, setupDelivery } from './cut-send.js'
 import { sealLetter } from './cut-sealing.js'
-import { foldSheet, impress } from './cut-envelope.js'
+import { folding, impress } from './cut-envelope.js'
 import { giftDescription, reprint, wordsOf } from './cut-reprint.js'
 import { problem } from '../mini/fold/work.js'
 import { decoration } from './cut-paper.js'
@@ -60,6 +60,7 @@ export function stage(game) {
           <span aria-hidden="true">改题词</span>
         </button>
         <span id="verse-now" class="visually-hidden" aria-live="polite"></span>
+        <canvas id="inside-mark" width="300" height="300" aria-hidden="true" hidden></canvas>
         <textarea aria-label="想送给 TA 的话" aria-describedby="validation" placeholder="轻点这里，写下祝福" rows="1" autocomplete="off" spellcheck="false"></textarea>
       </div>
     </div>
@@ -74,16 +75,26 @@ export function stage(game) {
       </div>
       <div class="note">
         <div class="strip"><button id="pick" aria-expanded="false" aria-controls="lines">挑一句</button>
+          <span id="name-hint">不署名，用梅花封口</span>
           <output></output></div>
         <div id="lines" hidden>${suggestions.map(s => `<button>${s}</button>`).join('')}</div>
         <p role="alert" id="validation"></p>
-        <button id="fold-letter" class="primary">折起信纸</button>
+        <div class="sign-row">
+          <label class="signature-line">
+            <input id="sign" maxlength="20" aria-label="印章上的名字，可以不写" aria-describedby="name-hint"
+              placeholder="你的名字" autocomplete="off" spellcheck="false" enterkeyhint="done">
+            <canvas id="stamp" width="240" height="240" aria-hidden="true"></canvas>
+          </label>
+          <button id="make" class="primary">盖印封信</button>
+        </div>
+        <p role="alert" id="seal-status"></p>
         <button id="back">回到窗花</button>
       </div>
       <p role="status" id="status"></p>
     </div>
   </div>
   ${dispatch}
+  <div class="sealing-note" hidden><p></p><button>跳过动画</button></div>
 </main>`
 
   const main = $('main')
@@ -113,7 +124,7 @@ export function stage(game) {
   const status = $('#status')
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
   let reduced = motion.matches
-  let mode, frame, request = 0, url, finishSeal
+  let mode, frame, request = 0, url, finishSeal, pause
 
   function draw(progress, extra, pixels = stillPixels) {
     if (canvas.width !== pixels) canvas.width = canvas.height = pixels
@@ -134,10 +145,9 @@ export function stage(game) {
     $('[download]').removeAttribute('href')
     $('#share-status').textContent = status.textContent = ''
     mode = main.dataset.mode = next
-    $('.bench').hidden = next === 'sign' || next === 'preview'
-    $('.dispatch').hidden = !$('.bench').hidden
-    $('.signing').hidden = next !== 'sign'
-    $('.preview').hidden = next !== 'preview'
+    clearTimeout(pause)
+    $('.bench').hidden = next === 'preview'
+    $('.dispatch').hidden = next !== 'preview'
     $('.marks').hidden = $('.cutting').hidden = next !== 'cut'
     $('.unfolded').hidden = next !== 'open'
     $('.writing').hidden = $('.note').hidden = next !== 'note'
@@ -154,10 +164,8 @@ export function stage(game) {
       $('h1').textContent = '给窗花留一句话'
       $('#hint').textContent = game.promise
       labelVerse()
-      updateNote()
-      refresh(true)
-    } else if (next === 'sign') {
       updateSeal()
+      refresh(true)
     }
     keepClear()
     // Fetch the rest of the lettering once the opening animation is over.
@@ -239,15 +247,15 @@ export function stage(game) {
     $('#stationery').animate([{ opacity: 0, transform: 'translateY(20px)' }, { opacity: 1, transform: 'none' }], { duration: 430 })
   }
   $('#back').onclick = () => show('open')
-  $('#unfold-letter').onclick = $('#edit').onclick = async () => {
+  $('#edit').onclick = async () => {
     if (reduced || !main.animate) return show('note')
-    const folded = $('.packet').getBoundingClientRect()
+    const folded = packet.getBoundingClientRect()
     show('note')
     const desk = $('.bench')
     desk.inert = true
     desk.animate([{ opacity: 0 }, { opacity: 1 }], { delay: 1020, duration: 240, fill: 'backwards' })
     try {
-      await foldSheet(main, unsigned(), $('#stationery').getBoundingClientRect(), folded, true)
+      await folding(main, drawn(letter())).move($('#stationery').getBoundingClientRect(), folded, true)
     } finally {
       desk.inert = false
     }
@@ -268,14 +276,19 @@ export function stage(game) {
     $('output').textContent = Array.from(field.value).length + ' / 80'
     $('#validation').textContent = field.value && error
     field.setAttribute('aria-invalid', String(Boolean(field.value && error)))
-    $('#fold-letter').disabled = !!error
+    $('#seal-status').textContent = ''
+    $('#make').disabled = !!error
+    $('#make').textContent = '盖印封信'
     keepClear()
     prepare()
   }
   // While the keyboard is open, the browser keeps the line that is being
-  // written in sight. It has to stop above the row with the button.
+  // written in sight. It has to stop above the row with the button. With very
+  // large text that row would hide the letter, so it waits below it.
   function keepClear() {
-    const row = $('.note'), { position, bottom } = getComputedStyle(row)
+    const row = $('.note')
+    row.style.position = row.offsetHeight > innerHeight * .55 ? 'static' : ''
+    const { position, bottom } = getComputedStyle(row)
     document.documentElement.style.scrollPaddingBottom = mode === 'note' && position === 'sticky'
       ? row.offsetHeight + parseFloat(bottom) + 12 + 'px' : ''
   }
@@ -284,13 +297,13 @@ export function stage(game) {
     refresh()
     if (game.changed) game.changed()
   }
+  // The seal is seen before it is used: beside the name, and faintly at the
+  // place on the sheet that it will sign. Without a name that stays empty.
   function updateSeal() {
-    request++
-    $('#seal-status').textContent = ''
-    $('#press-seal').disabled = $('#make').disabled = false
-    $('#make').textContent = '盖印封信'
-    impress(packet, sign.value)
-    prepare()
+    $('#name-hint').hidden = !!sign.value.trim()
+    $('#inside-mark').hidden = !sign.value.trim()
+    impress(packet, sign.value, $('#stamp'), $('#inside-mark'))
+    updateNote()
   }
   sign.oninput = () => {
     updateSeal()
@@ -316,19 +329,18 @@ export function stage(game) {
     }
   }
 
-  // Both the sheet that folds and the finished picture take a moment to
-  // draw. They are made in a pause, so that a tap starts its animation at once.
-  let sheet, print, pause
+  // The signed sheet and its picture take a moment to make. They are made in
+  // two pauses of the writer, so that a tap finds them ready.
+  let sheet, print
   // A copy. The writer can go on changing the letter while its picture waits.
-  const letter = name => JSON.parse(JSON.stringify({ ...game.letter(), text: field.value, name, verse }))
-  function unsigned() {
-    const data = letter('')
+  const letter = () => JSON.parse(JSON.stringify({ ...game.letter(), text: field.value, name: sign.value.trim(), verse }))
+  function drawn(data) {
     const key = JSON.stringify([data, lettered(wordsOf(data))])
     if (sheet?.key !== key) sheet = { key, page: reprint(data) }
     return sheet.page
   }
   function picture() {
-    const data = letter(sign.value.trim())
+    const data = letter()
     const key = JSON.stringify(data)
     if (print?.key === key) return print.task
     drop()
@@ -336,13 +348,14 @@ export function stage(game) {
     mine.task = (async () => {
       // A device without the face can still print in its native serif font.
       await lettering(wordsOf(data), 3000)
-      const blob = await encodePrint(reprint(data), () => print === mine)
+      const page = drawn(data)
+      const blob = await encodePrint(page, () => print === mine)
       const image = new Image()
       image.alt = giftDescription(data)
       image.src = URL.createObjectURL(blob)
       if (image.decode) await image.decode()
       else await new Promise((resolve, reject) => { image.onload = resolve; image.onerror = reject })
-      return { data, blob, image }
+      return { data, page, blob, image }
     })()
     // A failure is not kept. The next tap makes a new picture.
     mine.task.catch(() => { if (print === mine) print = null })
@@ -357,28 +370,14 @@ export function stage(game) {
     pause = setTimeout(async () => {
       await wholeFace()
       if ($('.paper-fold')) return prepare()
-      if (mode === 'note' && !problem(field.value)) unsigned()
-      if (mode === 'sign') picture()
+      if (mode !== 'note' || finishSeal || problem(field.value)) return
+      drawn(letter())
+      clearTimeout(pause)
+      // Some browsers stop for a moment while they pack the picture.
+      pause = setTimeout(picture, document.activeElement === field ? 2400 : 600)
     }, 900)
   }
-
-  $('#fold-letter').onclick = async () => {
-    field.blur()
-    if (reduced || !main.animate) return show('sign')
-    const bounds = $('#stationery').getBoundingClientRect()
-    const page = unsigned()
-    show('sign')
-    const signing = $('.signing')
-    $('.dispatch').inert = true
-    $('.packet').animate([{ opacity: 0 }, { opacity: 1 }], { delay: 950, duration: 235, fill: 'backwards' })
-    signing.animate([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }],
-      { delay: 940, duration: 380, fill: 'backwards' })
-    try {
-      await foldSheet(main, page, bounds, packet.getBoundingClientRect())
-    } finally {
-      $('.dispatch').inert = false
-    }
-  }
+  field.addEventListener('blur', prepare)
 
   function offerShare(blob) {
     const share = $('#share')
@@ -406,51 +405,106 @@ export function stage(game) {
     }
   }
 
-  $('#press-seal').onclick = $('#make').onclick = async () => {
-    if (finishSeal) {
-      if (!guarded($('#make'))) finishSeal()
-      return
+  // First the seal signs the open sheet. It waits beside it while that folds,
+  // and closes the folded letter with the same print.
+  async function seal({ name }, page) {
+    const desk = $('.bench'), paper = $('#stationery'), sent = $('.dispatch')
+    const note = $('.sealing-note'), [caption, skip] = note.children
+    const folded = on => {
+      main.dataset.mode = on ? 'preview' : 'note'
+      desk.hidden = on
+      sent.hidden = !on
     }
+    const place = (element, drift = 0) => {
+      const { left, top, width, height } = element.getBoundingClientRect()
+      return { left: left + scrollX, top: top + scrollY - drift, width, height }
+    }
+    // The closed letter is laid out unseen above the desk. If the desk made way
+    // for it, even for a moment, WebKit would forget what is drawn there.
+    function places() {
+      const on = desk.hidden, { left, top, width } = place(main)
+      folded(false)
+      sent.hidden = false
+      sent.style.cssText = `position: absolute; visibility: hidden; left: ${left}px; top: ${top}px; width: ${width}px`
+      // The sheet may still be on its way back to its head.
+      const at = { sheet: place(paper, new DOMMatrix(getComputedStyle(desk).transform).m42), closed: place(packet) }
+      sent.style.cssText = ''
+      folded(on)
+      return at
+    }
+    const sheet = folding(main, page)
+    $('.note').hidden = true
+    $('.writing').inert = true
+    note.hidden = false
+    // A long letter goes back to its head, where it is signed.
+    const moved = scrollY
+    window.scrollTo(0, 0)
+    sheet.place(paper.getBoundingClientRect())
+    guard(skip, 800)
+    skip.onclick = () => { if (!guarded(skip)) finishSeal?.() }
+    skip.focus({ preventScroll: true })
+    try {
+      await new Promise(finished => {
+        finishSeal = sealLetter({
+          main, name, places, finished,
+          step(phase, words) {
+            main.dataset.sealing = phase
+            caption.textContent = words
+            if (phase !== 'fold') return
+            const open = paper.getBoundingClientRect()
+            folded(true)
+            packet.animate([{ opacity: 0 }, { opacity: 1 }], { delay: 950, duration: 235, fill: 'backwards' })
+            sheet.move(open, packet.getBoundingClientRect())
+            return place(packet)
+          },
+          print: place => main.classList.add(place),
+        })
+        if (moved) desk.animate([{ transform: 'translateY(' + -moved + 'px)' }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.3,.04,.2,1)' })
+      })
+    } finally {
+      finishSeal = null
+      sheet.drop()
+      delete main.dataset.sealing
+      main.classList.remove('signed', 'sealed')
+      main.getAnimations?.({ subtree: true }).forEach(a => a.finish())
+      folded(false)
+      note.hidden = true
+      $('.note').hidden = $('.writing').inert = false
+    }
+  }
+
+  $('#make').onclick = async () => {
     const id = ++request
+    field.blur()
     sign.blur()
-    $('#press-seal').disabled = $('#make').disabled = true
+    $('#make').disabled = true
     $('#make').textContent = '正在封信…'
     try {
-      const { data, blob, image } = await picture()
+      const { data, page, blob, image } = await picture()
       if (id !== request) return
-      if (!reduced && !document.hidden) {
-        sign.readOnly = $('#unfold-letter').disabled = true
-        $('#make').textContent = '跳过动画'
-        $('#make').disabled = false
-        guard($('#make'), 800)
-        try {
-          await new Promise(resolve => {
-            finishSeal = sealLetter(main, packet, data.name, resolve)
-          })
-        } finally {
-          finishSeal = null
-          sign.readOnly = $('#unfold-letter').disabled = false
-        }
-        if (id !== request) return
-      }
+      // The letter is complete, whatever becomes of its animation.
+      if (!reduced && !document.hidden && main.animate) await seal(data, page).catch(() => {})
+      if (id !== request) return
       // From here on the preview owns the picture and releases it.
       print = null
-      const top = packet.getBoundingClientRect().top
+      const animated = !reduced && !document.hidden
       show('preview')
       delivery.prepare(data, image)
       url = image.src
       $('#print').append(image)
       $('[download]').href = url
       offerShare(blob)
-      if (!reduced && packet.animate) {
-        const dy = top - packet.getBoundingClientRect().top
-        packet.animate([{ transform: 'translateY(' + dy + 'px)' }, { transform: 'none' }], { duration: 320, easing: 'ease-out' })
-        $('.preview').animate([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }],
+      if (animated) {
+        const tools = $('.preview')
+        tools.animate?.([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }],
           { duration: 360, easing: 'ease-out' })
+        // The second tap of a double tap on 跳过动画 is not meant for them.
+        tools.style.pointerEvents = 'none'
+        setTimeout(() => { tools.style.pointerEvents = '' }, 450)
       }
     } catch {
       if (id !== request) return
-      updateSeal()
+      updateNote()
       $('#seal-status').textContent = '图片没能生成，剪口和留言都还在。请重试。'
       $('#seal-status').scrollIntoView({ block: 'nearest' })
     }

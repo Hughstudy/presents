@@ -21,10 +21,13 @@ async function write(page: Page, text = words) {
   await faceArrived(page)
 }
 
+// Android WeChat enlarges text in this way.
+const enlarge = (page: Page, percent: number) =>
+  page.evaluate(percent => document.documentElement.style.setProperty('-webkit-text-size-adjust', percent + '%'), percent)
+
 async function seal(page: Page) {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await write(page)
-  await page.locator('#fold-letter').click()
   await page.locator('#sign').fill('小满')
   await page.locator('#make').click()
   await expect(page.locator('#copy-letter')).toBeVisible()
@@ -78,12 +81,11 @@ test('the main button stays within reach of the thumb, and hides no words at the
   await write(page)
   for (const size of phones) for (const percent of [100, 150]) {
     await page.setViewportSize(size)
-    // Android WeChat enlarges text in this way.
-    await page.evaluate(percent => document.documentElement.style.setProperty('-webkit-text-size-adjust', percent + '%'), percent)
+    await enlarge(page, percent)
     const state = size.width + ' px, text ' + percent + ' %'
     for (const part of [0, .5, 1]) {
       await page.evaluate(part => window.scrollTo(0, part * (document.documentElement.scrollHeight - innerHeight)), part)
-      const button = await page.locator('#fold-letter').evaluate(b => {
+      const button = await page.locator('#make').evaluate(b => {
         const { left, right, top, bottom } = b.getBoundingClientRect()
         const hit = document.elementFromPoint((left + right) / 2, (top + bottom) / 2)
         return { inside: left >= 0 && right <= innerWidth && top >= 0 && bottom <= innerHeight, free: b.contains(hit), wide: document.documentElement.scrollWidth - innerWidth }
@@ -107,7 +109,7 @@ test('the main button stays clear of the bar at the foot of a phone without a ho
   await device.send('Emulation.setSafeAreaInsetsOverride', { insets: { bottom: 34 } })
   for (const part of [0, 1]) {
     await page.evaluate(part => window.scrollTo(0, part * document.documentElement.scrollHeight), part)
-    await expect.poll(() => page.locator('#fold-letter').evaluate(b => innerHeight - b.getBoundingClientRect().bottom), `scrolled ${part}`).toBeGreaterThanOrEqual(34)
+    await expect.poll(() => page.locator('#make').evaluate(b => innerHeight - b.getBoundingClientRect().bottom), `scrolled ${part}`).toBeGreaterThanOrEqual(34)
   }
 })
 
@@ -118,19 +120,20 @@ test('what is wrong with a note is said beside the button that waits for it', as
   for (const size of phones) {
     await page.setViewportSize(size)
     await page.evaluate(() => window.scrollTo(0, 0))
-    await expect(page.locator('#fold-letter')).toBeDisabled()
+    await expect(page.locator('#make')).toBeDisabled()
     await expect(page.locator('#validation')).toHaveText(/还多/)
     await expect(page.locator('#validation')).toBeInViewport({ ratio: 1 })
-    await expect(page.locator('#fold-letter')).toBeInViewport({ ratio: 1 })
+    await expect(page.locator('#make')).toBeInViewport({ ratio: 1 })
   }
 })
 
 test('the line being written stays in sight above the keyboard', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'A phone’s keyboard')
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  for (const { width, height } of phones) {
+  for (const { width, height } of phones) for (const percent of [100, 150]) {
     await page.setViewportSize({ width, height })
     await write(page, words.slice(0, 48))
+    await enlarge(page, percent)
     await page.evaluate(() => window.scrollTo(0, 0))
     const field = page.locator('textarea')
     await field.tap()
@@ -140,58 +143,67 @@ test('the line being written stays in sight above the keyboard', async ({ page, 
     for (const more of words.slice(48).replace('\n', '').match(/.{1,6}/gu)!) {
       await page.keyboard.insertText(more)
       const room = await page.evaluate(() => {
-        // A flat copy of the field tells how many lines the browser makes of the text.
+        // A flat copy of the field tells how high the browser makes the text.
         const field = document.querySelector('textarea')!, copy = field.cloneNode() as HTMLTextAreaElement
         copy.value = field.value
         copy.style.height = '0'
         field.after(copy)
         const [pad, line] = [getComputedStyle(field).paddingTop, getComputedStyle(field).lineHeight].map(parseFloat)
-        const lines = Math.round((copy.scrollHeight - 2 * pad) / line)
+        const bottom = field.getBoundingClientRect().top + copy.scrollHeight - pad - field.scrollTop
         copy.remove()
-        const bottom = field.getBoundingClientRect().top + pad + lines * line - field.scrollTop
         return { under: document.querySelector('.note')!.getBoundingClientRect().top - bottom, above: bottom - line }
       })
-      expect(room.under, `${width} px, ${more}`).toBeGreaterThanOrEqual(-1)
-      expect(room.above, `${width} px, ${more}`).toBeGreaterThanOrEqual(0)
+      expect(room.under, `${width} px, text ${percent} %, ${more}`).toBeGreaterThanOrEqual(-1)
+      expect(room.above, `${width} px, text ${percent} %, ${more}`).toBeGreaterThanOrEqual(0)
     }
     await page.setViewportSize({ width, height })
     await field.blur()
-    await expect(page.locator('#fold-letter')).toBeInViewport({ ratio: 1 })
+    await expect(page.locator('#make')).toBeInViewport({ ratio: 1 })
   }
 })
 
-test('words come in whole through a Chinese input method, also with enlarged text', async ({ page, isMobile }) => {
+test('words and a name come in whole through a Chinese input method, also with enlarged text', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'A phone’s keyboard')
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await write(page, '')
-  await page.setViewportSize({ width: 320, height: 568 })
-  await page.evaluate(() => document.documentElement.style.setProperty('-webkit-text-size-adjust', '150%'))
-  const ime = await page.context().newCDPSession(page), field = page.locator('textarea')
-  await field.tap()
-  await page.setViewportSize({ width: 320, height: 298 })
-  for (const [letters, chosen] of [['wai po', '外婆，'], ['xin nian hao', '新年好！'], ['bao jiao zi', '等我回来包饺子。']]) {
-    for (let i = 1; i <= letters.length; i++) {
-      await ime.send('Input.imeSetComposition', { text: letters.slice(0, i), selectionStart: i, selectionEnd: i })
+  const ime = await page.context().newCDPSession(page), field = page.locator('textarea'), name = page.locator('#sign'), make = page.locator('#make')
+  for (const { width, height } of phones) {
+    await page.setViewportSize({ width, height })
+    await write(page, '')
+    await enlarge(page, 150)
+    await field.tap()
+    await page.setViewportSize({ width, height: height - 270 })
+    for (const [letters, chosen] of [['wai po', '外婆，'], ['xin nian hao', '新年好！'], ['bao jiao zi', '等我回来包饺子。']]) {
+      for (let i = 1; i <= letters.length; i++) {
+        await ime.send('Input.imeSetComposition', { text: letters.slice(0, i), selectionStart: i, selectionEnd: i })
+      }
+      // What is still being composed belongs to the field, not to the letter's end.
+      expect(await field.inputValue()).toContain(letters)
+      await ime.send('Input.insertText', { text: chosen })
+      // On the smaller phone the button would hide the letter. It waits below it.
+      if (width > 320) await expect(make).toBeInViewport({ ratio: 1 })
+      else await expect(page.locator('.note')).toHaveCSS('position', 'static')
     }
-    // What is still being composed belongs to the field, not to the letter's end.
-    expect(await field.inputValue()).toContain(letters)
-    await ime.send('Input.insertText', { text: chosen })
-    await expect(page.locator('#fold-letter')).toBeInViewport({ ratio: 1 })
+    await expect(field).toHaveValue('外婆，新年好！等我回来包饺子。')
+    await expect(page.locator('.note output')).toHaveText('15 / 80')
+    // On to the name, with the keyboard still open. It is whole, and so is the button.
+    await name.tap()
+    await expect(name).toBeFocused()
+    await ime.send('Input.imeSetComposition', { text: 'ou yang xiao man', selectionStart: 16, selectionEnd: 16 })
+    await ime.send('Input.insertText', { text: '欧阳小满' })
+    await expect(name).toHaveValue('欧阳小满')
+    expect(await name.evaluate((n: HTMLInputElement) => n.scrollWidth <= n.clientWidth)).toBe(true)
+    for (const part of [name, page.locator('#stamp'), make]) await expect(part).toBeInViewport({ ratio: 1 })
+    // The key of the keyboard only puts it away. It seals nothing.
+    await name.press('Enter')
+    await expect(name).not.toBeFocused()
+    await page.setViewportSize({ width, height })
+    await expect(page.locator('main')).toHaveAttribute('data-mode', 'note')
+    await expect(page.locator('.note')).toHaveCSS('position', 'sticky')
+    await expect(make).toBeInViewport({ ratio: 1 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0)
+    await make.tap()
+    await expect(page.locator('#print img')).toHaveAttribute('alt', /，印章欧阳小满，窗影梅枝，外婆，新年好！等我回来包饺子。$/)
   }
-  await expect(field).toHaveValue('外婆，新年好！等我回来包饺子。')
-  await expect(page.locator('.note output')).toHaveText('15 / 80')
-  await page.setViewportSize({ width: 320, height: 568 })
-  await field.blur()
-  await page.locator('#fold-letter').tap()
-  const name = page.locator('#sign')
-  await name.tap()
-  await ime.send('Input.imeSetComposition', { text: 'xiao man', selectionStart: 8, selectionEnd: 8 })
-  await ime.send('Input.insertText', { text: '小满' })
-  await name.press('Enter')
-  await expect(name).not.toBeFocused()
-  await expect(name).toHaveValue('小满')
-  // The key of the keyboard only puts it away. It seals nothing.
-  await expect(page.locator('main')).toHaveAttribute('data-mode', 'sign')
 })
 
 for (const [what, prepare, said] of [
@@ -257,47 +269,141 @@ test('a slower second tap on 剪下去 does not open the sheet', async ({ page }
   await expect(page.locator('main')).toHaveAttribute('data-mode', 'open')
 })
 
-test('减少动效 also ends a letter that is already folding', async ({ page }) => {
+// A picture that is ready, and every movement.
+async function written(page: Page, name = '小满') {
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await write(page)
-  await page.waitForTimeout(1200)
-  const rest = await page.evaluate(async () => {
-    const frame = () => new Promise(requestAnimationFrame), folding = () => document.querySelector('.paper-fold')
-    document.querySelector<HTMLElement>('#fold-letter')!.click()
-    while (!folding()) await frame()
-    document.querySelector<HTMLElement>('#motion')!.click()
-    const start = performance.now()
-    while (folding()) await frame()
-    return performance.now() - start
-  })
-  // By itself it would take 1.19 s.
-  expect(rest).toBeLessThan(500)
-  await page.locator('#sign').fill('小满')
-  await page.locator('#make').click()
-  await expect(page.locator('#copy-letter')).toBeVisible()
+  await page.locator('#sign').fill(name)
+  await page.locator('#sign').blur()
+  await page.waitForTimeout(2000)
+}
+
+test('the seal leaves its prints exactly where it touches the paper', async ({ page, isMobile }) => {
+  test.setTimeout(90_000)
+  const main = page.locator('main')
+  async function check(state: string, during = async () => {}) {
+    // How far the lower left corner of the wood is from that of the print, at the moment of each print.
+    const touched = await main.evaluateHandle(main => {
+      const seen: Record<string, number[]> = {}
+      new MutationObserver(() => {
+        for (const [place, print] of [['signed', '#inside-mark'], ['sealed', '.dispatch .seal-print']]) {
+          if (!main.classList.contains(place) || seen[place]) continue
+          const wood = main.querySelector<HTMLCanvasElement>('.sealing-scene canvas:last-child')!
+          const { data, width, height } = wood.getContext('2d')!.getImageData(0, 0, wood.width, wood.height)
+          let left = width, bottom = 0
+          for (let i = 0; i < width * height; i++) if (data[i * 4 + 3] > 230) {
+            left = Math.min(left, i % width)
+            bottom = Math.max(bottom, Math.floor(i / width) + 1)
+          }
+          const box = wood.getBoundingClientRect(), mark = document.querySelector(print)!.getBoundingClientRect()
+          // The print fills 82 of the 100 units of its canvas.
+          seen[place] = [box.left + left * box.width / width - mark.left - mark.width * .09,
+            box.top + bottom * box.height / height - mark.bottom + mark.height * .09]
+        }
+      }).observe(main, { attributeFilter: ['class'] })
+      return seen
+    })
+    await page.locator('#make').evaluate((button: HTMLElement) => button.click())
+    await expect(main).toHaveAttribute('data-sealing', 'carve')
+    await during()
+    await expect(page.locator('#print img')).toHaveCount(1, { timeout: 15_000 })
+    const { signed, sealed } = await touched.jsonValue()
+    for (const [place, far] of Object.entries({ signed, sealed })) {
+      expect(Math.max(...far.map(Math.abs)), `${state}, ${place} at ${far}`).toBeLessThan(3.5)
+    }
+  }
+  if (!isMobile) {
+    await written(page)
+    await check('wide')
+    return
+  }
+  for (const { width, height } of phones) {
+    await page.setViewportSize({ width, height })
+    await written(page)
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+    await check(width + ' px, scrolled to the end')
+    // The keyboard is still open, and closes after the tap.
+    await written(page)
+    await page.locator('#sign').tap()
+    await page.setViewportSize({ width, height: height - 270 })
+    await page.waitForTimeout(200)
+    await check(width + ' px, keyboard closes', () => page.setViewportSize({ width, height }))
+  }
+  await page.setViewportSize({ width: 844, height: 390 })
+  await written(page)
+  await check('on its side')
 })
 
-test('a letter that was scrolled to its end folds in sight', async ({ page, isMobile }) => {
-  test.skip(!isMobile, 'A wide screen shows the whole letter')
-  await page.emulateMedia({ reducedMotion: 'no-preference' })
-  for (const size of phones) {
-    await page.setViewportSize(size)
-    await write(page)
-    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
-    await page.locator('#fold-letter').evaluate((button: HTMLElement) => button.click())
-    await expect(page.locator('.paper-fold canvas')).toHaveCount(3)
-    // The middle of the movement, when both folds are on their way.
-    const box = await page.evaluate(() => {
-      for (const animation of document.getAnimations()) {
-        animation.pause()
-        animation.currentTime = 1190 * .44
+test('however the sealing ends, the same letter is ready and can still be changed', async ({ page, isMobile }) => {
+  test.setTimeout(90_000)
+  if (isMobile) await page.setViewportSize(phones[0])
+  await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', {
+    value: { writeText: async (text: string) => { Reflect.set(window, 'copied', text) } },
+  }))
+  await written(page)
+  const main = page.locator('main'), links = new Set<string>(), places = new Set<string>()
+  for (const [phase, end] of [['carve', 'skip'], ['ink', 'skip'], ['sign', 'skip'], ['fold', 'skip'], ['close', 'skip'],
+    ['ink', 'hide'], ['fold', 'hide'], ['sign', 'calm'], ['fold', 'calm']]) {
+    await page.locator('#make').click()
+    await page.evaluate(async ([phase, end]) => {
+      const main = document.querySelector('main')!, frame = () => new Promise(requestAnimationFrame)
+      const skip = document.querySelector<HTMLElement>('.sealing-note button')!
+      while (main.dataset.sealing !== phase || end === 'skip' && skip.hasAttribute('aria-disabled')) await frame()
+      // Well into this part.
+      for (let i = 0; i < 9; i++) await frame()
+      if (end === 'skip') skip.click()
+      else if (end === 'calm') document.querySelector<HTMLElement>('#motion')!.click()
+      else {
+        Object.defineProperty(document, 'hidden', { value: true, configurable: true })
+        document.dispatchEvent(new Event('visibilitychange'))
+        Reflect.deleteProperty(document, 'hidden')
       }
-      const { top, bottom } = document.querySelector('.paper-fold')!.firstElementChild!.getBoundingClientRect()
-      return { top, bottom, height: innerHeight }
-    })
-    expect(box.top).toBeGreaterThanOrEqual(0)
-    expect(box.bottom).toBeLessThanOrEqual(box.height)
-    await page.evaluate(() => { for (const animation of document.getAnimations()) animation.finish() })
-    await expect(page.locator('#sign')).toBeVisible()
+      const start = performance.now()
+      while (!document.querySelector('#print img')) await frame()
+      if (performance.now() - start > 400) throw Error('The rest still played')
+    }, [phase, end])
+    const state = `${end} during ${phase}`
+    await expect(main, state).toHaveAttribute('data-mode', 'preview')
+    await expect(main, state).not.toHaveAttribute('data-sealing')
+    await expect(main, state).not.toHaveClass(/signed|sealed/)
+    await expect(page.locator('.sealing-scene, .paper-fold'), state).toHaveCount(0)
+    await expect(page.locator('.sealing-note'), state).toBeHidden()
+    await expect(page.locator('.dispatch .packet'), state).toHaveCSS('opacity', '1')
+    for (const print of ['.seal-print', '.paper-band canvas']) await expect(page.locator('.dispatch ' + print), state).toHaveCSS('opacity', '1')
+    await page.locator('#copy-letter').click()
+    links.add(await page.evaluate(() => Reflect.get(window, 'copied')))
+    places.add(JSON.stringify(await page.locator('.dispatch .packet').boundingBox()))
+    if (end === 'calm') await page.locator('#motion').click()
+    await page.locator('#edit').click()
+    await expect(page.locator('.paper-fold'), state).toHaveCount(0)
+    await expect(page.locator('.note'), state).toBeVisible()
+    await expect(page.locator('textarea'), state).toBeEditable()
+    await expect(page.locator('textarea'), state).toHaveValue(words)
+    await expect(page.locator('#make'), state).toHaveText('盖印封信')
+    await expect(page.locator('#make'), state).toBeEnabled()
   }
+  expect(links.size).toBe(1)
+  expect(places.size).toBe(1)
+  // Another name, and then none, each in the next link and with nothing else changed.
+  const [first] = links, before = decodeLetter(first.slice(first.indexOf('#')))
+  for (const name of ['外孙女 小满', '']) {
+    await page.locator('#sign').fill(name)
+    await page.locator('#make').click()
+    await page.locator('.sealing-note button').click()
+    await expect(page.locator('#print img')).toHaveCount(1)
+    await page.locator('#copy-letter').click()
+    const link: string = await page.evaluate(() => Reflect.get(window, 'copied'))
+    expect(decodeLetter(link.slice(link.indexOf('#')))).toEqual({ ...before, name })
+    await page.locator('#edit').click()
+    await expect(page.locator('.paper-fold')).toHaveCount(0)
+  }
+})
+
+test('a letter that cannot be animated is sealed all the same', async ({ page }) => {
+  await written(page)
+  await page.evaluate(() => { Element.prototype.animate = () => { throw Error('out of memory') } })
+  await page.locator('#make').click()
+  await expect(page.locator('#copy-letter')).toBeVisible({ timeout: 8000 })
+  await expect(page.locator('.sealing-scene, .paper-fold')).toHaveCount(0)
+  await expect(page.locator('#seal-status')).toHaveText('')
 })

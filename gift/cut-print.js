@@ -223,8 +223,12 @@ export function writingDesk(table, shade, getVerse) {
         lettering(words).then(() => refresh(true))
       }
     }
+    const scrolled = field.scrollTop
     set('message-lines', layout.lines.length)
     field.style.textAlign = layout.center ? 'center' : 'left'
+    // Enlarged text scrolls within the field. A field that grows pushes its
+    // last line down, after the browser has brought that into view.
+    if (scrolled) window.scrollBy(0, scrolled - field.scrollTop)
   }
   field.addEventListener('focus', () => refresh())
   field.addEventListener('blur', () => refresh())

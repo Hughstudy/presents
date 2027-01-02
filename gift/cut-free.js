@@ -522,7 +522,7 @@ function scene() {
   document.documentElement.dataset.at = root.dataset.at = hangs ? 'window' : 'table'
   $$('[data-shadow]').forEach((b, i) => b.setAttribute('aria-pressed', String(i === shadow)))
   clearTimeout(later)
-  if (mode === 'note' || mode === 'sign' || mode === 'preview') return
+  if (mode === 'note' || mode === 'preview') return
   const [now, next] = hangs ? [hang, lay] : [lay, hang]
   now()
   if (mode !== 'turn') later = setTimeout(next, 400)

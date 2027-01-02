@@ -4,19 +4,7 @@ import { packet, receive } from './cut-envelope.js'
 
 export const dispatch = `<section class="dispatch" hidden>
   ${packet()}
-  <div class="tools signing">
-    <h1>落款封信</h1>
-    <div class="signature-line">
-      <input id="sign" maxlength="20" aria-label="印章上的名字，可以不写" aria-describedby="name-hint"
-        placeholder="写下你的名字" autocomplete="off" spellcheck="false" enterkeyhint="done">
-      <button id="press-seal" aria-label="用姓名印封信"><canvas id="stamp" width="240" height="240" aria-hidden="true"></canvas></button>
-    </div>
-    <p id="name-hint">不署名，就留一朵梅花。</p>
-    <button id="make" class="primary">盖印封信</button>
-    <p role="alert" id="seal-status"></p>
-    <button id="unfold-letter">展开再写</button>
-  </div>
-  <div class="tools preview" hidden>
+  <div class="tools preview">
     <h1>信已封好</h1>
     <p id="link-hint">链接含完整留言，拿到链接的人都能拆开。</p>
     <div class="mail-row" id="mail-actions">

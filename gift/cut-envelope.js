@@ -13,45 +13,41 @@ export function packet(reader = false) {
   </div>`
 }
 
-// A single name seal supplies both sides of the paper seam and the
-// preview beside the writer's name. The letter uses the same drawing.
+// A single name seal supplies both sides of the paper seam and the copies
+// on the writer's desk. The letter uses the same drawing.
 const signed = new WeakMap()
-export function impress(packet, name) {
+export function impress(packet, name, ...copies) {
   signed.set(packet, name)
-  stamp(packet, name)
+  copies.push(packet.querySelector('.paper-band canvas'))
+  stamp(packet, name, copies)
   // Print it again when its characters arrive, unless it has changed.
-  if (!lettered(name)) lettering(name).then(() => { if (signed.get(packet) === name) stamp(packet, name) })
+  if (!lettered(name)) lettering(name).then(() => { if (signed.get(packet) === name) stamp(packet, name, copies) })
 }
-function stamp(packet, name) {
+function stamp(packet, name, copies) {
   const canvas = packet.querySelector('.seal-print')
   const c = canvas.getContext('2d')
   const scale = canvas.width / 100
   c.setTransform(scale, 0, 0, scale, canvas.width / 2, canvas.height / 2)
   c.clearRect(-50, -50, 100, 100)
   impression(c, name.trim())
-  for (const copy of [packet.querySelector('.paper-band canvas'), packet.parentNode.querySelector('#stamp')]) {
-    if (copy) {
-      const ctx = copy.getContext('2d')
-      ctx.clearRect(0, 0, copy.width, copy.height)
-      ctx.drawImage(canvas, 0, 0, copy.width, copy.height)
-    }
+  for (const copy of copies) {
+    const ctx = copy.getContext('2d')
+    ctx.clearRect(0, 0, copy.width, copy.height)
+    ctx.drawImage(canvas, 0, 0, copy.width, copy.height)
   }
 }
 
 const ease = 'cubic-bezier(.36,.02,.2,1)'
 
-// Use the actual sheet, including the cutouts and handwritten lines, for
-// the three faces. The 500-unit print has a 40-unit mat and 68 below.
-export async function foldSheet(host, page, bounds, target, opening = false) {
-  const width = page.naturalWidth || page.width, height = page.naturalHeight || page.height
-  const unit = width / 500, scale = bounds.width / 500
-  const third = (height - 108 * unit) / 3
+// The actual sheet, with its cutouts and handwritten lines, in three faces.
+// They are drawn and waiting in place before the sheet has to move.
+// The 500-unit print has a 40-unit mat and 68 below.
+export function folding(host, page) {
+  const unit = (page.naturalWidth || page.width) / 500
+  const third = ((page.naturalHeight || page.height) - 108 * unit) / 3
   const stack = document.createElement('div')
   stack.className = 'paper-fold'
   stack.setAttribute('aria-hidden', 'true')
-  const w = 420 * scale, h = third * scale / unit
-  stack.style.width = w + 'px'
-  stack.style.height = h + 'px'
   for (const i of [1, 2, 0]) {
     const face = document.createElement('div')
     const canvas = document.createElement('canvas')
@@ -63,31 +59,42 @@ export async function foldSheet(host, page, bounds, target, opening = false) {
     stack.append(face)
   }
   const translate = (x, y) => 'translate3d(' + x + 'px,' + y + 'px,0)'
-  const x = bounds.left + 40 * scale, y = bounds.top + 40 * scale + h
-  const start = translate(x, y)
-  // A sheet that was scrolled partly out of sight drifts into view as it folds.
-  const seen = translate(x, Math.max(8, Math.min(y, innerHeight - h - 8)))
-  const end = translate(target.left, target.top) + ' scale(' + target.width / w + ',' + target.height / h + ')'
-  host.append(stack)
-  const timing = { duration: 1190, direction: opening ? 'reverse' : 'normal', fill: 'both' }
-  try {
-    const run = stack.animate([
-      { transform: start, opacity: 1, easing: 'ease-in-out' },
-      { transform: seen, opacity: 1, offset: .44, easing: ease },
-      { transform: end, opacity: 1, offset: .87 }, { transform: end, opacity: 0 },
-    ], timing)
-    for (const [i, from, angle] of [[1, .02, 180], [2, .33, -180]]) {
-      const face = stack.children[i]
-      face.animate([
-        { transform: 'rotateX(0)', offset: from, easing: ease },
-        { transform: 'rotateX(' + angle + 'deg)', offset: from + .5 },
-        { transform: 'rotateX(' + angle + 'deg)' },
-      ], timing)
-    }
-    await run.finished.catch(() => {})
-  } finally {
-    stack.remove()
+  function place(bounds) {
+    const scale = bounds.width / 500, w = 420 * scale, h = third * scale / unit
+    const x = bounds.left + 40 * scale, y = bounds.top + 40 * scale + h
+    stack.style.width = w + 'px'
+    stack.style.height = h + 'px'
+    stack.style.transform = translate(x, y)
+    return { w, h, x, y }
   }
+  async function move(bounds, target, opening = false) {
+    const { w, h, x, y } = place(bounds)
+    const start = translate(x, y)
+    // A sheet that was scrolled partly out of sight drifts into view as it folds.
+    const seen = translate(x, Math.max(8, Math.min(y, innerHeight - h - 8)))
+    const end = translate(target.left, target.top) + ' scale(' + target.width / w + ',' + target.height / h + ')'
+    const timing = { duration: 1190, direction: opening ? 'reverse' : 'normal', fill: 'both' }
+    try {
+      const run = stack.animate([
+        { transform: start, opacity: 1, easing: 'ease-in-out' },
+        { transform: seen, opacity: 1, offset: .44, easing: ease },
+        { transform: end, opacity: 1, offset: .87 }, { transform: end, opacity: 0 },
+      ], timing)
+      for (const [i, from, angle] of [[1, .02, 180], [2, .33, -180]]) {
+        const face = stack.children[i]
+        face.animate([
+          { transform: 'rotateX(0)', offset: from, easing: ease },
+          { transform: 'rotateX(' + angle + 'deg)', offset: from + .5 },
+          { transform: 'rotateX(' + angle + 'deg)' },
+        ], timing)
+      }
+      await run.finished.catch(() => {})
+    } finally {
+      stack.remove()
+    }
+  }
+  host.append(stack)
+  return { place, move, drop: () => stack.remove() }
 }
 
 export const broken = '<div class="mail-error"><h1>这封信没有装完整</h1><p>请让寄信人再发一次完整链接。</p><a href="#">看看窗花</a></div>'
@@ -175,7 +182,7 @@ export function receive(host, name, getImage, trial = false) {
         if (motion()) {
           result.style.visibility = 'hidden'
           wait.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 245, fill: 'forwards' })
-          await foldSheet(host, img, img.getBoundingClientRect(), folded, true)
+          await folding(host, img).move(img.getBoundingClientRect(), folded, true)
           result.style.visibility = ''
           result.animate([{ opacity: .7 }, { opacity: 1 }], { duration: 230 })
         }
