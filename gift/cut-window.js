@@ -242,15 +242,16 @@ export function drawWindow(c, view, shadow, scale) {
   for (const bar of [[0, 0, w, frame], [0, 0, frame, h], [w - frame, 0, w, h], [0, h - frame, w, h]]) wood(c, bar)
 }
 
-function planks(c, w, h) {
-  const plank = c.createLinearGradient(0, 0, w * .5, h)
+// `long` is the length that the boards are made for. They can go on below it.
+function planks(c, w, h, long = h) {
+  const plank = c.createLinearGradient(0, 0, w * .5, long)
   plank.addColorStop(0, '#e6c08c')
   plank.addColorStop(.55, '#d9ae76')
   plank.addColorStop(1, '#cfa069')
   c.fillStyle = plank
   c.fillRect(0, 0, w, h)
   const next = dice(7)
-  const wide = Math.max(120, h / 6)
+  const wide = Math.max(120, long / 6)
   for (let top = 0; top < h; top += wide) {
     c.fillStyle = ['#ffffff12', '#8a55240f', '#ffffff08'][Math.floor(next() * 3)]
     c.fillRect(0, top, w, wide)
@@ -312,8 +313,8 @@ export function drawTable(c, w, h, board, shadow, scale) {
  * on it. Nothing there may draw the eye from the words: the bars of the window
  * are hardly seen, and only the chosen shadow keeps its shape.
  */
-export function drawDesk(c, w, h, board, foot, shadow, scale) {
-  planks(c, w, h)
+export function drawDesk(c, { w, h, long }, board, foot, shadow, scale) {
+  planks(c, w, h, long)
   c.fillStyle = '#fbf2e0a8'
   c.fillRect(0, 0, w, h)
   // All that the window does not light is a little darker.

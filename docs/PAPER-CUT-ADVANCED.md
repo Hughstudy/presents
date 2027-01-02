@@ -76,6 +76,15 @@ The basic mode, every other part of the site, and old letters and links.
 - Shadows stay faint behind the title and the hint. A test measures the contrast of every text on the table for each shadow, and it must be above 4.5.
 - Each background is a still picture that is drawn again only for another shadow or size. During a turn the folded layers move as ready pictures, because filling every outline again for each layer was twice as slow as the basic mode.
 
+### The desk
+
+A letter is written, folded, sealed and read on the same table in paler wood, with the chosen shadow at the foot of the screen. Letters of the fixed mode have the light of the window without a shadow.
+
+- [The desk](../gift/cut-desk.js) is one still picture of at most two million pixels below the page, which crops it. It is drawn while the flower hangs in the window, and for the reader after the envelope is there. Only another screen or shadow needs a new one. If an opened picture or enlarged text makes the page longer than that, the wood goes on below, and what was in view stays as it was.
+- The sheet has the long fibres of xuan paper. Its grey mat is left to the PNG. The colour of the flower shows faintly through the closed envelope.
+- The seal is pressed once, a little uneven. Every copy of it in a letter is that same print.
+- A test measures the contrast of every text on the desk for each shadow, and it must be above 4.5.
+
 ### Writing on the paper
 
 Both modes let the maker edit the upright ivory xuan paper directly. Every new sheet, including the one on the home page, starts with a curated brush couplet of five characters per column. The maker can keep it without entering anything.
@@ -128,5 +137,6 @@ Run `node scripts/font.mjs` after changing a couplet, a suggested line or a labe
 - Browser tests with taps only, dragging and the keyboard, for the draft (including a reload after 「留另一块」), for 44 px targets at 320 px width, and on a slowed processor.
 - Browser tests for slow, stalled and lost files, and a unit test for what a letter may cost.
 - [Browser tests](../tests/cut-touch.spec.ts) for fingers, a phone's keyboard, text enlarged to 150 % and a refused clipboard, at 320 and 390 px, for the places of both prints, and for a sealing that is broken off in any of its parts.
+- [Browser tests](../tests/cut-desk.spec.ts) for the desk.
 - The basic mode's tests pass without edits.
 - A real phone, WeChat and the native share sheet need a person.

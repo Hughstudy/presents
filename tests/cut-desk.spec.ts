@@ -77,6 +77,26 @@ test('the desk is ready before the letter needs it, and lies still from then on'
   expect(await marked()).toBe(true)
 })
 
+test('the desk goes on below an opened picture and larger writing, and above it nothing moves', async ({ page, isMobile }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await flower(page)
+  await page.locator('#write').click()
+  await page.locator('#make').click()
+  await expect(page.locator('#copy-letter')).toBeVisible()
+  const lengths = () => page.evaluate(() => ['.desk', '.desk canvas'].map(s => document.querySelector(s)!.clientHeight))
+  const before = await fields(page), [, first] = await lengths()
+  await page.locator('#picture-view summary').click()
+  await expect(page.locator('#picture-view img')).toBeVisible()
+  for (const percent of [100, 200]) {
+    await page.evaluate(p => document.documentElement.style.setProperty('-webkit-text-size-adjust', p + '%'), percent)
+    await expect.poll(async () => { const [desk, picture] = await lengths(); return picture - desk }).toBeGreaterThanOrEqual(0)
+  }
+  // The longest letter alone would have fitted on the first picture of it.
+  if (isMobile) expect((await lengths())[1]).toBeGreaterThan(first)
+  const after = await fields(page)
+  expect(Math.max(...after.map((red, i) => Math.abs(red - before[i])))).toBeLessThan(3)
+})
+
 test('only the sheet lies on the desk, while the saved picture keeps its mat', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto(address())
