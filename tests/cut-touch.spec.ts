@@ -360,6 +360,12 @@ test('a second tap never meets what the first one has brought', async ({ page, i
   const tap = (x: number, y: number) => isMobile ? page.touchscreen.tap(x, y) : page.mouse.click(x, y)
   const main = page.locator('main'), asked: string[] = []
   page.on('dialog', dialog => { asked.push(dialog.message()); void dialog.dismiss() })
+  // A busy phone tells only later that a dialog has been closed.
+  await page.addInitScript(() => addEventListener('close', event => {
+    if (!event.isTrusted) return
+    event.stopImmediatePropagation()
+    setTimeout(() => event.target!.dispatchEvent(new Event('close')), 600)
+  }, true))
   // Every control that lies under the finger until 400 ms after its tap on a button.
   async function under(selector: string) {
     const button = page.locator(selector)
@@ -391,6 +397,7 @@ test('a second tap never meets what the first one has brought', async ({ page, i
   await flower(page)
   for (const [selector, mode] of [['#refold', 'cut'], ['#go', 'open'], ['#write', 'note'], ['#back', 'open'], ['#write', 'note'],
     ['#pick', 'note'], ['#lines button:last-child', 'note'], ['#edit-verse', 'note'], ['#verse-options button:last-child', 'note'],
+    ['#edit-verse', 'note'], ['#own-verse', 'note'], ['#apply-verse', 'note'], ['#edit-verse', 'note'], ['#cancel-verse', 'note'],
     ['#make', 'preview'], ['#picture-view summary', 'preview'], ['#try-letter', 'preview'], ['#close-letter', 'preview'], ['#edit', 'note']]) {
     // A new line takes the place of the old one only after a question.
     if (selector.startsWith('#lines')) await page.evaluate(() => { document.querySelector('textarea')!.value = '' })
@@ -538,20 +545,27 @@ test('the seal leaves its prints exactly where it touches the paper', async ({ p
 
 test('a phone that stops for more than a second still folds the letter before it closes it', async ({ page }) => {
   await written(page)
-  const parts = await page.evaluateHandle(() => {
-    const seen: (string | null)[] = []
-    new MutationObserver(list => { for (const { oldValue } of list) seen.push(oldValue) })
-      .observe(document.querySelector('main')!, { attributeFilter: ['data-sealing'], attributeOldValue: true })
-    return seen
-  })
   await page.locator('#make').click()
-  await page.evaluate(async () => {
-    while (!document.querySelector('main.signed')) await new Promise(requestAnimationFrame)
+  const seen = await page.evaluate(async () => {
+    const main = document.querySelector('main')!, parts = new Set<string>(), frame = () => new Promise(requestAnimationFrame)
+    while (!main.matches('.signed')) await frame()
     const start = performance.now()
     while (performance.now() < start + 1700);
+    let folding = 0
+    while (!main.matches('.sealed')) {
+      await frame()
+      parts.add(main.dataset.sealing!)
+      const sheet = document.querySelector('.paper-fold'), third = sheet?.children[1]
+      // The lower third stands up from the paper while it is turned over.
+      if (third && getComputedStyle(sheet).opacity === '1' && Math.abs(new DOMMatrix(getComputedStyle(third).transform).m22) < .9) folding++
+    }
+    return { parts: [...parts], folding, envelope: getComputedStyle(document.querySelector('.dispatch .packet')!).opacity }
   })
-  await expect(page.locator('#print img')).toHaveCount(1, { timeout: 15_000 })
-  expect(await parts.jsonValue()).toEqual([null, 'carve', 'ink', 'sign', 'fold', 'close'])
+  expect(seen.parts).toEqual(['sign', 'fold', 'close'])
+  expect(seen.folding).toBeGreaterThan(4)
+  // There is something to put the seal on.
+  expect(seen.envelope).toBe('1')
+  await expect(page.locator('#print img')).toHaveCount(1)
 })
 
 test('however the sealing ends, the same letter is ready and can still be changed', async ({ page, isMobile }) => {

@@ -32,11 +32,13 @@ export const dispatch = `<section class="dispatch" hidden>
 export function setupDelivery($, shield) {
   const dialog = $('#letter-preview'), host = $('#letter-preview .mail')
   const copy = $('#copy-letter'), status = $('#copy-status'), manual = $('#letter-address')
-  $('#close-letter').onclick = () => dialog.close()
+  $('#close-letter').onclick = () => {
+    dialog.close()
+    shield()
+  }
   $('#picture-view summary').onclick = () => shield()
   dialog.onclose = () => {
     host.replaceChildren()
-    shield()
   }
   let link, attempt = 0
   const selected = text => document.activeElement === manual && manual.value === text &&

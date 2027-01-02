@@ -36,8 +36,13 @@ export function inscriptionPicker(button, apply, shield) {
       return choice
     }))
   }
-  function choose(pair) {
+  // Its own event for this can come later than the second of two quick taps.
+  function leave() {
     picker.close()
+    shield()
+  }
+  function choose(pair) {
+    leave()
     apply(pair)
   }
   function own(value) {
@@ -66,18 +71,20 @@ export function inscriptionPicker(button, apply, shield) {
     picker.showModal()
     shield()
   }
-  picker.onclose = () => shield()
   find('#more-verses').onclick = () => {
     offset = (offset + 4) % verses.length
     showOptions()
   }
-  find('#own-verse').onclick = () => own(true)
+  find('#own-verse').onclick = () => {
+    own(true)
+    shield()
+  }
   input.oninput = validate
   form.onsubmit = event => {
     event.preventDefault()
     const pair = parseVerse(input.value)
     if (validVerse(pair)) choose(pair)
   }
-  find('#cancel-verse').onclick = () => picker.close()
-  picker.onclick = event => { if (event.target === picker) picker.close() }
+  find('#cancel-verse').onclick = leave
+  picker.onclick = event => { if (event.target === picker) leave() }
 }

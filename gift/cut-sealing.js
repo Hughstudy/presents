@@ -122,8 +122,7 @@ export function sealLetter({ main, name, brush, places, step, crease, print, fin
 
   let creased
   function paint(ms) {
-    // Every part begins, even one of which a slow phone shows nothing.
-    while (parts.length && ms >= parts[0][1]) {
+    if (parts.length && ms >= parts[0][1]) {
       const [phase] = parts.shift(), closed = step(phase, names[phase])
       // The scroll bar of a wide screen may have gone with the open sheet.
       if (closed) aim(closed)
@@ -160,7 +159,7 @@ export function sealLetter({ main, name, brush, places, step, crease, print, fin
     // A print only exists once the foot has touched the paper.
     if (due.length && ms >= due[0][1] - 5) print(due.shift()[0])
   }
-  let frame, start
+  let frame, ms = 0, last
   function stop() {
     cancelAnimationFrame(frame)
     removeEventListener('resize', measure)
@@ -168,12 +167,12 @@ export function sealLetter({ main, name, brush, places, step, crease, print, fin
     finished()
   }
   function tick(time) {
-    start ??= time
-    // A slow phone may miss the moment when the foot lies on the paper. Then
-    // its next picture shows that, and the one after it catches up.
-    const ms = Math.min(time - start, due.length ? due[0][1] + lies : end)
+    // A phone that was held up goes on where it was. So everyone sees how the
+    // sheet folds, and how the foot lies on the paper.
+    ms += Math.min(100, time - (last ?? time))
+    last = time
     try {
-      if (ms === end) return stop()
+      if (ms >= end) return stop()
       paint(ms)
       frame = requestAnimationFrame(tick)
     } catch {
