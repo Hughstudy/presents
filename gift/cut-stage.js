@@ -88,8 +88,8 @@ export function stage(game) {
           <button id="make" class="primary">盖印封信</button>
         </div>
         <p role="alert" id="seal-status"></p>
-        <button id="back">回到窗花</button>
       </div>
+      <div class="note-return"><button id="back">回到窗花</button></div>
       <p role="status" id="status"></p>
     </div>
   </div>
@@ -150,7 +150,7 @@ export function stage(game) {
     $('.dispatch').hidden = next !== 'preview'
     $('.marks').hidden = $('.cutting').hidden = next !== 'cut'
     $('.unfolded').hidden = next !== 'open'
-    $('.writing').hidden = $('.note').hidden = next !== 'note'
+    $('.writing').hidden = $('.note').hidden = $('.note-return').hidden = next !== 'note'
     $('#skip').hidden = next !== 'turn'
     if (next === 'cut') {
       $('h1').textContent = game.title
@@ -172,6 +172,7 @@ export function stage(game) {
     if (next !== 'turn') wholeFace()
     if (game.changed) game.changed()
     window.scrollTo(0, 0)
+    if (next === 'note' && !field.value) uncover()
     main.focus({ preventScroll: true })
   }
 
@@ -285,12 +286,17 @@ export function stage(game) {
   // While the keyboard is open, the browser keeps the line that is being
   // written in sight. It has to stop above the row with the button. With very
   // large text that row would hide the letter, so it waits below it.
+  const row = $('.note'), sticks = () => getComputedStyle(row).position === 'sticky'
   function keepClear() {
-    const row = $('.note')
-    row.style.position = row.offsetHeight > innerHeight * .55 ? 'static' : ''
-    const { position, bottom } = getComputedStyle(row)
-    document.documentElement.style.scrollPaddingBottom = mode === 'note' && position === 'sticky'
-      ? row.offsetHeight + parseFloat(bottom) + 12 + 'px' : ''
+    row.style.position = $('#lines').hidden && row.offsetHeight > innerHeight * .55 ? 'static' : ''
+    document.documentElement.style.scrollPaddingBottom = mode === 'note' && sticks() ? row.offsetHeight + 12 + 'px' : ''
+  }
+  // Nor may it hide the place that asks for the first words, or the last line
+  // while the keyboard or the suggested lines open and close.
+  function uncover() {
+    const { top, bottom } = field.getBoundingClientRect()
+    const edge = (sticks() ? row.getBoundingClientRect().top : innerHeight) - 8
+    window.scrollBy(0, bottom > edge ? bottom - edge : Math.min(0, top - 8))
   }
   function written() {
     updateNote()
@@ -310,14 +316,23 @@ export function stage(game) {
     game.changed?.()
   }
   field.oninput = written
-  addEventListener('resize', keepClear)
+  addEventListener('resize', () => {
+    keepClear()
+    if (!$('#lines').hidden || document.activeElement === field && field.selectionEnd === field.value.length) uncover()
+  })
+  if (window.ResizeObserver) new ResizeObserver(keepClear).observe(row)
   sign.onkeydown = event => {
     if (event.key === 'Enter' && !event.isComposing) sign.blur()
   }
   function suggest(visible) {
+    // Without the keyboard there is room for the lines.
+    if (visible) field.blur()
     $('#lines').hidden = !visible
     $('#pick').setAttribute('aria-expanded', String(visible))
+    keepClear()
+    if (visible) uncover()
   }
+  field.addEventListener('focus', () => suggest(false))
   $('#pick').onclick = () => suggest($('#lines').hidden)
   for (const line of $$('#lines button')) {
     line.onclick = () => {
@@ -433,7 +448,7 @@ export function stage(game) {
       return at
     }
     const sheet = folding(main, page)
-    $('.note').hidden = true
+    row.hidden = $('.note-return').hidden = true
     $('.writing').inert = true
     note.hidden = false
     // A long letter goes back to its head, where it is signed.
@@ -469,7 +484,7 @@ export function stage(game) {
       main.getAnimations?.({ subtree: true }).forEach(a => a.finish())
       folded(false)
       note.hidden = true
-      $('.note').hidden = $('.writing').inert = false
+      row.hidden = $('.note-return').hidden = $('.writing').inert = false
     }
   }
 

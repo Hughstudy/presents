@@ -381,7 +381,8 @@ dialog.reveal { animation: none; background: transparent; box-shadow: none; }
   .hero .text-link { margin-top: 10px; }
 }
 @media (max-width: 760px) {
-  nav { height: 65px; gap: 8px; }
+  /* With enlarged text the last button takes a second line. */
+  nav { height: auto; min-height: 65px; gap: 0 8px; flex-wrap: wrap; align-content: center; justify-content: flex-end; }
   .brand { font-size: 17px; gap: 5px; }
   .brand img { width: 26px; }
   .my-books { font-size: 14px; }

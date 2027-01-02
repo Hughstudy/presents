@@ -100,8 +100,17 @@ test('the small round buttons of a calendar are easy to touch on a narrow phone'
   await page.getByRole('button', { name: '查看我的祝福历' }).click()
   await expect(page.locator('.how')).toBeVisible()
   await expect(page.locator('.music')).toBeVisible()
-  expect(await small()).toBe(0)
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0)
+  // Android WeChat enlarges text in this way.
+  for (const width of [320, 390]) for (const percent of [100, 150]) {
+    await page.setViewportSize({ width, height: 568 })
+    await page.evaluate(percent => document.documentElement.style.setProperty('-webkit-text-size-adjust', percent + '%'), percent)
+    expect(await small(), `${width} px, text ${percent} %`).toBe(0)
+    expect(await page.evaluate(() => {
+      const row = Array.from(document.querySelectorAll('nav button'), b => b.getBoundingClientRect())
+      return row.some((a, i) => row.slice(i + 1).some(b => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1))
+    }), 'overlap').toBe(false)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0)
+  }
 })
 
 test('the home page asks for one small thing, and the reader can say which line was theirs', async ({ page, visitor }) => {

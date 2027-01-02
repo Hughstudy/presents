@@ -112,14 +112,27 @@ export function receive(host, name, getImage, trial = false) {
     const wait = host.firstElementChild
     const envelope = wait.querySelector('.packet'), seal = wait.querySelector('button')
     impress(envelope, name)
-    let drag, pulled = false, opening = false
+    let drag, pulled = false, opening = false, touched
     const pull = amount => envelope.style.setProperty('--pull', amount)
+    function letGo() {
+      drag = null
+      envelope.classList.remove('holding')
+      removeEventListener('pointerdown', second, true)
+    }
+    // Two fingers want to look closer, wherever the second one lands.
+    function second(event) {
+      if (event.isPrimary) return
+      letGo()
+      pulled = true
+      pull(0)
+    }
     seal.onpointerdown = event => {
       if (opening || !event.isPrimary || event.button !== 0) return
       seal.setPointerCapture(event.pointerId)
       pulled = false
       drag = { id: event.pointerId, x: event.clientX, y: event.clientY, length: envelope.clientWidth * .49, progress: 0 }
       envelope.classList.add('holding')
+      addEventListener('pointerdown', second, true)
     }
     seal.onpointermove = event => {
       if (drag?.id !== event.pointerId) return
@@ -131,14 +144,18 @@ export function receive(host, name, getImage, trial = false) {
     seal.onpointerup = seal.onlostpointercapture = event => {
       if (drag?.id !== event.pointerId) return
       const complete = event.type === 'pointerup' && drag.progress >= .28
-      drag = null
-      envelope.classList.remove('holding')
+      letGo()
       if (complete) open()
       else pull(0)
     }
     seal.onclick = event => { if (!pulled || !event.detail) open() }
     // A tap beside the strip does it too. Only the strip can be pulled.
-    wait.onclick = event => { if (!seal.contains(event.target)) open() }
+    wait.onpointerdown = event => { if (event.isPrimary) touched = [event.clientX, event.clientY] }
+    wait.onclick = event => {
+      const [x, y] = touched ?? [event.clientX, event.clientY]
+      touched = null
+      if (!seal.contains(event.target) && Math.hypot(event.clientX - x, event.clientY - y) < 10) open()
+    }
 
     async function open() {
       if (opening) return

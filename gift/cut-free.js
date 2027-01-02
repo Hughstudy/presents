@@ -121,9 +121,7 @@ $('#shadows').insertAdjacentHTML('afterend', '<p id="keep"></p>')
 const { sign } = table
 
 // Lift the flower from the writing paper before the first fold.
-$('#back').insertAdjacentHTML('beforebegin',
-  '<div class="note-return"><button id="note-refold">折回去再剪</button></div>')
-$('.note-return').prepend($('#back'))
+$('.note-return').insertAdjacentHTML('beforeend', '<button id="note-refold">折回去再剪</button>')
 $('#note-refold').onclick = () => {
   const flower = $('.table > canvas:not([id])')
   if (table.reduced || !flower.animate) return table.turn(false)

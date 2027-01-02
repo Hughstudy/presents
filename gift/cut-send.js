@@ -34,47 +34,52 @@ export function setupDelivery($) {
   const copy = $('#copy-letter'), status = $('#copy-status'), manual = $('#letter-address')
   $('#close-letter').onclick = () => dialog.close()
   dialog.onclose = () => host.replaceChildren()
-  let link
-  // It worked only if the whole link was selected and nobody cancelled the copy.
-  function copySelected() {
-    let whole = false
-    const check = event => {
-      whole = !event.defaultPrevented && manual.selectionEnd - manual.selectionStart === manual.value.length
-    }
+  let link, attempt = 0
+  const selected = text => document.activeElement === manual && manual.value === text &&
+    manual.selectionStart === 0 && manual.selectionEnd === text.length
+  // It worked only if the whole text was selected and nobody cancelled the
+  // copy. Half a link on the clipboard would be worse than none.
+  function copySelected(text) {
+    let taken = false
+    const check = event => { taken = !event.defaultPrevented && selected(text) }
     addEventListener('copy', check)
     try {
-      return document.execCommand('copy') && whole
+      manual.focus({ preventScroll: true })
+      manual.setSelectionRange(0, text.length)
+      return selected(text) && document.execCommand('copy') && taken
     } catch {
       return false
     } finally {
       removeEventListener('copy', check)
     }
   }
-  copy.onclick = async () => {
-    const current = link
+  async function take(button, text) {
+    // The answer to an earlier tap may come after that to a later one.
+    const mine = ++attempt
     let done = true
     status.textContent = ''
     try {
-      await navigator.clipboard.writeText(current)
+      await navigator.clipboard.writeText(text)
     } catch {
-      if (link !== current) return
+      if (mine !== attempt) return
       // Web views inside apps may refuse the Clipboard API and still allow this.
       manual.hidden = false
-      manual.value = current
-      manual.focus({ preventScroll: true })
-      manual.setSelectionRange(0, current.length)
-      done = copySelected()
-      if (done) copy.focus({ preventScroll: true })
+      manual.value = text
+      done = copySelected(text)
+      if (done) button.focus({ preventScroll: true })
     }
-    if (link !== current) return
+    if (mine !== attempt) return
     manual.hidden = done
-    status.textContent = done ? '链接已复制，发给想念的人吧。' : '请长按选中的链接，手动复制。'
+    status.textContent = done ? '链接已复制，发给想念的人吧。'
+      : selected(text) ? '请长按选中的链接，手动复制。' : '请长按这个链接，全选后复制。'
     // The same words again still answer a second tap.
-    if (!copy.closest('.reduced')) status.animate?.([{ opacity: 0 }, { opacity: 1 }], 400)
+    if (!button.closest('.reduced')) status.animate?.([{ opacity: 0 }, { opacity: 1 }], 400)
     if (!done) manual.scrollIntoView({ block: 'nearest' })
   }
+  copy.onclick = () => take(copy, link)
   return {
     clear() {
+      attempt++
       link = null
       status.textContent = manual.value = ''
       manual.hidden = true

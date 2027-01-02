@@ -188,6 +188,7 @@ export async function encodePrint(page, current = () => true) {
 export function writingDesk(table, shade, getVerse) {
   const page = table.querySelector('#stationery')
   const field = table.querySelector('textarea')
+  const invitation = field.placeholder
   const ctx = page.getContext('2d')
   const set = (key, value) => table.style.setProperty('--' + key, String(value))
   set('flower-size', flower.size)
@@ -226,6 +227,11 @@ export function writingDesk(table, shade, getVerse) {
     const scrolled = field.scrollTop
     set('message-lines', layout.lines.length)
     field.style.textAlign = layout.center ? 'center' : 'left'
+    // With enlarged text only the end of the invitation fits on a line.
+    if (!field.value) {
+      field.placeholder = invitation
+      if (field.scrollHeight > field.clientHeight + 2) field.placeholder = invitation.split('，').pop()
+    }
     // Enlarged text scrolls within the field. A field that grows pushes its
     // last line down, after the browser has brought that into view.
     if (scrolled) window.scrollBy(0, scrolled - field.scrollTop)

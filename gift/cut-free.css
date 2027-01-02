@@ -80,7 +80,6 @@ main h1 { font: 400 clamp(28px, 5vw, 46px)/1.18 Brush, var(--serif); color: #672
 .bench :is(.primary, .outline) {
   font: 400 1.32rem/1.25 Brush, var(--serif); letter-spacing: .055em; border-radius: 6px;
 }
-.note-return { display: flex; justify-content: space-evenly; flex-wrap: wrap; }
 #note-refold { color: var(--green); text-decoration: underline; text-underline-offset: 4px; }
 @media (max-width: 380px) {
   nav a { padding-inline: 3px; }

@@ -71,7 +71,28 @@ test('only the strip can be pulled, and neither scrolling nor pinching opens a l
   await fingers([...middle, 18, 0])
   await fingers([...middle, -90, 0])
   await fingers([...middle, 0, 90])
+  // Two fingers that spread want a closer look, also when the first one started on the strip.
+  await fingers([...middle, 110, 0], [x, y, -40, 0])
+  await fingers([...middle, 110, 0], [x, box.y - 40, -40, 0])
   await page.locator('.paper-seal').press('Enter')
+  await expect(page.locator('.letter-gift')).toBeVisible({ timeout: 8000 })
+})
+
+test('a mouse that is dragged beside the strip opens nothing, and a click still does', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'A mouse')
+  await page.goto(address)
+  await expect(page.locator('.paper-seal')).toBeVisible()
+  const box = (await page.locator('.packet').boundingBox())!, strip = (await page.locator('.paper-seal').boundingBox())!
+  const [x, y] = [box.x + box.width * .22, box.y + box.height * .3]
+  for (const [fromX, fromY, dx, dy] of [[x, y, 0, 120], [x, y, 0, -60], [x, y, 140, 0], [strip.x + 30, strip.y + 20, 20, -70], [x, y, strip.x - x + 30, strip.y - y + 20]]) {
+    await page.mouse.move(fromX, fromY)
+    await page.mouse.down()
+    await page.mouse.move(fromX + dx, fromY + dy, { steps: 8 })
+    await page.mouse.up()
+    await page.waitForTimeout(150)
+    await expect(page.locator('.packet'), `from ${fromX}, ${fromY} by ${dx}, ${dy}`).not.toHaveClass(/torn/)
+  }
+  await page.mouse.click(x, y)
   await expect(page.locator('.letter-gift')).toBeVisible({ timeout: 8000 })
 })
 
@@ -124,6 +145,44 @@ test('what is wrong with a note is said beside the button that waits for it', as
     await expect(page.locator('#validation')).toHaveText(/还多/)
     await expect(page.locator('#validation')).toBeInViewport({ ratio: 1 })
     await expect(page.locator('#make')).toBeInViewport({ ratio: 1 })
+  }
+})
+
+test('the place for the first words and the suggested lines fit any screen, also with enlarged text', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'A phone’s keyboard')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const field = page.locator('textarea'), pick = page.locator('#pick'), make = page.locator('#make'), lines = page.locator('#lines button')
+  // Whether the invitation stands on one line, and nothing lies over it.
+  const invited = () => field.evaluate((field: HTMLTextAreaElement) => {
+    const { left, right, top, bottom } = field.getBoundingClientRect()
+    return top >= 0 && field.scrollHeight < field.clientHeight * 1.5 && [top + 2, bottom - 2].every(y => document.elementFromPoint((left + right) / 2, y) === field)
+  })
+  for (const { width, height } of phones) for (const percent of [100, 150]) {
+    const state = `${width} px, text ${percent} %`
+    await page.setViewportSize({ width, height })
+    await page.goto('./')
+    await page.evaluate(() => localStorage.clear())
+    await enlarge(page, percent)
+    await page.getByRole('button', { name: '就这一张' }).click()
+    await expect(field, state).toHaveAttribute('placeholder', percent > 100 ? '写下祝福' : '轻点这里，写下祝福')
+    expect(await invited(), state).toBe(true)
+    await field.tap()
+    await page.setViewportSize({ width, height: height - 270 })
+    await expect.poll(invited, state + ', keyboard').toBe(true)
+    // The lines take the place of the keyboard, which may still be there for a moment.
+    await pick.tap()
+    await expect(field, state).not.toBeFocused()
+    for (const now of [height - 270, height]) {
+      await page.setViewportSize({ width, height: now })
+      for (const button of [pick, make]) await expect(button, `${state}, ${now} px high`).toBeInViewport({ ratio: 1 })
+      // Each line is whole, and none lies on another.
+      const places = await lines.evaluateAll((list: HTMLElement[]) => list.map(b => [b.offsetTop, b.offsetTop + b.scrollHeight]))
+      for (let i = 1; i < places.length; i++) expect(places[i][0], `${state}, ${now} px high`).toBeGreaterThanOrEqual(places[i - 1][1] - 1)
+    }
+    await expect.poll(invited, state + ', lines').toBe(true)
+    await lines.last().tap()
+    await expect(field).toHaveValue('隔着这么远，也想跟你一起贴窗花。')
+    await expect(lines.first()).toBeHidden()
   }
 })
 
@@ -206,49 +265,86 @@ test('words and a name come in whole through a Chinese input method, also with e
   }
 })
 
-for (const [what, prepare, said] of [
+const copied = '链接已复制，发给想念的人吧。', selected = '请长按选中的链接，手动复制。', shown = '请长按这个链接，全选后复制。'
+for (const [what, prepare, answer] of [
   ['an app that refuses the clipboard', () => {
     Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new Error('not allowed')) } })
-  }, true],
+  }, copied],
   ['a browser without a clipboard for pages', () => {
     Object.defineProperty(navigator, 'clipboard', { value: undefined })
-  }, true],
+  }, copied],
   ['an app that forbids every copy', () => {
     Object.defineProperty(navigator, 'clipboard', { value: undefined })
     document.execCommand = () => false
-  }, false],
+  }, selected],
   ['a copy that something cancels', () => {
     Object.defineProperty(navigator, 'clipboard', { value: undefined })
     document.addEventListener('copy', event => event.preventDefault())
-  }, false],
-] as const) test(`${what} ${said ? 'still gets' : 'is not taken for a copy of'} the whole link`, async ({ page }) => {
+  }, selected],
+  ['a selection that misses the first letter', () => {
+    Object.defineProperty(navigator, 'clipboard', { value: undefined })
+    const select = HTMLInputElement.prototype.setSelectionRange
+    HTMLInputElement.prototype.setSelectionRange = function (from, to) { select.call(this, from! + 1, to) }
+  }, shown],
+  ['a selection that fails', () => {
+    Object.defineProperty(navigator, 'clipboard', { value: undefined })
+    HTMLInputElement.prototype.setSelectionRange = () => { throw Error('not now') }
+  }, shown],
+] as const) test(`${what} ${answer === copied ? 'still gets' : 'is not taken for a copy of'} the whole link`, async ({ page }) => {
   await page.addInitScript(prepare)
   await seal(page)
   const copy = page.locator('#copy-letter'), manual = page.locator('#letter-address'), status = page.locator('#copy-status')
+  // What was copied before this letter.
+  await page.evaluate(() => {
+    const chat = document.createElement('textarea')
+    chat.id = 'chat'
+    chat.value = 'earlier'
+    document.body.append(chat)
+    chat.select()
+  })
+  if (answer === shown) await page.keyboard.press('ControlOrMeta+C')
+  await page.locator('#chat').fill('')
   const place = await copy.boundingBox()
   await copy.click()
-  await expect(status).toHaveText(said ? '链接已复制，发给想念的人吧。' : '请长按选中的链接，手动复制。')
+  await expect(status).toHaveText(answer)
   const link = await manual.inputValue()
   expect(link.slice(0, link.indexOf('#'))).toBe(new URL('./', page.url()).href)
   expect(decodeLetter(link.slice(link.indexOf('#')))).toMatchObject({ text: words, name: '小满' })
-  if (!said) {
-    await expect(manual).toBeVisible()
+  if (answer === copied) {
+    // Nothing jumps, and a chat gets exactly this link.
+    await expect(manual).toBeHidden()
+    await expect(copy).toBeFocused()
+    expect(await copy.boundingBox()).toEqual(place)
+  } else await expect(manual).toBeVisible()
+  if (answer === selected) {
     await expect(manual).toBeFocused()
     expect(await manual.evaluate((field: HTMLInputElement) => field.value.slice(field.selectionStart!, field.selectionEnd!))).toBe(link)
     return
   }
-  // Nothing jumps, and a chat gets exactly this link.
-  await expect(manual).toBeHidden()
-  await expect(copy).toBeFocused()
-  expect(await copy.boundingBox()).toEqual(place)
-  await page.evaluate(() => {
-    const chat = document.createElement('textarea')
-    chat.id = 'chat'
-    document.body.append(chat)
-    chat.focus()
-  })
+  // Half a link must never get there.
+  await page.locator('#chat').focus()
   await page.keyboard.press('ControlOrMeta+V')
-  await expect(page.locator('#chat')).toHaveValue(link)
+  await expect(page.locator('#chat')).toHaveValue(answer === copied ? link : 'earlier')
+})
+
+test('the late answer to an earlier tap takes nothing from a copied link', async ({ page }) => {
+  await page.addInitScript(() => {
+    const answers: { resolve: () => void, reject: () => void }[] = []
+    Reflect.set(window, 'answers', answers)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => new Promise<void>((resolve, reject) => answers.push({ resolve, reject })) } })
+    document.execCommand = () => false
+  })
+  await seal(page)
+  const copy = page.locator('#copy-letter'), status = page.locator('#copy-status')
+  await copy.click()
+  await copy.click()
+  await page.evaluate(() => Reflect.get(window, 'answers')[1].resolve())
+  await expect(status).toHaveText(copied)
+  await page.evaluate(() => Reflect.get(window, 'answers')[0].reject())
+  await page.waitForTimeout(200)
+  await expect(status).toHaveText(copied)
+  await expect(page.locator('#letter-address')).toBeHidden()
+  await expect(copy).toBeFocused()
 })
 
 test('a slower second tap on 剪下去 does not open the sheet', async ({ page }) => {
