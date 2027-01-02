@@ -22,12 +22,16 @@ const drawn = new Set(Array.from(new Face(new Blob(complete), 0).collectUnicodes
 const source = slim(complete, 3)
 const make = characters => subset(source, characters, { targetFormat: 'woff2' })
 
-// A small face for the landing page and for the labels around a letter.
+// A small face for the landing page and for the labels around a letter. It
+// comes first, so what it lacks is seen in another typeface for a while.
 const labels = '岁岁有你新春祝福历贺卡正月初一二三四五六七八九十元宵日纳吉祥安康如意迎接年快乐平团圆开大好运来拆见字面第天'
   + verses.flat().join('') + suggestions.join('') + '就这一张点印写祝福轻点画面，随心剪一张继续上次我的祝福历拆信笺封开'
   + '贴上剪窗花给随心朵留句折新纸慢展开看看沿痕回去的了话下照样保存图片预览成品图继续修改另送给跳过动画再'
   + '向右撕开，或轻点封条信在路上，马上就到重新封好我也剪一朵返回。！？、：；“”‘’…—《》'
   + '这封信没有装完整请让寄信人再发一次完整链接看看窗花信没能展开，请再拆一次'
+  + '改题词挑一句你的名字选填不署名，用梅花封口盖印封信成品图会显示全文。留言也存在这台设备上。选一句题词换一组取消自己写'
+  + '刻一方印轻蘸朱泥落款折好封信信已封好链接含完整留言，拿到链接的人都能拆开。复制拆封链接试拆一下复制文案和链接分享图片'
+  + '文案和链接已复制，发给想念的人吧。请长按选中的链接，手动复制。请长按这段文字，全选后复制。查看成品图图片里有完整留言，可以长按保存。放大读信'
 
 // What people write home about. These characters come early, so that most
 // letters are complete long before the whole face has arrived.

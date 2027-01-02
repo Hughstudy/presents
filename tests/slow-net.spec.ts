@@ -6,7 +6,7 @@ import { expect, test, type Locator, type Page, type Route } from '@playwright/t
 import { encodeLetter } from '../gift/cut-letter.js'
 import { suggestions } from '../gift/cut-verses.js'
 import order from '../gift/ink.js'
-import { faceArrived } from './cut-tools.ts'
+import { faceArrived, flower } from './cut-tools.ts'
 
 // Poor connections: every wait has an end, and the page says what goes on.
 // A built site puts the same file into assets/ and adds a hash to the name.
@@ -416,7 +416,7 @@ test('a letter is drawn ahead only once its whole face is there, whatever it say
     await page.locator('.paper-seal').click()
     await expect(page.locator('.letter-gift')).toBeVisible()
     expect([...await fontsOf(page, text)][0]).toMatch(/\bInk\b/)
-    expect(await faces(page)).toBeLessThan(30)
+    expect(await faces(page)).toBeLessThan(order.length)
   })
 })
 
@@ -485,9 +485,60 @@ test('labels that never answer do not keep the first face away', async ({ page }
   await page.clock.install()
   await page.route(/\/brush\.woff2$/, () => {}, { times: 1 })
   await page.goto('./#cut-free')
-  await expect.poll(() => faces(page)).toBe(29)
+  await expect.poll(() => faces(page)).toBe(order.length - 1)
   await page.clock.fastForward(8000)
   await faceArrived(page)
+})
+
+test('every label on the way of a letter comes with the first font file', async ({ page }) => {
+  const seen = new Set<string>()
+  // Whatever stands there in brush lettering, except for what people write themselves.
+  async function look() {
+    const labels = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('body *')]
+      .filter(e => /^\W*(Brush|Ink)/.test(getComputedStyle(e).fontFamily) && e.getClientRects().length && !e.matches('.large-letter p'))
+      .flatMap(e => [...[...e.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent!.trim()), (e as HTMLInputElement).placeholder ?? '']))
+    for (const label of labels) seen.add(label)
+  }
+  await flower(page)
+  await look()
+  await page.locator('#write').click()
+  await expect(page.locator('.note')).toBeVisible()
+  await look()
+  await page.locator('#edit-verse').click()
+  await look()
+  await page.getByRole('button', { name: '取消' }).click()
+  await page.locator('#sign').fill('')
+  await look()
+  await page.locator('#sign').fill('小满')
+  await page.locator('#make').click()
+  while (!await page.locator('#copy-letter').isVisible()) {
+    await look()
+    await page.waitForTimeout(100)
+  }
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true })
+    document.querySelector<HTMLElement>('#share')!.hidden = false
+  })
+  for (const [works, button] of [[true, '#copy-letter'], [true, '#copy-words'], [false, '#copy-letter'], [false, '#copy-words']] as const) {
+    await page.evaluate(works => { document.execCommand = () => works }, works)
+    await page.locator(button).click()
+    await expect(page.locator('#copy-status')).toHaveText(/./)
+    await look()
+  }
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.locator('#picture-view summary').click()
+  await look()
+  await page.goto('about:blank')
+  await page.goto(link)
+  await look()
+  await page.locator('.paper-seal').click()
+  await page.getByRole('button', { name: '放大读信' }).click()
+  await look()
+  const texts = [...seen].filter(Boolean)
+  for (const label of ['盖印封信', '选一句题词', '不署名，用梅花封口', '刻一方印', '落款', '复制文案和链接', '请长按选中的链接，手动复制。', '查看成品图', '放大读信', '返回']) {
+    expect(texts).toContain(label)
+  }
+  expect(texts.filter(label => [...label].some(c => !/[\s\d/]/.test(c) && !order[0].includes(c)))).toEqual([])
 })
 
 test('the files that a phone fetches do not depend on the words', async ({ browser }) => {
