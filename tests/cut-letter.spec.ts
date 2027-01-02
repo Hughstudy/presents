@@ -25,18 +25,18 @@ const test = base.extend<{ recipient: Page }>({
 })
 
 // The letter belongs in the fragment. Pages, scripts and fonts can still load.
-// The brush face is the only thing a page may fetch, from its two fixed
-// addresses and with nothing added to them.
-const face = /\/(brush\.woff2|ink[-\w]*\.bin)(\?t=\d+)?$/
-function watchRequests(page: Page, origin: string) {
-  const unexpected: string[] = []
+// A page may fetch only the two files of the brush face, each from its one
+// address and with nothing added, not even a place in the file to start at.
+const face = /^(brush\.woff2|gift\/ink\.bin(\?t=\d+)?|assets\/ink-[-\w]{8}\.bin)$/
+function watchRequests(page: Page, home: string) {
+  const unexpected: string[] = [], fetched = new Set<string>()
   page.on('request', request => {
-    const url = new URL(request.url()), type = request.resourceType()
-    if (!/^https?:$/.test(url.protocol)) return
-    if (url.origin !== origin || request.method() !== 'GET' || request.postData() ||
-      type === 'fetch' && !face.test(url.pathname + url.search) ||
-      ['xhr', 'eventsource', 'ping'].includes(type) ||
-      (url.pathname + url.search).includes('cut-letter=')) unexpected.push(request.url())
+    const address = request.url().replace(/#.*/, ''), type = request.resourceType()
+    if (!/^https?:/.test(address)) return
+    if (type === 'fetch') fetched.add(address)
+    if (!address.startsWith(home) || request.method() !== 'GET' || request.postData() ||
+      type === 'fetch' && (!face.test(address.slice(home.length)) || fetched.size > 2 || 'range' in request.headers()) ||
+      ['xhr', 'eventsource', 'ping'].includes(type) || address.includes('cut-letter=')) unexpected.push(request.url())
   })
   return unexpected
 }
@@ -165,8 +165,8 @@ test('a free cut opens by keyboard in preview and by dragging the seal on anothe
   await page.locator('#go').click()
   await page.locator('[data-shadow="2"]').click()
   await page.locator('#write').click()
-  const origin = new URL(page.url()).origin
-  const sending = watchRequests(page, origin)
+  const home = new URL('./', page.url()).href
+  const sending = watchRequests(page, home)
   const words = '给小禾，窗边的花开了。'
   const verse = '春风吹小院，花影落窗前'
   await page.locator('#edit-verse').click()
@@ -193,7 +193,7 @@ test('a free cut opens by keyboard in preview and by dragging the seal on anothe
   await expect(original).toBeVisible()
   expect(sending).toEqual([])
 
-  const receiving = watchRequests(recipient, origin)
+  const receiving = watchRequests(recipient, home)
   await recipient.emulateMedia({ reducedMotion: 'no-preference' })
   await recipient.goto(link)
   const body = recipient.locator('body')
@@ -230,7 +230,7 @@ test('a tap opens a fixed green flower with reduced motion and no sender draft',
   const original = await sealLetter(page)
   await expect(original).toHaveAttribute('alt', '青碧窗花，宣纸上竖题' + verse + '，' + words)
   const link = await copyLetter(page)
-  const receiving = watchRequests(recipient, new URL(link).origin)
+  const receiving = watchRequests(recipient, new URL('./', link).href)
   await recipient.emulateMedia({ reducedMotion: 'reduce' })
   await recipient.goto(link)
   const body = recipient.locator('body')

@@ -1,6 +1,6 @@
 import './cut.css'
 import { decodeLetter } from './cut-letter.js'
-import { lettered, lettering } from './cut-ink.js'
+import { lettered, lettering, wholeFace } from './cut-ink.js'
 import { encodePrint } from './cut-print.js'
 import { broken, receive } from './cut-envelope.js'
 import { giftDescription, reprint, wordsOf } from './cut-reprint.js'
@@ -24,7 +24,7 @@ else {
     mine.catch(() => { if (print === mine) print = null })
     return mine
   }
-  lettering(words).then(() => { if (!torn) return draw() }).catch(() => {})
+  wholeFace().then(() => { if (!torn) return draw() }).catch(() => {})
   receive(root, letter.name, () => {
     torn = true
     // On a stalled connection the device's own face has to do. If the brush

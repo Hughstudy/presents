@@ -1,9 +1,10 @@
 import { once } from 'node:events'
 import { readFile } from 'node:fs/promises'
-import { createServer } from 'node:http'
+import { createServer, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { expect, test, type Locator, type Page, type Route } from '@playwright/test'
 import { encodeLetter } from '../gift/cut-letter.js'
+import order from '../gift/ink.js'
 import { faceArrived } from './cut-tools.ts'
 
 // Poor connections: every wait has an end, and the page says what goes on.
@@ -34,6 +35,7 @@ test.beforeEach(({ page }) => page.addInitScript(() => {
     encode.apply(this, args)
   }
 }))
+const faces = (page: Page) => page.evaluate(() => Array.from(document.fonts).filter(face => /Ink/.test(face.family)).length)
 const pictures = (page: Page): Promise<number> => page.evaluate(() => Reflect.get(window, 'pictures') ?? 0)
 async function fontsOf(page: Page, words: string) {
   const printed: string[][] = await page.evaluate(() => Reflect.get(window, 'printed'))
@@ -246,7 +248,9 @@ test('lettering that breaks off goes on after the last whole face', async ({ pag
     if (starts.length === 1) return route.fulfill({ body: whole.subarray(0, 100_000) })
     // A server may ignore the range and start over.
     if (starts.length === 2) return route.fulfill({ body: whole.subarray(0, 400_000) })
-    return route.fulfill({ status: 206, body: whole.subarray(from) })
+    return route.fulfill({
+      status: 206, headers: { 'Content-Range': `bytes ${from}-${whole.length - 1}/${whole.length}` }, body: whole.subarray(from),
+    })
   })
   await page.goto('./#cut-free')
   await faceArrived(page)
@@ -257,25 +261,134 @@ test('lettering that breaks off goes on after the last whole face', async ({ pag
   for (const from of starts) expect(whole.toString('latin1', from, from + 4)).toBe('wOF2')
 })
 
-test('a failure that the browser stores does not keep the lettering away', async ({ page, baseURL }) => {
-  // Not with page.route(), which turns the browser's cache off.
-  let asked = 0
+// A server in front of the site. page.route() turns the browser's cache off,
+// and cannot send a file in pieces.
+async function through(baseURL: string, pack: (response: ServerResponse) => unknown, use: (home: string) => Promise<unknown>) {
   const server = createServer(async (request, response) => {
-    if (lettering.test(request.url!) && ++asked === 1) {
-      return response.writeHead(503, { 'Cache-Control': 'public, max-age=600' }).end()
-    }
+    if (lettering.test(request.url!)) return pack(response)
     const answer = await fetch(new URL('.' + request.url, baseURL))
     response.writeHead(answer.status, { 'Content-Type': answer.headers.get('Content-Type') ?? '' })
       .end(Buffer.from(await answer.arrayBuffer()))
   }).listen(0, '127.0.0.1')
   await once(server, 'listening')
   try {
-    await page.goto(`http://127.0.0.1:${(server.address() as AddressInfo).port}/#cut-free`)
-    await faceArrived(page)
-    expect(asked).toBe(2)
+    await use(`http://127.0.0.1:${(server.address() as AddressInfo).port}/`)
   } finally {
+    server.closeAllConnections()
     server.close()
   }
+}
+
+test('a failure that the browser stores does not keep the lettering away', async ({ page, baseURL }) => {
+  const whole = await readFile('gift/ink.bin')
+  let asked = 0
+  await through(baseURL!, response => {
+    if (++asked > 1) response.end(whole)
+    else response.writeHead(503, { 'Cache-Control': 'public, max-age=600' }).end()
+  }, async home => {
+    await page.goto(home + '#cut-free')
+    await faceArrived(page)
+    expect(asked).toBe(2)
+  })
+})
+
+test('a letter is drawn ahead only once its whole face is there, whatever it says', async ({ page, baseURL }) => {
+  // A phone that stops to draw reads more slowly. That must not show when it
+  // had the characters of this letter.
+  const whole = await readFile('gift/ink.bin')
+  let finish = () => {}
+  await through(baseURL!, response => {
+    response.write(whole.subarray(0, 1_000_000))
+    finish = () => response.end(whole.subarray(1_000_000))
+  }, async home => {
+    await page.goto(home + link)
+    await expect.poll(() => faces(page)).toBeGreaterThan(15)
+    await page.waitForTimeout(700)
+    expect(await pictures(page)).toBe(0)
+    finish()
+    await expect.poll(() => pictures(page)).toBe(1)
+    await page.locator('.paper-seal').click()
+    await expect(page.locator('.letter-gift')).toBeVisible()
+    expect(await pictures(page)).toBe(1)
+    // A letter that somebody opens earlier needs only its own characters.
+    await page.goto('about:blank')
+    await page.goto(home + link)
+    await expect.poll(() => faces(page)).toBeGreaterThan(15)
+    await page.locator('.paper-seal').click()
+    await expect(page.locator('.letter-gift')).toBeVisible()
+    expect([...await fontsOf(page, text)][0]).toMatch(/\bInk\b/)
+    expect(await faces(page)).toBeLessThan(30)
+  })
+})
+
+const broken = async (length: number) => {
+  const file = await readFile('gift/ink.bin')
+  file.writeUInt32BE(length, 8)
+  return file
+}
+for (const [what, body] of [
+  ['a login page', async () => Buffer.from('<!doctype html><title>Wi-Fi</title>'.repeat(99))],
+  ['a face without a length', () => broken(0)],
+  ['a face that is too long', () => broken(0xffffffff)],
+  ['always the same short piece', async () => (await readFile('gift/ink.bin')).subarray(0, 3000)],
+] as const) test(`${what} in place of the lettering is asked for only a few times`, async ({ page }) => {
+  await page.clock.install()
+  let asked = 0, answer = await body()
+  await page.route(lettering, route => { asked++; return route.fulfill({ body: answer }) })
+  await page.goto('./#cut-free')
+  await expect.poll(() => asked).toBe(1)
+  for (let i = 0; i < 12; i++) {
+    await page.waitForTimeout(60)
+    await page.clock.fastForward(300_000)
+  }
+  expect(asked).toBe(9)
+  // The page works without it, and a connection that returns starts anew.
+  await expect(page.locator('#go')).toBeVisible()
+  answer = await readFile('gift/ink.bin')
+  await page.evaluate(() => window.dispatchEvent(new Event('online')))
+  await faceArrived(page)
+  expect(asked).toBe(10)
+})
+
+// The first and the last character of the file, as they are drawn.
+const glyphs = (page: Page) => page.evaluate(letters => letters.map(char => {
+  const canvas = document.createElement('canvas'), c = canvas.getContext('2d')!
+  c.font = '90px Ink'
+  c.fillText(char, 20, 100)
+  return canvas.toDataURL()
+}), [order[1].at(-1)!, order.at(-1)!.at(-1)!])
+
+test('a part of the file that starts too early puts no face in the wrong place', async ({ page, context }) => {
+  const right = await context.newPage()
+  await right.goto('./#cut-free')
+  await faceArrived(right)
+  const whole = await readFile('gift/ink.bin')
+  let asked = 0
+  await page.route(lettering, route => ++asked === 1 ? route.fulfill({ body: whole.subarray(0, 300_000) }) : route.fulfill({
+    status: 206, headers: { 'Content-Range': `bytes 0-${whole.length - 1}/${whole.length}` }, body: whole,
+  }))
+  await page.goto('./#cut-free')
+  await faceArrived(page)
+  expect(asked).toBe(2)
+  expect(await glyphs(page)).toEqual(await glyphs(right))
+})
+
+test('a browser that hands over a file only as a whole gets the lettering too', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(Response.prototype, 'body', { value: null }))
+  let asked = 0
+  page.on('request', request => { if (lettering.test(request.url())) asked++ })
+  await page.goto('./#cut-free')
+  await faceArrived(page)
+  expect(asked).toBe(1)
+})
+
+test('labels that never answer do not keep the first face away', async ({ page }) => {
+  await page.clock.install()
+  await page.route(/\/brush\.woff2$/, () => {}, { times: 1 })
+  await page.goto('./#cut-free')
+  await expect.poll(() => faces(page)).toBe(29)
+  await page.clock.fastForward(8000)
+  await faceArrived(page)
 })
 
 test('the files that a phone fetches do not depend on the words', async ({ browser }) => {

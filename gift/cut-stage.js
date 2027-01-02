@@ -308,7 +308,6 @@ export function stage(game) {
   // Both the sheet that folds and the finished picture take a moment to
   // draw. They are made in a pause, so that a tap starts its animation at once.
   let sheet, print, pause
-  const words = () => wordsOf({ text: field.value, name: sign.value, verse })
   // A copy. The writer can go on changing the letter while its picture waits.
   const letter = name => JSON.parse(JSON.stringify({ ...game.letter(), text: field.value, name, verse }))
   function unsigned() {
@@ -345,9 +344,8 @@ export function stage(game) {
   function prepare() {
     clearTimeout(pause)
     pause = setTimeout(async () => {
-      await lettering(words())
+      await wholeFace()
       if ($('.paper-fold')) return prepare()
-      if (!lettered(words())) return
       if (mode === 'note' && !problem(field.value)) unsigned()
       if (mode === 'sign') picture()
     }, 900)

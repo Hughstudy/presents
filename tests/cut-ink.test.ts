@@ -11,7 +11,10 @@ import order from '../gift/ink.js'
 // each says how long it is.
 const files = [await readFile('public/brush.woff2')]
 for (let rest = await readFile('gift/ink.bin'); rest.length;) {
+  assert.equal(rest.toString('latin1', 0, 4), 'wOF2')
   const size = rest.readUInt32BE(8)
+  // The loader takes no face outside these limits.
+  assert.ok(size >= 100 && size <= 200_000 && size <= rest.length, `${size} bytes`)
   files.push(rest.subarray(0, size))
   rest = rest.subarray(size)
 }

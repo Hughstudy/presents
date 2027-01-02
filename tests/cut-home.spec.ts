@@ -120,7 +120,9 @@ test('choosing the displayed flower goes straight to a note and the maker can st
 
 test('a desk that got lost on the way brings the same flower on another try', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' })
-  await page.goto('./')
+  // WeChat adds something like this to an address.
+  const query = '?from=singlemessage&campaign=2027'
+  await page.goto('./' + query)
   const chosen = await pattern(flower(page))
   const verse = (await home(page).locator('.xuan-paper h1 span').allTextContents()).join('，')
   const desk = /\/cut-free[-\w]*\.js/
@@ -132,15 +134,17 @@ test('a desk that got lost on the way brings the same flower on another try', as
   await page.getByRole('button', { name: '再试一次' }).click()
   await expect(page.locator('.writing #edit-verse')).toHaveAttribute('data-verse', verse)
   expect(await pattern(sheet(page))).toBe(chosen)
+  expect(new URL(page.url()).search).toBe(query)
   // Back and Forward then work as they do without the detour.
   const field = page.locator('.writing textarea')
   await field.fill('外婆，新年好！')
   await page.goBack()
   await expect(choose(page)).toBeVisible()
   await expect(page.getByRole('link', { name: '继续上次' })).toBeVisible()
+  expect(new URL(page.url()).search).toBe(query)
   await page.goForward()
   await expect(field).toHaveValue('外婆，新年好！')
-  expect(new URL(page.url()).search).toBe('')
+  expect(new URL(page.url()).search).toBe(query)
 })
 
 test.describe('with reduced motion', () => {
