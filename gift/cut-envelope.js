@@ -46,8 +46,7 @@ const ease = 'cubic-bezier(.36,.02,.2,1)'
 // They are drawn and waiting in place before the sheet has to move.
 // The 500-unit print has a 40-unit mat and 68 below.
 export function folding(host, page) {
-  const unit = (page.naturalWidth || page.width) / 500
-  const third = ((page.naturalHeight || page.height) - 108 * unit) / 3
+  const unit = page.width / 500, third = (page.height - 108 * unit) / 3
   const stack = document.createElement('div')
   stack.className = 'paper-fold'
   stack.setAttribute('aria-hidden', 'true')
@@ -61,6 +60,14 @@ export function folding(host, page) {
     face.append(canvas)
     stack.append(face)
   }
+  // Some browsers carry every canvas through every frame, seen or not. So as
+  // soon as these are drawn they go out of the way until they are needed.
+  let needed = false
+  const ready = () => {
+    needed = true
+    stack.style.visibility = ''
+  }
+  requestAnimationFrame(() => requestAnimationFrame(() => { if (!needed) stack.style.visibility = 'hidden' }))
   const translate = (x, y) => 'translate3d(' + x + 'px,' + y + 'px,0)'
   function place(bounds) {
     const scale = bounds.width / 500, w = 420 * scale, h = third * scale / unit
@@ -71,6 +78,7 @@ export function folding(host, page) {
     return { w, h, x, y }
   }
   async function move(bounds, target, opening = false) {
+    ready()
     const { w, h, x, y } = place(bounds)
     const start = translate(x, y)
     // A sheet that was scrolled partly out of sight drifts into view as it folds.
@@ -95,16 +103,20 @@ export function folding(host, page) {
   // The creases are drawn on the faces alone. So these come and go softly,
   // above the same sheet lying open.
   const fade = (to, duration) => stack.animate([{ opacity: 1 - to }, { opacity: to }], { duration, fill: 'forwards' }).finished.catch(() => {})
-  const show = () => fade(1, 130)
+  const show = () => {
+    ready()
+    return fade(1, 130)
+  }
   const drop = soft => { soft ? fade(0, 230).then(() => stack.remove()) : stack.remove() }
   host.append(stack)
-  return { place, show, move, drop }
+  return { place, ready, show, move, drop }
 }
 
 export const broken = '<div class="mail-error"><h1>这封信没有装完整</h1><p>请让寄信人再发一次完整链接。</p><a href="#">看看窗花</a></div>'
 
 // A sender's trial opening borrows the existing PNG. The reader's is drawn
 // once, and may still be on its way when the strip is torn.
+//   getImage()   its address, its description and the page it was made from
 export function receive(host, letter, getImage, trial = false) {
   const motion = () => !host.closest('.reduced') && !!host.animate &&
     !matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -183,7 +195,15 @@ export function receive(host, letter, getImage, trial = false) {
         if (img.decode) await img.decode()
         else await new Promise((resolve, reject) => { img.onload = resolve; img.onerror = reject })
         if (!wait.isConnected) return
-        if (motion() && envelope.getAnimations) {
+        // The sheet is drawn while the strip comes off. Then it only has to
+        // move. Drawn from the PNG, that would have to be unpacked again. A
+        // phone that cannot draw it shows the letter without this movement.
+        let faces
+        try {
+          faces = motion() && folding(host, picture.page)
+          if (faces) faces.ready()
+        } catch {}
+        if (faces && envelope.getAnimations) {
           await Promise.all(envelope.getAnimations({ subtree: true }).map(a => a.finished.catch(() => {})))
           if (!wait.isConnected) return
         }
@@ -202,10 +222,9 @@ export function receive(host, letter, getImage, trial = false) {
         const folded = envelope.getBoundingClientRect()
         host.append(result)
         wait.classList.add('departing')
-        if (motion()) {
+        if (faces) {
           result.style.visibility = 'hidden'
           wait.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 245, fill: 'forwards' })
-          const faces = folding(host, img)
           await faces.move(img.getBoundingClientRect(), folded, true)
           result.style.visibility = ''
           result.lastElementChild.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 230 })

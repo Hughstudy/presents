@@ -90,13 +90,13 @@ export function setupDelivery($, shield) {
       $('#picture-view').open = false
       $('#try-letter').onclick = null
     },
-    prepare(data, image) {
+    prepare(data, picture) {
       try {
         link = location.origin + location.pathname + encodeLetter(data)
         $('#mail-actions').hidden = false
         $('#link-hint').textContent = '链接含完整留言，拿到链接的人都能拆开。'
         $('#try-letter').onclick = () => {
-          receive(host, data, () => image, true)
+          receive(host, data, () => picture, true)
           dialog.showModal()
           shield()
           host.querySelector('.paper-seal').focus({ preventScroll: true })

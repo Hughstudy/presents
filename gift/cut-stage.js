@@ -281,11 +281,14 @@ export function stage(game) {
     const desk = $('.bench')
     desk.inert = true
     desk.animate([{ opacity: 0 }, { opacity: 1 }], { delay: 1020, duration: 240, fill: 'backwards' })
-    const faces = folding(main, drawn(letter()))
+    let faces
     try {
+      faces = folding(main, drawn(letter()))
       await faces.move($('#stationery').getBoundingClientRect(), folded, true)
+    } catch {
+      // The letter lies open all the same.
     } finally {
-      faces.drop(true)
+      faces?.drop(true)
       desk.inert = false
     }
   }
@@ -514,7 +517,11 @@ export function stage(game) {
             return place(packet)
           },
           crease: () => { sheet.show() },
-          print: place => main.classList.add(place),
+          print(place) {
+            main.classList.add(place)
+            // Now the seal lies still, and nobody sees that a frame takes longer.
+            sheet.ready()
+          },
         })
         if (moved) desk.animate([{ transform: 'translateY(' + -moved + 'px)' }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.3,.04,.2,1)' })
       })
@@ -550,7 +557,7 @@ export function stage(game) {
       print = null
       const animated = !reduced && !document.hidden
       show('preview')
-      delivery.prepare(data, image)
+      delivery.prepare(data, { src: image.src, alt: image.alt, page })
       url = image.src
       $('#print').append(image)
       $('[download]').href = url

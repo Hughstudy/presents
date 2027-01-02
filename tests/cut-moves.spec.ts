@@ -125,3 +125,59 @@ test('a letter never turns pale while it opens', async ({ page }) => {
   expect(again.length).toBeGreaterThan(20)
   expect(Math.min(...again)).toBeGreaterThan(.95)
 })
+
+test('the browser carries the folding sheet only through the frames that need it, and never unpacks its picture for it', async ({ page }) => {
+  await page.addInitScript(() => {
+    const draw = CanvasRenderingContext2D.prototype.drawImage, sources: string[] = []
+    Reflect.set(window, 'sources', sources)
+    CanvasRenderingContext2D.prototype.drawImage = function (this: CanvasRenderingContext2D, ...how: any[]) {
+      if (document.querySelector('.torn')) sources.push(how[0].constructor.name + (document.querySelector('.open-letter') ? ', too late' : ''))
+      return Reflect.apply(draw, this, how)
+    }
+  })
+  // From a canvas, while the strip comes off.
+  const unfold = async () => {
+    await page.locator('.paper-seal').click()
+    await expect(page.locator('.letter-gift')).toBeVisible()
+    await expect(page.locator('.paper-fold')).toHaveCount(0)
+    expect(await page.evaluate(() => Reflect.get(window, 'sources').splice(0))).toEqual(Array(3).fill('HTMLCanvasElement'))
+  }
+  await flower(page)
+  await page.locator('#write').click()
+  const main = page.locator('main'), sheet = page.locator('.paper-fold')
+  await page.locator('#make').click()
+  await expect(main).toHaveAttribute('data-sealing', 'ink')
+  await expect(sheet).toHaveCSS('visibility', 'hidden')
+  await expect(main).toHaveClass(/signed/)
+  await expect(sheet).toHaveCSS('visibility', 'visible')
+  await page.locator('#try-letter').click()
+  await unfold()
+  await page.goto('about:blank')
+  await page.goto('./' + encodeLetter(letter))
+  await faceArrived(page)
+  await unfold()
+})
+
+test('a phone that cannot draw the folding sheet still seals, opens and shows the letter', async ({ page }) => {
+  await page.addInitScript(() => {
+    const context = HTMLCanvasElement.prototype.getContext
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, ...how: any[]) {
+      // The width of its three faces.
+      return this.width === 1008 ? null : Reflect.apply(context, this, how)
+    } as typeof context
+  })
+  await flower(page)
+  await page.locator('#write').click()
+  await page.locator('#make').click()
+  await expect(page.locator('#print img')).toHaveCount(1)
+  await page.locator('#edit').click()
+  await expect(page.locator('main')).toHaveAttribute('data-mode', 'note')
+  await expect(page.locator('.bench')).not.toHaveAttribute('inert')
+  await page.goto('about:blank')
+  await page.goto('./' + encodeLetter(letter))
+  await faceArrived(page)
+  await page.locator('.paper-seal').click()
+  await expect(page.locator('.letter-gift')).toBeVisible()
+  await expect(page.locator('.open-letter')).toBeFocused()
+  await expect(page.locator('.paper-fold, .waiting-letter')).toHaveCount(0)
+})

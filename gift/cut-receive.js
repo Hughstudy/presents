@@ -19,8 +19,9 @@ else {
   let torn = false, brush, print
   const draw = () => {
     brush = lettered(words)
-    const mine = print = encodePrint(reprint(letter))
-      .then(blob => ({ src: URL.createObjectURL(blob), alt: giftDescription(letter) }))
+    const page = reprint(letter)
+    const mine = print = encodePrint(page)
+      .then(blob => ({ src: URL.createObjectURL(blob), alt: giftDescription(letter), page }))
     mine.catch(() => { if (print === mine) print = null })
     return mine
   }
