@@ -61,6 +61,31 @@ test('an edge tap folds a fresh sheet, and the direct route restores the same bl
   expect(await pattern(sheet(page))).toBe(blank)
 })
 
+test('enlarged text leaves the sheet as it is, and the line below it whole', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'Only phones enlarge the text of a page')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  for (const size of [{ width: 320, height: 568 }, { width: 390, height: 664 }]) {
+    await page.setViewportSize(size)
+    await page.goto('./')
+    await expect(page.locator('.use-flower')).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+    // Everything that is written on the sheet, as seen from its flower.
+    const places = () => page.locator('.xuan-paper :is(h1 span, .use-flower span, .use-flower small)').evaluateAll(list => {
+      const { x, y } = document.querySelector('.xuan-paper canvas')!.getBoundingClientRect()
+      return list.flatMap(part => { const { left, top, right, bottom } = part.getBoundingClientRect(); return [left - x, top - y, right - x, bottom - y] })
+    })
+    const before = await places()
+    expect(before.length).toBe(16)
+    for (const percent of [125, 150]) {
+      // Android WeChat enlarges text in this way.
+      await page.evaluate(percent => document.documentElement.style.setProperty('-webkit-text-size-adjust', percent + '%'), percent)
+      await expect.poll(async () => Math.max(...(await places()).map((v, i) => Math.abs(v - before[i]))), `${size.width} px, text ${percent} %`).toBeLessThan(3)
+      const line = await page.locator('.start-cut').evaluate(line => Array.from(line.children, part => part.getBoundingClientRect()).every(b => b.left >= 0 && b.right <= innerWidth))
+      expect(line, `${size.width} px, text ${percent} %`).toBe(true)
+    }
+  }
+})
+
 test('the flower itself also starts a fresh sheet and its folding animation can be skipped', async ({ page, isMobile }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await page.goto('./')
