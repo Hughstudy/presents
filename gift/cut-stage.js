@@ -10,20 +10,21 @@ import { foldSheet, impress } from './cut-envelope.js'
 import { giftDescription, reprint, wordsOf } from './cut-reprint.js'
 import { problem } from '../mini/fold/work.js'
 import { decoration } from './cut-paper.js'
-import { randomVerse, validVerse, verses } from './cut-verses.js'
+import { randomVerse, suggestions, validVerse, verses } from './cut-verses.js'
 import { inscriptionPicker } from './cut-inscription.js'
 
 const root = document.getElementById('root')
-const suggestions = ['给你的窗，剪了一点春天。', '今年的年夜饭，想挨着你坐。', '隔着这么远，也想跟你一起贴窗花。']
 export const $ = selector => root.querySelector(selector)
 export const $$ = selector => [...root.querySelectorAll(selector)]
 
 // For a button that has just got another meaning. The second tap of a double
 // tap is not meant for that.
+const guards = new Map()
 export const guarded = button => button.hasAttribute('aria-disabled')
 export function guard(button, ms) {
+  clearTimeout(guards.get(button))
   button.setAttribute('aria-disabled', 'true')
-  setTimeout(() => button.removeAttribute('aria-disabled'), ms)
+  guards.set(button, setTimeout(() => button.removeAttribute('aria-disabled'), ms))
 }
 
 // A game gives its markup and these functions:

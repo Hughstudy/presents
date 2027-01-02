@@ -1,45 +1,67 @@
-// The brush face of the letter, cut into small pieces by scripts/font.mjs.
-// A phone fetches only the pieces with the characters it has to draw. The
-// words themselves never leave it.
-import './ink.css'
+// The brush face of the letter, cut into files by scripts/font.mjs. Every
+// phone fetches all of them in the same order, so the requests say nothing
+// about the words. Characters for letters home come first, and a letter
+// waits only until its own are there.
+import order from './ink.js'
 
-const pieces = () => [...document.fonts || []].filter(face => /Ink/.test(face.family))
-
-// Every character belongs to one piece at most. Ask that piece itself whether
-// it is there: WebKit's fonts.check() can say yes while it is still loading.
-const ranges = new WeakMap()
-function holds(piece, code) {
-  if (!ranges.has(piece)) {
-    ranges.set(piece, piece.unicodeRange.split(',')
-      .map(range => range.trim().slice(2).split('-').map(n => parseInt(n, 16))))
-  }
-  return ranges.get(piece).some(([from, to = from]) => code >= from && code <= to)
-}
-function needed(words) {
-  const codes = [...new Set(words)].map(char => char.codePointAt(0))
-  return pieces().filter(piece => codes.some(code => holds(piece, code)))
-}
+const files = import.meta.glob('./ink/*.woff2', { eager: true, query: '?url', import: 'default' })
+const [labels, ...queue] = order.map((characters, i) => ({
+  characters, url: i ? files[`./ink/${i - 1}.woff2`] : import.meta.env.BASE_URL + 'brush.woff2',
+}))
+const missing = new Set(order.join(''))
+const waiting = new Set()
 
 // Whether all these words can be drawn in the brush face now.
-export const lettered = words => needed(words).every(piece => piece.status === 'loaded')
+export const lettered = words => ![...words].some(char => missing.has(char))
 
-// Resolves when they can, or when a piece got lost. A caller that keeps
-// somebody waiting sets a limit, for a connection that has stalled.
+// Resolves when they can. A caller that keeps somebody waiting sets a limit.
 export function lettering(words, patience) {
-  const arrived = Promise.allSettled(needed(words).map(piece => piece.load()))
-  return patience ? Promise.race([arrived, new Promise(done => setTimeout(done, patience))]) : arrived
+  wholeFace()
+  return new Promise(done => {
+    const check = () => {
+      if (!lettered(words)) return
+      waiting.delete(check)
+      done()
+    }
+    waiting.add(check)
+    check()
+    if (patience) setTimeout(done, patience)
+  })
 }
 
-// Writing also works offline, so the desk fetches the rest of the face while
-// there is a connection. Common characters go first. Two at a time leave
-// room for the pieces that are needed now. A browser never asks twice for a
-// piece that failed, so stop there and leave the others for when they are needed.
 let begun
 export function wholeFace() {
   if (begun) return
   begun = true
-  const rest = pieces()
-  const next = () => rest.shift()?.load().then(next, () => {})
-  next()
-  next()
+  const next = async () => { while (queue.length) await fetchFace(queue.shift()) }
+  // The labels on the page use the first file too, as Brush. When that has
+  // arrived, the letter gets it from the browser's cache.
+  document.fonts.load('1em Brush').catch(() => {}).then(() => fetchFace(labels)).then(next)
+  for (let i = 0; i < 3; i++) next()
+}
+
+// The page's text must not start a download either, so the document gets a
+// face only when it has arrived. A browser never asks again for a face that
+// failed. Each try is a new one, and the next waits twice as long or until
+// the connection returns.
+async function fetchFace({ characters, url }) {
+  const unicodeRange = Array.from(characters, char => 'U+' + char.codePointAt(0).toString(16)).join()
+  for (let wait = 1000; ; wait *= 2) {
+    try {
+      document.fonts.add(await new FontFace('Ink', `url(${url})`, { unicodeRange }).load())
+      break
+    } catch {
+      await new Promise(again => {
+        const go = () => {
+          clearTimeout(timer)
+          window.removeEventListener('online', go)
+          again()
+        }
+        const timer = setTimeout(go, wait)
+        window.addEventListener('online', go)
+      })
+    }
+  }
+  for (const char of characters) missing.delete(char)
+  for (const check of waiting) check()
 }

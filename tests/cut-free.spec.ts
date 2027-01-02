@@ -683,6 +683,32 @@ test('the second tap of a double tap does not skip the animation that the first 
   await expect(main).toHaveAttribute('data-mode', 'preview')
 })
 
+test('an animation that was broken off does not shorten the pause before the next one can be skipped', async ({ page, isMobile }) => {
+  const { press, tap, cut } = await enter(page, isMobile)
+  const main = page.locator('main')
+  await tap(120, 60)
+  await cut()
+  await page.waitForTimeout(400)
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await press('#go')
+  await expect(main).toHaveAttribute('data-mode', 'turn')
+  await page.waitForTimeout(450)
+  await press('#motion')
+  await expect(main).toHaveAttribute('data-mode', 'open')
+  await press('#motion')
+  // One call, so that a slow test machine cannot use up the time in between.
+  const early = await page.evaluate(async () => {
+    const [main, refold, skip] = ['main', '#refold', '#skip'].map(s => document.querySelector<HTMLElement>(s)!)
+    refold.click()
+    await new Promise(done => setTimeout(done, 550))
+    skip.click()
+    return main.dataset.mode
+  })
+  expect(early).toBe('turn')
+  await press('#skip')
+  await expect(main).toHaveAttribute('data-mode', 'cut')
+})
+
 test('the slow unfolding can be skipped and lands on the same sheet, and the picture stays on the device', async ({ page, isMobile }) => {
   const { press, tap, cut, board } = await enter(page, isMobile)
   await tap(120, 60)

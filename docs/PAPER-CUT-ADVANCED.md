@@ -98,14 +98,18 @@ The fragment is limited to 4,096 characters including the `#`. Free-mode letters
 
 ### Slow connections
 
-The whole font is 2.7 MB, so [a script](../scripts/font.mjs) cuts it into small pieces, common characters first. A phone fetches only the pieces with the characters it has to draw, about 350 KB for a typical letter. The words never leave the phone. The host can see which pieces were fetched, so it learns that some of about 50 characters occur, but not which.
+[A script](../scripts/font.mjs) turns the brush font into 30 small files. It also draws the same outlines with fewer points, which halves the font from 2.7 to 1.3 MB. No outline moves by more than 0.4 % of the character's height, a quarter of a pixel in the finished picture.
+
+**The requests say nothing about the words.** Every phone fetches the same files in the same order, whatever a letter says. [The loader](../gift/cut-ink.js) does this, never the style sheet, so neither typing nor opening a letter can start a request.
+
+The order decides how long a letter waits. Characters for family, food, home and names come early, so that half of our test letters are complete after about 400 KB. To bring others forward, add words to the list in the script.
 
 - The reader's letter is drawn while its envelope still lies there. If it is not ready when the strip is torn, the hint says 「信在路上，马上就到」.
-- Nobody waits for the font without an end: 6 seconds after a tear, 3 seconds at 「盖印封信」. After that the whole text uses the system font, never a mix of both. If the pieces arrive later, the next opening shows them.
-- The desk fetches the rest of the font in the background once its opening animation is over. From then on writing works offline.
+- Nobody waits for the font without an end: 4 seconds after a tear, 3 seconds at 「盖印封信」. After that the whole text uses the system font, never a mix of both. If the files arrive later, the next opening shows them.
+- A file that gets lost is asked for again when the connection returns. Once all have arrived, writing works offline.
 - [The start page](../index.html) says 「正在打开，请稍等…」 after 1.5 seconds and offers 「再试一次」 after 8 seconds, or at once when a file is lost. Trying again keeps the letter in the address.
 
-Run `node scripts/font.mjs` after changing a couplet or a label in brush lettering.
+Run `node scripts/font.mjs` after changing a couplet, a suggested line or a label in brush lettering. It takes about half a minute.
 
 ### Checks
 

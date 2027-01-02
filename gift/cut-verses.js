@@ -1,5 +1,8 @@
 import { clusters } from '../mini/fold/layout.js'
 
+// Run scripts/font.mjs after a change here. All of this is in the first file
+// of the brush lettering.
+export const suggestions = ['给你的窗，剪了一点春天。', '今年的年夜饭，想挨着你坐。', '隔着这么远，也想跟你一起贴窗花。']
 export const verses = [
   ['一纸裁春色', '一剪寄相思'],
   ['灯火照归路', '春风到我家'],

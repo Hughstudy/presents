@@ -1,34 +1,43 @@
 import assert from 'node:assert/strict'
-import { statSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
+import { readdirSync, statSync } from 'node:fs'
 import test from 'node:test'
-import { verses } from '../gift/cut-verses.js'
+import { Blob, Face } from 'harfbuzzjs'
+// @ts-expect-error This package has no types.
+import subset from 'subset-font'
+import { suggestions, verses } from '../gift/cut-verses.js'
+import order from '../gift/ink.js'
 
-const css = await readFile('gift/ink.css', 'utf8')
-const pieces = [...css.matchAll(/url\('([^']+)'\)[^}]*unicode-range:([^}]+)}/g)].map(([, url, ranges]) => ({
-  size: statSync(url.startsWith('/') ? 'public' + url : url.replace(/^\.\//, 'gift/').replace(/^@/, 'node_modules/@')).size,
-  ranges: ranges.split(',').map(range => range.slice(2).split('-').map(n => parseInt(n, 16))),
-}))
-const pieceOf = (char: string) => pieces.filter(({ ranges }) =>
-  ranges.some(([from, to = from]) => char.codePointAt(0)! >= from && char.codePointAt(0)! <= to))
+const files = order.map((_, i) => i ? `gift/ink/${i - 1}.woff2` : 'public/brush.woff2')
+async function charactersOf(path: string) {
+  const sfnt = await subset(await readFile(path), undefined, { keepAllGlyphs: true, targetFormat: 'sfnt' })
+  return new Set(Array.from(new Face(new Blob(sfnt), 0).collectUnicodes(), code => String.fromCodePoint(code)))
+}
 
-test('each character belongs to one piece, and a letter needs a small part of the 2.7 MB face', () => {
-  const all = pieces.reduce((sum, { size }) => sum + size, 0)
-  assert.ok(all > 2_500_000)
+test('the files hold every character of the face, each where it is listed and only once', async () => {
+  const every = [...order.join('')]
+  const face = 'node_modules/@fontsource/ma-shan-zheng/files/ma-shan-zheng-chinese-simplified-400-normal.woff2'
+  assert.deepEqual([...every].sort(), [...await charactersOf(face)].sort())
+  assert.equal(readdirSync('gift/ink').length, files.length - 1)
+  await Promise.all(files.map(async (file, i) => {
+    const inside = await charactersOf(file)
+    assert.deepEqual([...order[i]].filter(char => !inside.has(char)), [], file)
+  }))
+})
+
+test('the characters for a letter home are among the first', () => {
+  const sizes = files.map(file => statSync(file).size)
+  assert.ok(sizes.reduce((a, b) => a + b) < 1_450_000)
   const letters = [
-    '给你的窗，剪了一点春天。', '今年的年夜饭，想挨着你坐。', '隔着这么远，也想跟你一起贴窗花。',
     '外婆，今年不能回家过年了。窗花是我自己剪的，剪坏三张才剪好这一张。你腰不好，\n别再爬高擦窗户。\n等天暖一点我就回来看你，\n陪你包一顿饺子。',
     '爸妈，我在外面一切都好，勿念。工作虽然忙，饭有按时吃。初三的票抢到了，给我留一碗汤圆。',
     '老同学，好久不见！愿你新的一年健康顺利，少加班，多晒太阳。有空来新加坡，我请你吃辣椒螃蟹。',
   ]
-  for (const [i, text] of letters.entries()) {
-    const needed = new Set<typeof pieces[0]>()
-    for (const char of new Set(text + '叶小满' + verses[i].join(''))) {
-      assert.equal(pieceOf(char).length, 1, `「${char}」 is in ${pieceOf(char).length} pieces`)
-      needed.add(pieceOf(char)[0])
-    }
-    const cost = [...needed].reduce((sum, { size }) => sum + size, 0)
-    assert.ok(cost < 600_000, `${text} needs ${needed.size} pieces, ${cost} bytes`)
+  for (const text of letters) {
+    const last = Math.max(...Array.from(text + '叶小满', char => order.findIndex(file => file.includes(char))))
+    const waits = sizes.slice(0, last + 1).reduce((a, b) => a + b)
+    assert.ok(waits < 600_000, `${text} waits for ${waits} bytes`)
   }
-  for (const pair of verses) for (const char of pair.join('')) assert.equal(pieceOf(char)[0], pieceOf('春')[0])
+  // What the desk offers is complete with the first file.
+  for (const char of suggestions.join('') + verses.flat().join('')) assert.ok(order[0].includes(char), char)
 })

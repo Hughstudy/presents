@@ -83,12 +83,12 @@ body.reading-mail, #letter-preview {
 body:has(#letter-preview[open]) { overflow: hidden; }
 #close-letter {
   position: absolute; z-index: 12; right: 14px; top: max(6px, env(safe-area-inset-top));
-  font: 18px Ink, KaiTi, serif; color: #802c1d;
+  font: 18px Brush, KaiTi, serif; color: #802c1d;
 }
 .mail {
   display: grid; place-items: center; position: relative; width: 100%; min-height: 100svh;
   padding: max(18px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
-  text-align: center; font: 400 18px/1.4 Ink, KaiTi, serif;
+  text-align: center; font: 400 18px/1.4 Brush, KaiTi, serif;
 }
 #letter-preview .mail { padding-top: max(50px, env(safe-area-inset-top)); }
 .waiting-letter { width: min(91vw, 552px, calc(135svh - 138px)); }
@@ -115,7 +115,7 @@ body:has(#letter-preview[open]) { overflow: hidden; }
 .open-letter > div { display: flex; justify-content: center; gap: 2vw; margin-top: 14px; }
 .open-letter :is(button,a) { font: inherit; color: #733e27; }
 .open-letter a[download] { color: #9a2615; }
-.mail-error h1 { font: 29px Ink, KaiTi, serif; margin-bottom: 14px; }
+.mail-error h1 { font: 29px Brush, KaiTi, serif; margin-bottom: 14px; }
 @media (max-height: 540px) and (min-width: 550px) {
   .open-letter { display: flex; align-items: center; gap: 6vw; }
   .letter-gift { max-height: calc(100svh - 42px); }

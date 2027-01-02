@@ -4,7 +4,9 @@ import { faceArrived } from './cut-tools.ts'
 
 // Poor connections: every wait has an end, and the page says what goes on.
 // A built site puts the same files into assets/ and adds a hash to the name.
-const lettering = /\/(ink\/\d+|assets\/\d+-[\w-]+)\.woff2/
+// The development server sends their addresses as modules (?url), and adds the
+// time (?t=) after a change.
+const lettering = /\/(ink\/\d+|assets\/\d+-[\w-]+)\.woff2(\?t=\d+)?$/
 const reader = /\/cut-receive[-\w]*\.js/
 const text = '外婆，今年不能回家过年了。\n等天暖一点我就回来看你。'
 const link = './' + encodeLetter({
@@ -175,20 +177,55 @@ test('words written while a picture waits for its lettering never get into it', 
   expect(await pixels(original)).toBe(await pixels(reader.locator('.letter-gift')))
 })
 
-test('a dropped connection does not use up the lettering that nobody needs yet', async ({ page }) => {
+test('lettering that was lost with the connection arrives when that returns', async ({ page, context }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await page.route(lettering, route => route.abort('connectionreset'))
+  let lost = 0
+  await page.route(lettering, route => { lost++; return route.abort('connectionreset') })
   await page.goto('./#cut-free')
-  const faces = (status: string) => page.evaluate(status =>
-    Array.from(document.fonts).filter(face => /Ink/.test(face.family) && face.status === status).length, status)
-  await expect.poll(() => faces('error')).toBeGreaterThan(0)
-  await page.waitForTimeout(500)
-  expect(await faces('error')).toBeLessThan(10)
+  await expect.poll(() => lost).toBeGreaterThan(0)
+  await page.waitForTimeout(700)
+  expect(lost).toBeLessThan(9)
   await page.unroute(lettering)
-  // One character from a piece that has not been asked for.
-  expect(await page.evaluate(async () => {
-    const face = Array.from(document.fonts).filter(face => /Ink/.test(face.family)).at(-1)!
-    await face.load()
-    return face.status
-  })).toBe('loaded')
+  await context.setOffline(true)
+  await context.setOffline(false)
+  await faceArrived(page)
+})
+
+test('the files that a phone fetches do not depend on the words', async ({ browser }) => {
+  async function requests(use: (page: Page) => Promise<unknown>) {
+    const page = await browser.newPage({ reducedMotion: 'reduce' }), all = new Set<string>(), faces: string[] = []
+    page.on('request', request => {
+      const { protocol, pathname, search } = new URL(request.url())
+      if (!/^http/.test(protocol)) return
+      all.add(pathname + search)
+      if (lettering.test(pathname)) faces.push(pathname)
+    })
+    await use(page)
+    await faceArrived(page)
+    await page.close()
+    return { all: [...all].sort(), faces }
+  }
+  // The second letter needs rarer characters, one of them not in the face.
+  const [plain, rare] = [['爸爸，新春快乐。', '小满'], ['姥姥，龘字怎么写？\n粽子和螃蟹都吃到了。', '婧瑄']].map(([text, name]) => ({
+    read: () => requests(async page => {
+      await page.goto('./' + encodeLetter({
+        kind: 'fixed', paper: 0, cuts: [1, 0, 2, 0, 3, 0], text, name, verse: ['灯火照归路', '春风到我家'],
+      }))
+      await page.locator('.paper-seal').click()
+      await expect(page.locator('.letter-gift')).toBeVisible()
+    }),
+    write: () => requests(async page => {
+      await page.goto('./')
+      await page.getByRole('button', { name: '就这一张' }).click()
+      await page.locator('.writing textarea').fill(text)
+      await page.locator('#fold-letter').click()
+      await page.locator('#sign').fill(name)
+      await page.locator('#make').click()
+      await expect(page.locator('#print img')).toHaveCount(1)
+    }),
+  }))
+  const read = await plain.read(), write = await plain.write()
+  expect(read.faces.length).toBeGreaterThan(20)
+  expect(await rare.read()).toEqual(read)
+  expect(await rare.write()).toEqual(write)
 })
