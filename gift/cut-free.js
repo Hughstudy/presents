@@ -5,7 +5,7 @@ import { drawSheet, flatten, middle, papers, tilt } from './cut-paper.js'
 import {
   blank, difference, necks, outline, parts, place, shapes, side, snip, touches, whole,
 } from './cut-sheet.js'
-import { $, $$, stage } from './cut-stage.js'
+import { $, $$, guard, guarded, stage } from './cut-stage.js'
 import { suggest } from './cut-suggest.js'
 import { takeBloom, turnLimit } from './cut-bloom.js'
 import { biggest, key, readDraft, smallest } from './cut-draft.js'
@@ -429,9 +429,7 @@ function cut() {
   offered = spare().length > 0
   changed(offered ? split() : group ? `剪下了 ${cuts.length} 处` : '剪下了' + shapes[cuts[0][0]].name, before)
   // A second tap that comes too soon must not open the sheet.
-  const go = $('#go')
-  go.setAttribute('aria-disabled', 'true')
-  setTimeout(() => go.removeAttribute('aria-disabled'), 350)
+  guard($('#go'), 350)
 }
 const split = () => `剪成了 ${spare().length + 1} 块，留下大的。点另一块可换。`
 // Fallen parts that are big enough to be worth keeping.
@@ -476,7 +474,7 @@ function fall(before) {
 
 $('#go').onclick = () => {
   if (waiting) return cut()
-  if ($('#go').hasAttribute('aria-disabled')) return
+  if (guarded($('#go'))) return
   // The warning always comes first, even if the sheet is opened at once.
   if (!thin && look()) return
   table.turn(true)

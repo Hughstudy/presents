@@ -3,11 +3,11 @@
 import './cut.css'
 import './cut-note.css'
 import { lettered, lettering, wholeFace } from './cut-ink.js'
-import { encodePrint, printGift, writingDesk } from './cut-print.js'
+import { encodePrint, writingDesk } from './cut-print.js'
 import { dispatch, setupDelivery } from './cut-send.js'
 import { sealLetter } from './cut-sealing.js'
 import { foldSheet, impress } from './cut-envelope.js'
-import { giftDescription } from './cut-reprint.js'
+import { giftDescription, reprint, wordsOf } from './cut-reprint.js'
 import { problem } from '../mini/fold/work.js'
 import { decoration } from './cut-paper.js'
 import { randomVerse, validVerse, verses } from './cut-verses.js'
@@ -17,6 +17,14 @@ const root = document.getElementById('root')
 const suggestions = ['给你的窗，剪了一点春天。', '今年的年夜饭，想挨着你坐。', '隔着这么远，也想跟你一起贴窗花。']
 export const $ = selector => root.querySelector(selector)
 export const $$ = selector => [...root.querySelectorAll(selector)]
+
+// For a button that has just got another meaning. The second tap of a double
+// tap is not meant for that.
+export const guarded = button => button.hasAttribute('aria-disabled')
+export function guard(button, ms) {
+  button.setAttribute('aria-disabled', 'true')
+  setTimeout(() => button.removeAttribute('aria-disabled'), ms)
+}
 
 // A game gives its markup and these functions:
 //   draw(c, texture, progress, extra)  the paper from folded (0) to open (3)
@@ -180,6 +188,7 @@ export function stage(game) {
     $('h1').textContent = open ? '慢慢展开' : fresh ? '折一张新纸' : '沿折痕折回去'
     $('#hint').textContent = open ? '看看光从哪里透进来。' : fresh ? '对折三次，就可以下剪了。' : '每一刀都还在。'
     show('turn')
+    guard($('#skip'), 800)
     const duration = open ? 3200 : fresh ? 1600 : 2600
     // A turn needs at most two samples per paper unit. Skip, interrupt and
     // completion restore the full 3× board through show().
@@ -212,7 +221,7 @@ export function stage(game) {
   else motion.addListener(e => setMotion(e.matches))
   document.addEventListener('visibilitychange', () => { if (document.hidden) settle() })
   $('#refold').onclick = () => turn(false)
-  $('#skip').onclick = settle
+  $('#skip').onclick = () => { if (!guarded($('#skip'))) settle() }
   $('#write').onclick = () => {
     const from = canvas.getBoundingClientRect()
     show('note')
@@ -295,29 +304,28 @@ export function stage(game) {
     }
   }
 
-  function poster(name) {
-    return printGift(field.value, name, verse, shade,
-      c => game.draw(c, grain && c.createPattern(grain, 'repeat'), 3))
-  }
   // Both the sheet that folds and the finished picture take a moment to
   // draw. They are made in a pause, so that a tap starts its animation at once.
   let sheet, print, pause
-  const words = () => field.value + sign.value + verse.join('')
+  const words = () => wordsOf({ text: field.value, name: sign.value, verse })
+  // A copy. The writer can go on changing the letter while its picture waits.
+  const letter = name => JSON.parse(JSON.stringify({ ...game.letter(), text: field.value, name, verse }))
   function unsigned() {
-    const key = JSON.stringify([field.value, verse, game.letter(), lettered(field.value + verse.join(''))])
-    if (sheet?.key !== key) sheet = { key, page: poster('') }
+    const data = letter('')
+    const key = JSON.stringify([data, lettered(wordsOf(data))])
+    if (sheet?.key !== key) sheet = { key, page: reprint(data) }
     return sheet.page
   }
   function picture() {
-    const data = { ...game.letter(), text: field.value, name: sign.value.trim(), verse }
+    const data = letter(sign.value.trim())
     const key = JSON.stringify(data)
     if (print?.key === key) return print.task
     drop()
     const mine = print = { key }
     mine.task = (async () => {
       // A device without the face can still print in its native serif font.
-      await lettering(words(), 3000)
-      const blob = await encodePrint(poster(data.name), () => print === mine)
+      await lettering(wordsOf(data), 3000)
+      const blob = await encodePrint(reprint(data), () => print === mine)
       const image = new Image()
       image.alt = giftDescription(data)
       image.src = URL.createObjectURL(blob)
@@ -389,7 +397,10 @@ export function stage(game) {
   }
 
   $('#press-seal').onclick = $('#make').onclick = async () => {
-    if (finishSeal) return finishSeal()
+    if (finishSeal) {
+      if (!guarded($('#make'))) finishSeal()
+      return
+    }
     const id = ++request
     sign.blur()
     $('#press-seal').disabled = $('#make').disabled = true
@@ -401,6 +412,7 @@ export function stage(game) {
         sign.readOnly = $('#unfold-letter').disabled = true
         $('#make').textContent = '跳过动画'
         $('#make').disabled = false
+        guard($('#make'), 800)
         try {
           await new Promise(resolve => {
             finishSeal = sealLetter(main, packet, data.name, resolve)
@@ -427,12 +439,10 @@ export function stage(game) {
           { duration: 360, easing: 'ease-out' })
       }
     } catch {
-      drop()
-      if (id === request) {
-        updateSeal()
-        $('#seal-status').textContent = '图片没能生成，剪口和留言都还在。请重试。'
-        $('#seal-status').scrollIntoView({ block: 'nearest' })
-      }
+      if (id !== request) return
+      updateSeal()
+      $('#seal-status').textContent = '图片没能生成，剪口和留言都还在。请重试。'
+      $('#seal-status').scrollIntoView({ block: 'nearest' })
     }
   }
 

@@ -1,5 +1,6 @@
-import { expect, test, type Page, type Route } from '@playwright/test'
+import { expect, test, type Locator, type Page, type Route } from '@playwright/test'
 import { encodeLetter } from '../gift/cut-letter.js'
+import { faceArrived } from './cut-tools.ts'
 
 // Poor connections: every wait has an end, and the page says what goes on.
 // A built site puts the same files into assets/ and adds a hash to the name.
@@ -123,6 +124,55 @@ test('a letter can be sealed while the lettering is stalled', async ({ page }) =
   const fonts = await fontsOf(page, text)
   expect(fonts.size).toBe(1)
   expect([...fonts][0]).not.toMatch(/\b(Ink|Brush)\b/)
+})
+
+// The picture itself, not only its description.
+const pixels = (image: Locator) => image.evaluate(async (img: HTMLImageElement) => {
+  await img.decode()
+  const canvas = document.createElement('canvas')
+  canvas.width = img.naturalWidth
+  canvas.height = img.naturalHeight
+  const c = canvas.getContext('2d')!
+  c.drawImage(img, 0, 0)
+  const { data } = c.getImageData(0, 0, canvas.width, canvas.height)
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', data))
+  return [canvas.width, canvas.height, ...digest].join()
+})
+
+test('words written while a picture waits for its lettering never get into it', async ({ page, context }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const release = await hold(page, lettering)
+  await page.goto('./')
+  await page.getByRole('button', { name: '就这一张' }).click()
+  const field = page.locator('.writing textarea'), main = page.locator('main')
+  await field.fill('姥姥，热汤我还记得。')
+  await page.locator('#fold-letter').click()
+  await page.locator('#sign').fill('小雪')
+  await page.locator('#make').click()
+  // The first picture is on its way. Write something else, then return to the first words.
+  await page.locator('#unfold-letter').click()
+  await field.fill('第一行不一样\n第二行也不一样\n第三行还在写\n第四行写完了')
+  await release()
+  await faceArrived(page)
+  await page.waitForTimeout(600)
+  await field.fill('姥姥，热汤我还记得。')
+  await page.locator('#fold-letter').click()
+  await page.locator('#make').click()
+  await expect(main).toHaveAttribute('data-mode', 'preview')
+  const original = page.locator('#print img')
+  await expect(original).toHaveAttribute('alt', /姥姥，热汤我还记得。$/)
+  // The reader's phone draws the same letter from the link alone.
+  await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', {
+    value: { writeText: async (text: string) => { Reflect.set(window, 'copied', text) } },
+  }))
+  await page.locator('#copy-letter').click()
+  await page.waitForFunction(() => typeof Reflect.get(window, 'copied') === 'string')
+  const reader = await context.newPage()
+  await reader.goto(await page.evaluate(() => Reflect.get(window, 'copied')))
+  await faceArrived(reader)
+  await reader.locator('.paper-seal').click()
+  await expect(reader.locator('.letter-gift')).toBeVisible()
+  expect(await pixels(original)).toBe(await pixels(reader.locator('.letter-gift')))
 })
 
 test('a dropped connection does not use up the lettering that nobody needs yet', async ({ page }) => {

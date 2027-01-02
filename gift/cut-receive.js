@@ -3,7 +3,7 @@ import { decodeLetter } from './cut-letter.js'
 import { lettering } from './cut-ink.js'
 import { encodePrint } from './cut-print.js'
 import { broken, receive } from './cut-envelope.js'
-import { giftDescription, reprint } from './cut-reprint.js'
+import { giftDescription, reprint, wordsOf } from './cut-reprint.js'
 
 document.title = '给你的一封信 · 岁岁有你'
 document.querySelector('meta[name=theme-color]').content = '#f4e8d1'
@@ -17,7 +17,7 @@ else {
   // then has nothing to wait for. The words stay out of the page until then.
   // On a stalled connection the device's own face has to do. If the brush
   // face arrives later, the next opening shows it.
-  const words = letter.text + letter.name + letter.verse.join('')
+  const words = wordsOf(letter)
   let print
   const draw = () => {
     const mine = print = encodePrint(reprint(letter))

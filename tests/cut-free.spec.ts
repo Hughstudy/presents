@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { middle, tilt } from '../gift/cut-paper.js'
 import { faceArrived } from './cut-tools.ts'
 
@@ -612,6 +612,75 @@ test('a picture on its way is dropped when the name seal changes', async ({ page
   await press('#make')
   await finish()
   await expect(page.locator('#print img')).toHaveAttribute('alt', /印章小满，窗影梅枝，想起你$/)
+})
+
+test('a picture that fails late does not spoil the next one', async ({ page, isMobile }) => {
+  await page.addInitScript(() => {
+    const real = HTMLCanvasElement.prototype.toBlob
+    const exports: ((fail: boolean) => void)[] = []
+    Reflect.set(window, 'exports', exports)
+    HTMLCanvasElement.prototype.toBlob = function (done, ...args) {
+      if (this.width !== 1200) return real.call(this, done, ...args)
+      exports.push(fail => fail ? done(null) : real.call(this, done, ...args))
+    }
+  })
+  const started = (n: number) => page.waitForFunction(n => Reflect.get(window, 'exports').length >= n, n)
+  const { press, tap, cut } = await enter(page, isMobile)
+  await tap(120, 60)
+  await cut()
+  await press('#go')
+  await press('#write')
+  await page.locator('textarea').fill('第一封')
+  await press('#fold-letter')
+  await press('#make')
+  await started(1)
+  await press('#unfold-letter')
+  await page.locator('textarea').fill('第二封')
+  await press('#fold-letter')
+  await press('#make')
+  await started(2)
+  await page.evaluate(() => {
+    const [first, second] = Reflect.get(window, 'exports')
+    first(true)
+    setTimeout(second, 100)
+  })
+  await expect(page.locator('#print img')).toHaveAttribute('alt', /第二封$/)
+  await expect(page.locator('#seal-status')).toHaveText('')
+  // The file behind 「保存成品图」 still exists.
+  expect(await page.locator('.image-actions [download]').evaluate((a: HTMLAnchorElement) =>
+    fetch(a.href).then(file => file.blob()).then(file => file.size, () => 0))).toBeGreaterThan(10_000)
+})
+
+test('the second tap of a double tap does not skip the animation that the first one starts', async ({ page, isMobile }) => {
+  const { press, tap, cut } = await enter(page, isMobile)
+  const main = page.locator('main')
+  const twice = async (button: Locator) => {
+    const { x, y, width, height } = (await button.boundingBox())!
+    for (const pause of [300, 0]) {
+      if (isMobile) await page.touchscreen.tap(x + width / 2, y + height / 2)
+      else await page.mouse.click(x + width / 2, y + height / 2)
+      await page.waitForTimeout(pause)
+    }
+  }
+  await tap(120, 60)
+  await cut()
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.waitForTimeout(400)
+  await twice(page.locator('#go'))
+  await expect(main).toHaveAttribute('data-mode', 'turn')
+  await press('#skip')
+  await expect(main).toHaveAttribute('data-mode', 'open')
+  await press('#write')
+  await page.locator('textarea').fill('春日见')
+  await press('#fold-letter')
+  await expect(page.locator('.paper-fold')).toHaveCount(0)
+  await page.locator('#make').scrollIntoViewIfNeeded()
+  // The desk draws the picture in the pause before the tap.
+  await page.waitForTimeout(1500)
+  await twice(page.locator('#make'))
+  await expect(main).toHaveAttribute('data-sealing', 'carve')
+  await press('#make')
+  await expect(main).toHaveAttribute('data-mode', 'preview')
 })
 
 test('the slow unfolding can be skipped and lands on the same sheet, and the picture stays on the device', async ({ page, isMobile }) => {
