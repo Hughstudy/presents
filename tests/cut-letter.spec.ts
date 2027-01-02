@@ -1,5 +1,6 @@
 import { expect, test as base, type Locator, type Page } from '@playwright/test'
-import { faceArrived } from './cut-tools.ts'
+import { encodeLetter } from '../gift/cut-letter.js'
+import { faceArrived, letter } from './cut-tools.ts'
 
 const test = base.extend<{ recipient: Page }>({
   recipient: async ({ browser, page, isMobile }, use) => {
@@ -362,4 +363,21 @@ test('the faint seal on the sheet, the small one beside the name and the one out
   const { x, y, width, height } = (await page.locator('#stamp').boundingBox())!
   await page.mouse.click(x + width / 2, y + height / 2)
   await expect(page.locator('#sign')).toBeFocused()
+})
+
+test('a line that just fits stays whole, as in every other browser', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const heights: number[] = []
+  // A short line, a full one of thirteen characters, and one too many.
+  for (const text of ['新年好。', '外婆，今年不能回家过年了。', '外婆，今年又不能回家过年了。']) {
+    await page.goto('about:blank')
+    await page.goto('./' + encodeLetter({ ...letter, text }))
+    await faceArrived(page)
+    await page.locator('.paper-seal').click()
+    const gift = page.locator('.letter-gift')
+    await expect(gift).toBeVisible()
+    heights.push(await gift.evaluate((image: HTMLImageElement) => image.naturalHeight))
+  }
+  expect(heights[1]).toBe(heights[0])
+  expect(heights[2]).toBeGreaterThan(heights[0])
 })

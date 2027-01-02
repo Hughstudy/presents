@@ -98,7 +98,9 @@ function grain(c) {
 
 function measure(c, text) {
   const font = c.font = '28px ' + hand(text)
-  const lines = wrap(text, width - 2 * inset, line => c.measureText(line).width)
+  // Thirteen characters fill a line exactly. Browsers differ in the last digits
+  // of a width, and the reader's letter has to break like the writer's.
+  const lines = wrap(text, width - 2 * inset + .05, line => c.measureText(line).width)
   const height = messageTop + lines.length * leading + 35
   return { font, lines, center: lines.length <= 3, height, h: height + margin + 68 }
 }
