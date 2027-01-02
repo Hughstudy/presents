@@ -1,6 +1,7 @@
 import './cut-envelope.css'
 import { lettered, lettering } from './cut-ink.js'
-import { impression } from './cut-print.js'
+import { papers } from './cut-paper.js'
+import { stampPrint } from './cut-print.js'
 
 // The writer and the reader see the same folded sheet. Only the reader can
 // pull off the seal. Never put the enclosed text in the unopened markup.
@@ -14,14 +15,16 @@ export function packet(reader = false) {
 }
 
 // A single name seal supplies both sides of the paper seam and the copies
-// on the writer's desk. The letter uses the same drawing.
+// on the writer's desk. The letter uses the same drawing. The flower shows
+// through the paper in its own colour.
 //   brush   whether the letter itself has the name in the brush face. Every
 //           copy then stays like that. Without it, the seal is printed again
 //           when its characters arrive, unless it has changed or is in use.
 const prints = new WeakMap()
-export function impress(packet, { name, brush }, ...copies) {
+export function impress(packet, { name, paper, brush }, ...copies) {
   const mine = {}
   prints.set(packet, mine)
+  packet.style.setProperty('--flower', papers[paper].light)
   copies.push(packet.querySelector('.paper-band canvas'))
   stamp(packet, name, brush, copies)
   if (brush === undefined && !lettered(name)) lettering(name).then(() => { if (prints.get(packet) === mine) stamp(packet, name, true, copies) })
@@ -32,7 +35,7 @@ function stamp(packet, name, brush, copies) {
   const scale = canvas.width / 100
   c.setTransform(scale, 0, 0, scale, canvas.width / 2, canvas.height / 2)
   c.clearRect(-50, -50, 100, 100)
-  impression(c, name.trim(), brush)
+  stampPrint(c, name.trim(), brush)
   for (const copy of copies) {
     const ctx = copy.getContext('2d')
     ctx.clearRect(0, 0, copy.width, copy.height)
@@ -210,7 +213,8 @@ export function receive(host, letter, getImage, trial = false) {
         const result = document.createElement('div')
         result.className = 'open-letter'
         result.tabIndex = -1
-        result.innerHTML = `<div>${trial ? '' : '<a download="窗花.png">保存图片</a>'}
+        result.innerHTML = `<div class="letter-sheet"></div>
+          <div class="letter-row">${trial ? '' : '<a download="窗花.png">保存图片</a>'}
           <button>重新封好</button>${trial ? '' : '<a href="#">我也剪一朵</a>'}</div>`
         const save = result.querySelector('[download]')
         if (save) save.href = img.src
@@ -218,7 +222,9 @@ export function receive(host, letter, getImage, trial = false) {
           close()
           host.querySelector('.paper-seal').focus()
         }
-        result.prepend(img)
+        const sheet = result.firstElementChild
+        sheet.style.setProperty('--tall', img.naturalHeight / img.naturalWidth * 500)
+        sheet.append(img)
         const folded = envelope.getBoundingClientRect()
         host.append(result)
         wait.classList.add('departing')

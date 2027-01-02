@@ -1,11 +1,19 @@
+:root { --fiber: url('./art/xuan.svg'); }
 /* Two horizontal folds, closed with a thin strip of xuan paper. */
 .packet {
   --pull: 0;
-  --fiber: url('./art/fibers.svg');
   position: relative; width: 100%; aspect-ratio: 1.6; isolation: isolate;
   border-radius: 2px;
   background: var(--fiber), linear-gradient(119deg, #f6ead2 5%, #fff9eb 64%, #f9efdb);
-  box-shadow: 0 1px 2px #592b1447, 1px 5px 6px #62371720, 5px 22px 33px -6px #67442140;
+  box-shadow: 0 .5px 1px #4f2a1270, 1px 2px 3px #5c35173b, 4px 9px 16px -3px #6744214d, 8px 20px 34px -10px #67442138;
+}
+/* A breath of the flower comes through where a single layer covers it. It
+   tells the colour of the paper, never the cut. */
+.packet::before {
+  content: ''; position: absolute; inset: 52.4% 0 auto; height: 15%; opacity: .17;
+  background: linear-gradient(var(--flower), transparent);
+  -webkit-mask: linear-gradient(90deg, transparent 4%, #000 30% 70%, transparent 96%);
+  mask: linear-gradient(90deg, transparent 4%, #000 30% 70%, transparent 96%);
 }
 .paper-flap {
   position: absolute; inset: 0 0 47%; pointer-events: none;
@@ -65,21 +73,23 @@
 /* The back reaches over the crease, where a line of the letter may be cut. */
 .paper-fold > div::after {
   content: ''; inset: -1px 0; transform: rotateX(180deg);
-  background: url('./art/fibers.svg'), linear-gradient(#ecdec5, #fff9ed 9%, #f6e9d2);
+  background: var(--fiber), linear-gradient(#ecdec5, #fff9ed 9%, #f6e9d2);
 }
-.paper-fold > div:last-child::after { background: url('./art/fibers.svg'), linear-gradient(#fffaf0, #f9f0df 94%, #eddfc7); }
+.paper-fold > div:last-child::after { background: var(--fiber), linear-gradient(#fffaf0, #f9f0df 94%, #eddfc7); }
 
-body.reading-mail, #letter-preview {
+/* The letter lies on the desk (cut-desk.js). These are its colours until that
+   is drawn. */
+body.reading-mail {
   margin: 0; padding: 0; color: #402b1f; overflow-x: clip;
-  background: url('./art/fibers.svg'),
-    linear-gradient(120deg, #a7824e21, transparent 22% 65%, #a7824e0f 68%, transparent 77%),
-    radial-gradient(ellipse at 42% 32%, #fff9ec, #f4e8d1 69%, #e6d6bb);
+  position: relative; isolation: isolate; background: linear-gradient(160deg, #f4e2c5, #ecd7b8);
 }
+/* The sender tries it on the same desk, from which everything else is gone. */
 #letter-preview {
   position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none;
-  border: 0; overscroll-behavior: contain;
+  margin: 0; padding: 0; border: 0; color: #402b1f; background: none; overscroll-behavior: contain;
 }
-#letter-preview::backdrop { background: #f4e8d1; }
+#letter-preview::backdrop { background: none; }
+#root.trying nav, #root.trying .dispatch { visibility: hidden; }
 body:has(#letter-preview[open]) { overflow: hidden; }
 #close-letter {
   position: absolute; z-index: 12; right: 14px; top: max(6px, env(safe-area-inset-top));
@@ -110,9 +120,16 @@ body:has(#letter-preview[open]) { overflow: hidden; }
 .letter-gift {
   display: block; margin: auto; width: auto; height: auto;
   max-width: min(calc(100vw - 32px), 526px); max-height: max(493px, calc(100svh - 108px));
-  box-shadow: 1px 6px 35px #58391e23;
 }
-.open-letter > div { display: flex; justify-content: center; gap: 2vw; margin-top: 14px; }
+/* The picture has a mat of 40 units around the sheet, and 68 below it. Only
+   the sheet lies here. */
+.letter-sheet { --mat: calc(4000% / var(--tall)) 8% calc(6800% / var(--tall)); position: relative; width: fit-content; margin: auto; }
+.letter-sheet::before {
+  content: ''; position: absolute; inset: var(--mat);
+  box-shadow: .5px 1px 1.5px #4f2a1266, 2px 5px 8px #5c351740;
+}
+.letter-sheet .letter-gift { position: relative; clip-path: inset(var(--mat)); }
+.open-letter > .letter-row { display: flex; justify-content: center; gap: 2vw; margin-top: 14px; }
 .open-letter :is(button,a) { font: inherit; color: #733e27; }
 .open-letter a[download] { color: #9a2615; }
 .mail-error h1 { font: 29px Brush, KaiTi, serif; margin-bottom: 14px; }
@@ -121,10 +138,10 @@ body:has(#letter-preview[open]) { overflow: hidden; }
   .open-letter { display: flex; align-items: center; gap: 6vw; }
   .letter-gift { max-height: calc(100svh - 42px); }
   #letter-preview .letter-gift { max-height: calc(100svh - 70px); }
-  .open-letter > div { flex-direction: column; gap: 8px; }
+  .open-letter > .letter-row { flex-direction: column; gap: 8px; }
   .waiting-letter { width: min(58vw, calc(120svh - 120px)); }
   .waiting-letter p { margin-top: 20px; }
 }
 @media (max-width: 360px) {
-  .open-letter > div { font-size: 16px; gap: 0; }
+  .open-letter > .letter-row { font-size: 16px; gap: 0; }
 }

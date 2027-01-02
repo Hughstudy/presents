@@ -9,7 +9,7 @@ import { $, $$, guard, guarded, stage } from './cut-stage.js'
 import { suggest } from './cut-suggest.js'
 import { takeBloom, turnLimit } from './cut-bloom.js'
 import { biggest, key, readDraft, smallest } from './cut-draft.js'
-import { drawTable, drawWindow, printShadow, shadows } from './cut-window.js'
+import { drawTable, drawWindow, shadows } from './cut-window.js'
 import './cut-free.css'
 
 const zoom = 1.15
@@ -101,7 +101,6 @@ const table = stage({
   promise: '',
   letter: () => ({ kind: 'free', paper: color, steps, shadow }),
   shadow: () => shadows[shadow],
-  printShadow,
   reset,
   changed() {
     if (table.mode !== 'turn') lift?.cancel()
@@ -564,6 +563,7 @@ for (const b of $$('[data-shadow]')) b.onclick = () => {
   table.say('窗外换成了' + shadows[shadow].name)
   save()
   scene()
+  if (table.mode === 'open') table.relight()
 }
 
 // ---- The draft on this device ---------------------------------------------

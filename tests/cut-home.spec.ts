@@ -247,15 +247,22 @@ test.describe('with reduced motion', () => {
       type Mark = { text: string, font: string, x: number, y: number }
       const sheets = new WeakMap<HTMLCanvasElement, Mark[]>()
       const last = { marks: [] as Mark[] }
+      const marksOf = (canvas: HTMLCanvasElement) => sheets.get(canvas) ?? sheets.set(canvas, []).get(canvas)!
       const draw = CanvasRenderingContext2D.prototype.fillText
       CanvasRenderingContext2D.prototype.fillText = function (text, x, y, ...args) {
-        if (this.canvas.width === 1200) {
-          const p = new DOMPoint(x, y).matrixTransform(this.getTransform())
-          const marks = sheets.get(this.canvas) ?? []
-          marks.push({ text, font: this.font, x: p.x, y: p.y })
-          sheets.set(this.canvas, marks)
-        }
+        const p = new DOMPoint(x, y).matrixTransform(this.getTransform())
+        marksOf(this.canvas).push({ text, font: this.font, x: p.x, y: p.y })
         draw.call(this, text, x, y, ...args)
+      }
+      // The seal is printed on its own first, and then set on the sheet as a whole.
+      const lay = CanvasRenderingContext2D.prototype.drawImage
+      CanvasRenderingContext2D.prototype.drawImage = function (...args: unknown[]) {
+        const [from, x, y, w, h] = args as [HTMLCanvasElement, number, number, number, number]
+        if (args.length === 5 && this.canvas.width === 1200) for (const mark of sheets.get(from) ?? []) {
+          const p = new DOMPoint(x + mark.x / from.width * w, y + mark.y / from.height * h).matrixTransform(this.getTransform())
+          marksOf(this.canvas).push({ ...mark, x: p.x, y: p.y })
+        }
+        Reflect.apply(lay, this, args)
       }
       const encode = HTMLCanvasElement.prototype.toBlob
       HTMLCanvasElement.prototype.toBlob = function (...args) {

@@ -1,6 +1,7 @@
 import { clusters, wrap } from '../mini/fold/layout.js'
 import { lettered, lettering } from './cut-ink.js'
 import { verses } from './cut-verses.js'
+import { dice } from './cut-window.js'
 
 // Editor and PNG use the same 500-unit page. Only the lower edge moves.
 const width = 420, margin = 40, w = width + margin * 2
@@ -81,23 +82,100 @@ export function impression(c, name, brush, cutOut = false) {
   c.restore()
 }
 
-// A small repeatable tile gives both the paper and the ground a fine grain.
-// No external images or SVG filters are needed when saving offline.
-function grain(c) {
-  const tile = document.createElement('canvas')
-  tile.width = tile.height = 192
-  const ink = tile.getContext('2d')
-  const dots = ink.createImageData(192, 192)
-  let seed = 37
-  for (let i = 0; i < dots.data.length; i += 4) {
-    seed = seed * 16807 % 2147483647
-    dots.data[i] = 117
-    dots.data[i + 1] = 74
-    dots.data[i + 2] = 39
-    dots.data[i + 3] = seed % 6 ? 0 : 12 + seed % 23
+// Ink never lies evenly under a seal. It is thin in a few places, and the
+// fibres of the paper nick its edges. All copies are the same print.
+let pressed
+export function stampPrint(c, name, brush = lettered(name)) {
+  const key = brush + name
+  if (pressed?.key !== key) pressed = { key, page: press(name, brush) }
+  c.drawImage(pressed.page, -50, -50, 100, 100)
+}
+function press(name, brush) {
+  const page = document.createElement('canvas'), next = dice(23)
+  page.width = page.height = 400
+  const ink = page.getContext('2d')
+  ink.setTransform(4, 0, 0, 4, 200, 200)
+  impression(ink, name, brush)
+  ink.globalCompositeOperation = 'destination-out'
+  const dot = (x, y, r, strength) => {
+    ink.fillStyle = `rgb(0 0 0 / ${strength})`
+    ink.beginPath()
+    ink.ellipse(x, y, r, r * (.5 + next() * .5), next() * 3, 0, 2 * Math.PI)
+    ink.fill()
   }
-  ink.putImageData(dots, 0, 0)
-  return c.createPattern(tile, 'repeat')
+  // Three places with less ink, and most of the pinholes around them.
+  const spots = [[-24, 27, 26], [29, -21, 22], [20, 34, 18]]
+  for (const [x, y, r] of spots) {
+    const fade = ink.createRadialGradient(x, y, 0, x, y, r)
+    fade.addColorStop(0, 'rgb(0 0 0 / .12)')
+    fade.addColorStop(1, 'rgb(0 0 0 / 0)')
+    ink.fillStyle = fade
+    ink.fillRect(-50, -50, 100, 100)
+  }
+  for (let i = 0; i < 420; i++) {
+    const way = next() * 2 * Math.PI, [x, y, r] = spots[i % 4] || [0, 0, 58], far = r * 1.2 * next()
+    dot(x + far * Math.cos(way), y + far * Math.sin(way), .16 + next() ** 3 * .62, .25 + next() * .6)
+  }
+  for (let i = 0; i < 46; i++) {
+    const at = next() * 82 - 41, out = 40.2 + next() * 1.4, [x, y] = [[at, out], [at, -out], [out, at], [-out, at]][i % 4]
+    dot(x, y, .4 + next() * 1.1, .5 + next() * .5)
+  }
+  return page
+}
+
+// Xuan paper: a little uneven, with long fibres that are slightly lighter or
+// darker than the sheet. One tile of 200 units, in the pixels of the picture.
+// No external images or SVG filters are needed when saving offline.
+const fine = 2.4, side = 200 * fine
+let tile
+function paperTile() {
+  const page = document.createElement('canvas'), cloud = document.createElement('canvas')
+  page.width = page.height = side
+  cloud.width = cloud.height = 12
+  const ink = page.getContext('2d'), spots = cloud.getContext('2d'), next = dice(37)
+  for (let i = 0; i < 144; i++) {
+    spots.fillStyle = `rgb(122 78 34 / ${next()})`
+    spots.fillRect(i % 12, Math.floor(i / 12), 1, 1)
+  }
+  // Four copies, half a spot apart, have no corners. Then they fade.
+  ink.globalAlpha = .3
+  ink.fillStyle = ink.createPattern(cloud, 'repeat')
+  for (const x of [0, .5]) for (const y of [0, .5]) {
+    ink.setTransform(side / 12, 0, 0, side / 12, x * side / 12, y * side / 12)
+    ink.fillRect(-1, -1, 13, 13)
+  }
+  ink.globalAlpha = .05
+  ink.globalCompositeOperation = 'destination-in'
+  ink.fillRect(-1, -1, 13, 13)
+  ink.globalAlpha = 1
+  ink.globalCompositeOperation = 'source-over'
+  ink.lineCap = 'round'
+  for (const [color, width, count, longest] of [['#ffffff8c', 1.1, 210, 120], ['#8a5f2c1c', .9, 60, 70]]) {
+    const path = new Path2D()
+    for (let i = 0; i < count; i++) {
+      const x = next() * side, y = next() * side, way = next() * 2 * Math.PI, far = 14 + next() * next() * longest, bend = (next() - .5) * far * .34
+      const along = Math.cos(way) * far, down = Math.sin(way) * far
+      path.moveTo(x, y)
+      path.quadraticCurveTo(x + along / 2 - down / far * bend, y + down / 2 + along / far * bend, x + along, y + down)
+    }
+    ink.strokeStyle = color
+    ink.lineWidth = width
+    // What leaves the tile on one side comes back on the other.
+    for (const x of [-side, 0, side]) for (const y of [-side, 0, side]) {
+      ink.setTransform(1, 0, 0, 1, x, y)
+      ink.stroke(path)
+    }
+  }
+  return page
+}
+function fibres(c, x, y, w, h) {
+  tile ||= paperTile()
+  c.save()
+  c.translate(x, y)
+  c.scale(1 / fine, 1 / fine)
+  c.fillStyle = c.createPattern(tile, 'repeat')
+  c.fillRect(0, 0, w * fine, h * fine)
+  c.restore()
 }
 
 function measure(c, text) {
@@ -109,41 +187,44 @@ function measure(c, text) {
   return { font, lines, center: lines.length <= 3, height, h: height + margin + 68 }
 }
 
-function paper(page, { height, h }, shade, verse) {
+// The finished picture has a mat around the sheet. While the letter is being
+// written and read, the sheet lies on the desk instead.
+function paper(page, { height, h }, verse, mat) {
   const c = page.getContext('2d')
   const scale = page.width / w
   page.height = Math.ceil(h * scale)
   c.scale(scale, scale)
-  const light = c.createRadialGradient(w * .4, h * .31, 0, w * .4, h * .31, h * .8)
-  light.addColorStop(0, '#fffaf0')
-  light.addColorStop(.65, '#efe6d3')
-  light.addColorStop(1, '#e7d9c1')
-  c.fillStyle = light
-  c.fillRect(0, 0, w, h + 1)
-  const texture = grain(c)
-  c.fillStyle = texture
-  c.fillRect(0, 0, w, h + 1)
-  shade(c, w, h, scale)
+  mat?.(c, scale, h)
   c.translate(margin, margin)
-  c.save()
-  c.shadowOffsetX = 4 * scale
-  c.shadowOffsetY = 11 * scale
-  c.shadowBlur = 20 * scale
-  c.shadowColor = '#633a1842'
-  const paper = c.createLinearGradient(0, 0, width, height)
-  paper.addColorStop(0, '#fffcf3')
-  paper.addColorStop(.48, '#fffef8')
-  paper.addColorStop(1, '#fcf5e6')
-  c.fillStyle = paper
-  c.fillRect(0, 0, width, height)
-  c.restore()
-  c.save()
-  c.globalAlpha = .42
-  c.fillStyle = texture
-  c.fillRect(0, 0, width, height)
-  c.restore()
+  const sheet = c.createLinearGradient(0, 0, width, height)
+  sheet.addColorStop(0, '#fffcf3')
+  sheet.addColorStop(.48, '#fffef8')
+  sheet.addColorStop(1, '#fcf5e6')
+  c.fillStyle = sheet
+  // A soft shadow beside the sheet, and a narrow one where it touches.
+  for (const [x, y, blur, color] of [[2, 5, 9, '#5c351740'], [.5, 1, 1.6, '#4f2a1266']]) {
+    c.shadowOffsetX = x * scale
+    c.shadowOffsetY = y * scale
+    c.shadowBlur = blur * scale
+    c.shadowColor = color
+    c.fillRect(0, 0, width, height)
+  }
+  c.shadowColor = 'transparent'
+  fibres(c, 0, 0, width, height)
   inscription(c, verse)
   return c
+}
+function mount(shade) {
+  return (c, scale, h) => {
+    const light = c.createRadialGradient(w * .4, h * .31, 0, w * .4, h * .31, h * .8)
+    light.addColorStop(0, '#fffaf0')
+    light.addColorStop(.65, '#efe6d3')
+    light.addColorStop(1, '#e7d9c1')
+    c.fillStyle = light
+    c.fillRect(0, 0, w, h + 1)
+    fibres(c, 0, 0, w, h + 1)
+    shade(c, w, h, scale)
+  }
 }
 
 function greeting(c, { font, lines, center }) {
@@ -157,12 +238,12 @@ export function printGift(text, name, verse, shade, draw) {
   const page = document.createElement('canvas')
   page.width = 1200
   const layout = measure(page.getContext('2d'), text)
-  const c = paper(page, layout, shade, verse)
+  const c = paper(page, layout, verse, mount(shade))
   greeting(c, layout)
   if (name) {
     c.save()
     c.translate(stamp.x, stamp.y)
-    impression(c, name)
+    stampPrint(c, name)
     c.restore()
   }
   c.translate((width - flower.size) / 2, flower.y)
@@ -191,7 +272,7 @@ export async function encodePrint(page, current = () => true) {
 // While writing, keep the live flower and the editable greeting on the
 // stationary sheet. The browser owns the caret, selection and IME. On blur
 // the same typesetting used by printGift takes over, including line breaks.
-export function writingDesk(table, shade, getVerse) {
+export function writingDesk(table, getVerse) {
   const page = table.querySelector('#stationery')
   const field = table.querySelector('textarea')
   const invitation = field.placeholder
@@ -220,7 +301,7 @@ export function writingDesk(table, shade, getVerse) {
     const layout = measure(ctx, text)
     const visible = editing ? '' : text
     if (force || layout.height !== lastHeight || lastGreeting !== visible) {
-      const c = paper(page, layout, shade, getVerse())
+      const c = paper(page, layout, getVerse())
       if (visible) greeting(c, layout)
       lastHeight = layout.height
       lastGreeting = visible

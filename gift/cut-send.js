@@ -37,8 +37,10 @@ export function setupDelivery($, shield) {
     shield()
   }
   $('#picture-view summary').onclick = () => shield()
+  const root = dialog.closest('#root')
   dialog.onclose = () => {
     host.replaceChildren()
+    root.classList.remove('trying')
   }
   let link, attempt = 0
   const selected = text => document.activeElement === manual && manual.value === text &&
@@ -99,6 +101,7 @@ export function setupDelivery($, shield) {
         $('#link-hint').textContent = '链接含完整留言，拿到链接的人都能拆开。'
         $('#try-letter').onclick = () => {
           receive(host, data, () => picture, true)
+          root.classList.add('trying')
           dialog.showModal()
           shield()
           host.querySelector('.paper-seal').focus({ preventScroll: true })

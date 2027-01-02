@@ -12,6 +12,7 @@ import { problem } from '../mini/fold/work.js'
 import { decoration } from './cut-paper.js'
 import { randomVerse, suggestions, validVerse, verses } from './cut-verses.js'
 import { inscriptionPicker } from './cut-inscription.js'
+import { layDesk } from './cut-desk.js'
 
 const root = document.getElementById('root')
 export const $ = selector => root.querySelector(selector)
@@ -55,7 +56,7 @@ function shield() {
 //   letter()    the cuts and paper needed to recreate the gift
 //   reset()     a new sheet
 //   changed()   optional, after the note or the step on screen has changed
-//   shadow, printShadow   optional additions for the free editor
+//   shadow()    optional, what stands outside the window
 export function stage(game) {
   document.title = game.name + ' · 岁岁有你'
   document.querySelector('meta[name=theme-color]').content = '#f4f0e6'
@@ -120,6 +121,15 @@ export function stage(game) {
 
   const main = $('main')
   const canvas = $('canvas')
+  const wood = layDesk(root, () => game.shadow?.(), () => {
+    const { left, width } = (mode === 'preview' ? packet : $('.table')).getBoundingClientRect()
+    return left + width / 2
+  })
+  // While the flower hangs in the window, the desk is got ready for the letter.
+  function relight(wait = 700) {
+    clearTimeout(lighting)
+    lighting = setTimeout(wood.draw, wait)
+  }
   const stillPixels = canvas.width
   // Avoid WebKit's first accelerated turn stalling at a new hinge angle.
   // Only the live board needs this hint. The print canvas stays independent.
@@ -129,9 +139,8 @@ export function stage(game) {
   const field = $('textarea')
   const sign = $('#sign'), packet = $('.dispatch .packet')
   const delivery = setupDelivery($, shield)
-  const shade = (ctx, w, h, scale) => game.printShadow?.(ctx, w, h, scale, game.shadow())
   let verse = randomVerse()
-  const refresh = writingDesk($('.table'), shade, () => verse)
+  const refresh = writingDesk($('.table'), () => verse)
   function labelVerse() {
     $('#edit-verse').dataset.verse = $('#verse-now').textContent = verse.join('，')
   }
@@ -145,7 +154,7 @@ export function stage(game) {
   const status = $('#status')
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
   let reduced = motion.matches
-  let mode, frame, request = 0, url, finishSeal, pause
+  let mode, frame, request = 0, url, finishSeal, pause, lighting
 
   function draw(progress, extra, pixels = stillPixels) {
     if (canvas.width !== pixels) canvas.width = canvas.height = pixels
@@ -190,6 +199,13 @@ export function stage(game) {
       refresh(true)
     }
     keepClear()
+    const atDesk = next === 'note' || next === 'preview'
+    document.documentElement.classList.toggle('at-desk', atDesk)
+    clearTimeout(lighting)
+    if (next === 'open') relight()
+    else if (atDesk && wood.drawn()) wood.draw()
+    // A flower that comes from the home page lands first.
+    else if (atDesk) relight(450)
     // Fetch the rest of the lettering once the opening animation is over.
     if (next !== 'turn') wholeFace()
     if (game.changed) game.changed()
@@ -342,7 +358,7 @@ export function stage(game) {
   function updateSeal() {
     $('#name-hint').hidden = !!sign.value.trim()
     $('#inside-mark').hidden = !sign.value.trim()
-    impress(packet, { name: sign.value }, $('#stamp'), $('#inside-mark'))
+    impress(packet, { name: sign.value, paper: game.letter().paper }, $('#stamp'), $('#inside-mark'))
     updateNote()
   }
   sign.oninput = () => {
@@ -579,7 +595,7 @@ export function stage(game) {
   }
 
   return {
-    draw, still, animate, turn, field, sign,
+    draw, still, animate, turn, relight, field, sign,
     get verse() { return verse },
     set verse(pair) { verse = validVerse(pair) ? pair : verses[0] },
     say: message => { status.textContent = message },

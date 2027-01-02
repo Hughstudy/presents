@@ -86,7 +86,7 @@ main[data-mode=note] .bench .tools {
 @media (max-width: 799px) and (min-height: 541px), (max-width: 549px) {
   [data-mode=note] .intro { grid-row: 3; }
   [data-mode=note] .intro h1 { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
-  [data-mode=note] .intro #hint { font: 400 16px/1.4 var(--writing); color: #70523e; }
+  [data-mode=note] .intro #hint { font: 400 16px/1.4 var(--writing); color: #634630; }
   /* The row with the main button stays within reach, and the suggested lines
      open above it. The links that follow wait at the end of the page. */
   [data-mode=note] .bench { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
@@ -96,8 +96,10 @@ main[data-mode=note] .bench .tools {
     display: flex; flex-direction: column; max-height: 100vh; max-height: 100svh;
     position: sticky; bottom: 0; z-index: 2;
     margin-inline: -16px; padding: 8px 16px calc(8px + env(safe-area-inset-bottom, 0px));
-    background: #f9f0df; box-shadow: 0 -6px 12px -6px #6e492b2e;
+    background: var(--desk); box-shadow: 0 -1px #fff6e4b3, 0 -2px 2px #6e492b2e, 0 -9px 12px -8px #6e492b66;
   }
+  /* The sheet has no mat here, so it starts where that would. */
+  main[data-mode=note] .bench .table { margin-top: calc(-30 * var(--u)); }
   .note > * { flex: none; }
   .note #lines {
     order: -1; flex: 0 1 auto; grid-auto-rows: max-content;
@@ -130,7 +132,7 @@ main[data-mode=note] .bench .tools {
 #edit-verse:hover span { color: #b02816; }
 #verse-picker {
   padding: 0; border: 0; border-radius: 5px; width: min(92vw, 390px); max-height: 90svh;
-  background: url('./art/fibers.svg'), #fff9ed; color: #3c281c; text-align: left;
+  background: var(--fiber), #fff9ed; color: #3c281c; text-align: left;
   box-shadow: 0 16px 68px #31160242; font: 400 20px/1.45 var(--writing);
 }
 #verse-picker::backdrop { background: #25140762; }
@@ -168,7 +170,7 @@ main[data-mode=note] .bench .tools {
 }
 .sealing-note::before {
   content: ''; position: absolute; inset: 0; z-index: -1; transition: opacity .7s;
-  background: linear-gradient(to top, #f9f0df 80%, #f9f0df00);
+  background: linear-gradient(to top, var(--desk) 80%, transparent);
 }
 :is([data-sealing=fold], [data-sealing=close]) .sealing-note::before { opacity: 0; }
 .sealing-note p { color: #672418; font: 400 26px/1.4 Brush, Ink, KaiTi, serif; letter-spacing: .12em; }
