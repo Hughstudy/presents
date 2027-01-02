@@ -1,6 +1,6 @@
 import './cut.css'
 import { decodeLetter } from './cut-letter.js'
-import { lettering } from './cut-ink.js'
+import { lettered, lettering } from './cut-ink.js'
 import { encodePrint } from './cut-print.js'
 import { broken, receive } from './cut-envelope.js'
 import { giftDescription, reprint, wordsOf } from './cut-reprint.js'
@@ -15,16 +15,22 @@ if (!letter) root.innerHTML = broken
 else {
   // Draw the letter while its envelope still lies there. Tearing the strip
   // then has nothing to wait for. The words stay out of the page until then.
-  // On a stalled connection the device's own face has to do. If the brush
-  // face arrives later, the next opening shows it.
   const words = wordsOf(letter)
-  let print
+  let torn = false, brush, print
   const draw = () => {
+    brush = lettered(words)
     const mine = print = encodePrint(reprint(letter))
       .then(blob => ({ src: URL.createObjectURL(blob), alt: giftDescription(letter) }))
     mine.catch(() => { if (print === mine) print = null })
     return mine
   }
-  lettering(words).then(draw).catch(() => {})
-  receive(root, letter.name, () => print || lettering(words, 4000).then(() => print || draw()))
+  lettering(words).then(() => { if (!torn) return draw() }).catch(() => {})
+  receive(root, letter.name, () => {
+    torn = true
+    // On a stalled connection the device's own face has to do. If the brush
+    // face arrives later, the next opening draws the letter again. Drawing it
+    // at once would hold up the one that is just unfolding.
+    if (print && (brush || !lettered(words))) return print
+    return lettering(words, 4000).then(draw)
+  })
 }

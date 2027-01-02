@@ -25,13 +25,17 @@ const test = base.extend<{ recipient: Page }>({
 })
 
 // The letter belongs in the fragment. Pages, scripts and fonts can still load.
+// The brush face is the only thing a page may fetch, from its two fixed
+// addresses and with nothing added to them.
+const face = /\/(brush\.woff2|ink[-\w]*\.bin)(\?t=\d+)?$/
 function watchRequests(page: Page, origin: string) {
   const unexpected: string[] = []
   page.on('request', request => {
-    const url = new URL(request.url())
+    const url = new URL(request.url()), type = request.resourceType()
     if (!/^https?:$/.test(url.protocol)) return
-    if (url.origin !== origin || request.method() !== 'GET' ||
-      ['fetch', 'xhr', 'eventsource', 'ping'].includes(request.resourceType()) ||
+    if (url.origin !== origin || request.method() !== 'GET' || request.postData() ||
+      type === 'fetch' && !face.test(url.pathname + url.search) ||
+      ['xhr', 'eventsource', 'ping'].includes(type) ||
       (url.pathname + url.search).includes('cut-letter=')) unexpected.push(request.url())
   })
   return unexpected
@@ -198,9 +202,8 @@ test('a free cut opens by keyboard in preview and by dragging the seal on anothe
   const band = body.locator('.waiting-letter .paper-band')
   const start = (await band.boundingBox())!.x
   await dragRight(recipient, strip, isMobile, 18)
-  // Playwright waits for the band to settle before checking its final position.
-  await band.scrollIntoViewIfNeeded()
-  expect(Math.abs((await band.boundingBox())!.x - start)).toBeLessThan(1)
+  // It slides back to where it was.
+  await expect.poll(async () => Math.abs((await band.boundingBox())!.x - start)).toBeLessThan(1)
   await expect(strip).toBeEnabled()
   await sealed(body, words)
   await dragRight(recipient, strip, isMobile)

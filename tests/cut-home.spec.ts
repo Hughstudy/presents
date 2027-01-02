@@ -132,6 +132,15 @@ test('a desk that got lost on the way brings the same flower on another try', as
   await page.getByRole('button', { name: '再试一次' }).click()
   await expect(page.locator('.writing #edit-verse')).toHaveAttribute('data-verse', verse)
   expect(await pattern(sheet(page))).toBe(chosen)
+  // Back and Forward then work as they do without the detour.
+  const field = page.locator('.writing textarea')
+  await field.fill('外婆，新年好！')
+  await page.goBack()
+  await expect(choose(page)).toBeVisible()
+  await expect(page.getByRole('link', { name: '继续上次' })).toBeVisible()
+  await page.goForward()
+  await expect(field).toHaveValue('外婆，新年好！')
+  expect(new URL(page.url()).search).toBe('')
 })
 
 test.describe('with reduced motion', () => {

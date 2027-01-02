@@ -31,6 +31,8 @@
       <button type="button" onclick="tryAgain()" hidden>再试一次</button>
     </div>
     <script>
+      // tryAgain() gives the address a number. It has to go, or Back leaves the page standing.
+      if (/^\?\d+$/.test(location.search)) history.replaceState(history.state, '', location.pathname + location.hash)
       const note = document.querySelector('.on-its-way'), [message, again] = note.children
       let waiting = []
       // Says so if a page takes long to come, and at once if it got lost.

@@ -34,6 +34,7 @@ const mime = {
   png: 'image/png',
   svg: 'image/svg+xml',
   woff2: 'font/woff2',
+  bin: 'application/octet-stream',
 }
 const server = createServer((req, res) => {
   const file = req.url.replace(/^\/(?:presents\/)?/, '') || 'index.html'

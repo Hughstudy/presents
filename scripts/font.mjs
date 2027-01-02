@@ -1,4 +1,4 @@
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import { Blob, Face } from 'harfbuzzjs'
 import subset from 'subset-font'
 import { suggestions, verses } from '../gift/cut-verses.js'
@@ -20,7 +20,7 @@ const complete = await subset(original, undefined, { keepAllGlyphs: true, target
 const drawn = new Set(Array.from(new Face(new Blob(complete), 0).collectUnicodes(), code => String.fromCodePoint(code)))
 // Three units are a fifth of a pixel in the finished picture.
 const source = slim(complete, 3)
-const make = async (path, characters) => writeFile(path, await subset(source, characters, { targetFormat: 'woff2' }))
+const make = characters => subset(source, characters, { targetFormat: 'woff2' })
 
 // A small face for the landing page and for the labels around a letter.
 const labels = '岁岁有你新春祝福历贺卡正月初一二三四五六七八九十元宵日纳吉祥安康如意迎接年快乐平团圆开大好运来拆见字面第天'
@@ -55,19 +55,17 @@ const letters = `
 const seen = new Set()
 const fresh = (...texts) => texts.flatMap(text => [...text]).filter(c => drawn.has(c) && !seen.has(c) && seen.add(c))
 const small = fresh(labels).join('')
-await make('public/brush.woff2', small)
+await writeFile('public/brush.woff2', await make(small))
 
-// Every phone fetches the files in this order, whatever a letter says. The
-// first ones are small, so that a slow phone can use each of them early.
+// Every phone reads the rest in this order, whatever a letter says. The first
+// faces are small, so that a slow phone can use each of them early.
 const latin = [...drawn].filter(c => c < 'Ā')
 const order = fresh(latin, listed.slice(0, 500), letters, listed, [...drawn])
-const files = []
-while (order.length) files.push(order.splice(0, files.length < 15 ? 120 : 300).join(''))
+const faces = []
+while (order.length) faces.push(order.splice(0, faces.length < 15 ? 120 : 300).join(''))
 
-await rm('gift/ink', { recursive: true, force: true })
-await mkdir('gift/ink')
-await Promise.all(files.map((characters, i) => make(`gift/ink/${i}.woff2`, characters)))
-await writeFile('gift/ink.js', `// Written by scripts/font.mjs: the characters in /brush.woff2, then those in
-// ink/0.woff2, ink/1.woff2 and so on.
-export default ${JSON.stringify([small, ...files], null, 2)}
+await writeFile('gift/ink.bin', Buffer.concat(await Promise.all(faces.map(make))))
+await writeFile('gift/ink.js', `// Written by scripts/font.mjs: the characters in /brush.woff2, then those of
+// each face in ink.bin.
+export default ${JSON.stringify([small, ...faces], null, 2)}
 `)

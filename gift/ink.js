@@ -1,5 +1,5 @@
-// Written by scripts/font.mjs: the characters in /brush.woff2, then those in
-// ink/0.woff2, ink/1.woff2 and so on.
+// Written by scripts/font.mjs: the characters in /brush.woff2, then those of
+// each face in ink.bin.
 export default [
   "岁有你新春祝福历贺卡正月初一二三四五六七八九十元宵日纳吉祥安康如意迎接年快乐平团圆开大好运来拆见字面第天纸裁色剪寄相思灯火照归路风到我家愿君常喜花看窗前又等踏从檐下在上山河隔千里共今同雪夜小院晴后梅满香留暖光无别事只借得东手为百给的，了点。饭想挨着坐这么远也跟起贴就张印写轻画随心继续次信笺封朵句折慢展沿痕回去话样保存图片预览成品修改另送跳过动再向右撕或条马重返！？、：；“”‘’…—《》没装完整请让人发链能",
   " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~ ¢£¤¥¦¨©¬¯°±×÷–•™中网．不与专业个",

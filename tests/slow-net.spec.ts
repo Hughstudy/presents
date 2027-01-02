@@ -1,12 +1,16 @@
+import { once } from 'node:events'
+import { readFile } from 'node:fs/promises'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { expect, test, type Locator, type Page, type Route } from '@playwright/test'
 import { encodeLetter } from '../gift/cut-letter.js'
 import { faceArrived } from './cut-tools.ts'
 
 // Poor connections: every wait has an end, and the page says what goes on.
-// A built site puts the same files into assets/ and adds a hash to the name.
-// The development server sends their addresses as modules (?url), and adds the
+// A built site puts the same file into assets/ and adds a hash to the name.
+// The development server sends its address as a module (?url), and adds the
 // time (?t=) after a change.
-const lettering = /\/(ink\/\d+|assets\/\d+-[\w-]+)\.woff2(\?t=\d+)?$/
+const lettering = /\/ink[-\w]*\.bin(\?t=\d+)?$/
 const reader = /\/cut-receive[-\w]*\.js/
 const text = '外婆，今年不能回家过年了。\n等天暖一点我就回来看你。'
 const link = './' + encodeLetter({
@@ -23,10 +27,14 @@ test.beforeEach(({ page }) => page.addInitScript(() => {
   }
   const encode = HTMLCanvasElement.prototype.toBlob
   HTMLCanvasElement.prototype.toBlob = function (...args) {
-    if (this.width === 1200) Reflect.set(window, 'printed', sheets.get(this))
+    if (this.width === 1200) {
+      Reflect.set(window, 'printed', sheets.get(this))
+      Reflect.set(window, 'pictures', (Reflect.get(window, 'pictures') ?? 0) + 1)
+    }
     encode.apply(this, args)
   }
 }))
+const pictures = (page: Page): Promise<number> => page.evaluate(() => Reflect.get(window, 'pictures') ?? 0)
 async function fontsOf(page: Page, words: string) {
   const printed: string[][] = await page.evaluate(() => Reflect.get(window, 'printed'))
   const lines = printed.filter(([line]) => words.includes(line) && line.length > 1)
@@ -75,20 +83,27 @@ test('a letter opens without its handwriting on a stalled connection, in one typ
   const release = await hold(page, lettering)
   await page.goto(link)
   await page.locator('.paper-seal').click()
-  await expect(page.locator('.letter-gift')).toBeVisible({ timeout: 12000 })
+  // The handwriting arrives just after the phone began without it. Nobody
+  // waits for a second picture while the first one unfolds.
+  await expect.poll(() => pictures(page), { timeout: 12000 }).toBe(1)
+  await release()
+  await expect(page.locator('.letter-gift')).toBeVisible()
+  await faceArrived(page)
   // Many of these characters are in the small face of the site. They must
   // not stand alone in brush lettering between others that are missing.
   const fonts = await fontsOf(page, text)
   expect(fonts.size).toBe(1)
   expect([...fonts][0]).not.toMatch(/\b(Ink|Brush)\b/)
-  // The handwriting still arrives. The next opening shows it.
-  await release()
-  await expect.poll(async () => [...await fontsOf(page, text)][0]).toMatch(/\bInk\b/)
+  await page.waitForTimeout(500)
+  expect(await pictures(page)).toBe(1)
+  // The next opening shows the handwriting.
   const plain = await page.locator('.letter-gift').getAttribute('src')
   await page.getByRole('button', { name: '重新封好' }).click()
   await page.locator('.paper-seal').click()
   await expect(page.locator('.letter-gift')).toBeVisible()
   await expect(page.locator('.letter-gift')).not.toHaveAttribute('src', plain!)
+  expect([...await fontsOf(page, text)][0]).toMatch(/\bInk\b/)
+  expect(await pictures(page)).toBe(2)
 })
 
 const note = (page: Page) => page.locator('.on-its-way p')
@@ -215,11 +230,52 @@ test('lettering that was lost with the connection arrives when that returns', as
   await page.goto('./#cut-free')
   await expect.poll(() => lost).toBeGreaterThan(0)
   await page.waitForTimeout(700)
-  expect(lost).toBeLessThan(9)
+  expect(lost).toBeLessThan(3)
   await page.unroute(lettering)
   await context.setOffline(true)
   await context.setOffline(false)
   await faceArrived(page)
+})
+
+test('lettering that breaks off goes on after the last whole face', async ({ page }) => {
+  const whole = await readFile('gift/ink.bin'), starts: number[] = []
+  await page.route(lettering, route => {
+    const { range = 'bytes=0-' } = route.request().headers()
+    const from = parseInt(range.slice('bytes='.length))
+    starts.push(from)
+    if (starts.length === 1) return route.fulfill({ body: whole.subarray(0, 100_000) })
+    // A server may ignore the range and start over.
+    if (starts.length === 2) return route.fulfill({ body: whole.subarray(0, 400_000) })
+    return route.fulfill({ status: 206, body: whole.subarray(from) })
+  })
+  await page.goto('./#cut-free')
+  await faceArrived(page)
+  expect(starts.length).toBe(3)
+  expect(starts[0]).toBe(0)
+  expect(starts[1]).toBeGreaterThan(50_000)
+  expect(starts[2]).toBeGreaterThan(300_000)
+  for (const from of starts) expect(whole.toString('latin1', from, from + 4)).toBe('wOF2')
+})
+
+test('a failure that the browser stores does not keep the lettering away', async ({ page, baseURL }) => {
+  // Not with page.route(), which turns the browser's cache off.
+  let asked = 0
+  const server = createServer(async (request, response) => {
+    if (lettering.test(request.url!) && ++asked === 1) {
+      return response.writeHead(503, { 'Cache-Control': 'public, max-age=600' }).end()
+    }
+    const answer = await fetch(new URL('.' + request.url, baseURL))
+    response.writeHead(answer.status, { 'Content-Type': answer.headers.get('Content-Type') ?? '' })
+      .end(Buffer.from(await answer.arrayBuffer()))
+  }).listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  try {
+    await page.goto(`http://127.0.0.1:${(server.address() as AddressInfo).port}/#cut-free`)
+    await faceArrived(page)
+    expect(asked).toBe(2)
+  } finally {
+    server.close()
+  }
 })
 
 test('the files that a phone fetches do not depend on the words', async ({ browser }) => {
@@ -229,7 +285,7 @@ test('the files that a phone fetches do not depend on the words', async ({ brows
       const { protocol, pathname, search } = new URL(request.url())
       if (!/^http/.test(protocol)) return
       all.add(pathname + search)
-      if (lettering.test(pathname)) faces.push(pathname)
+      if (lettering.test(pathname + search)) faces.push(pathname)
     })
     await use(page)
     await faceArrived(page)
@@ -237,6 +293,8 @@ test('the files that a phone fetches do not depend on the words', async ({ brows
     return { all: [...all].sort(), faces }
   }
   // The second letter needs rarer characters, one of them not in the face.
+  // The face comes with one request, so there is no pause between two that
+  // could tell when a letter had all its characters.
   const [plain, rare] = [['爸爸，新春快乐。', '小满'], ['姥姥，龘字怎么写？\n粽子和螃蟹都吃到了。', '婧瑄']].map(([text, name]) => ({
     read: () => requests(async page => {
       await page.goto('./' + encodeLetter({
@@ -256,7 +314,8 @@ test('the files that a phone fetches do not depend on the words', async ({ brows
     }),
   }))
   const read = await plain.read(), write = await plain.write()
-  expect(read.faces.length).toBeGreaterThan(20)
+  expect(read.faces.length).toBe(1)
+  expect(write.faces.length).toBe(1)
   expect(await rare.read()).toEqual(read)
   expect(await rare.write()).toEqual(write)
 })
