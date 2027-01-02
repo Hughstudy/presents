@@ -95,12 +95,17 @@ function unpack(bytes) {
   return { pattern: { kind: 'free', paper, shadow, steps }, at }
 }
 
+// What a chat can add to the end of a link: the marks around it in a sentence,
+// or its own parameters, such as '&from=singlemessage&isappinstalled=0'.
+const added = /^(?:[\p{P}> ]*|(?:[?&][a-z_]+=[^&#\s]*)+)$/u
+
 export function decodeLetter(hash) {
-  // A chat can add something to the end of a link, such as a full stop or '&from=...'.
-  const link = /^#cut-letter=[\w-]+/.exec(hash)?.[0]
-  if (!link || link.length > maxHash) return null
-  const value = link.slice(prefix.length)
+  if (typeof hash !== 'string' || hash.length > maxHash) return null
+  const [, link, rest] = /^(#cut-letter=[\w-]+)(.*)$/.exec(hash) || []
+  if (!link) return null
   try {
+    check(added.test(decodeURIComponent(rest)))
+    const value = link.slice(prefix.length)
     const bytes = Uint8Array.from(atob(value.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0))
     const { pattern, at } = unpack(bytes)
     const words = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(at)))

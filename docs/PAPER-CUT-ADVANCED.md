@@ -108,7 +108,7 @@ The order decides how long a letter waits. Characters for family, food, home and
 - Nobody waits for the font without an end: 4 seconds after a tear, 3 seconds at 「盖印封信」. After that the whole text uses the system font, never a mix of both. If the files arrive later, the next opening shows them.
 - A file that gets lost is asked for again when the connection returns. Once all have arrived, writing works offline.
 - [The start page](../index.html) says 「正在打开，请稍等…」 after 1.5 seconds and offers 「再试一次」 after 8 seconds, or at once when a file is lost. Trying again keeps the letter in the address, and the flower and couplet that were chosen on the first page.
-- If the phone cannot draw a letter, the envelope closes again with 「信没能展开，请再拆一次」. Only an incomplete link blames the link. What a chat adds to the end of a link does no harm.
+- If the phone cannot draw a letter, the envelope closes again with 「信没能展开，请再拆一次」. Only an incomplete link blames the link. A full stop or a bracket after a link does no harm, nor do parameters that a chat adds, such as `&from=singlemessage`.
 
 Run `node scripts/font.mjs` after changing a couplet, a suggested line or a label in brush lettering. It takes about half a minute.
 

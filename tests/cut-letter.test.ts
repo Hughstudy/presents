@@ -80,17 +80,24 @@ test('rejects empty patterns and out-of-range or nonnumeric geometry', () => {
   ]) assert.throws(() => encodeLetter({ ...free, steps: [{ keep: 0, cuts: [invalid] }] }))
 })
 
-test('what a chat adds to the end of a link does not damage the letter', () => {
-  const link = encodeLetter(free)
-  for (const extra of ['=', '\n', '.', '%E3%80%82', '。', ' ', '&from=singlemessage&isappinstalled=0', '?from=timeline', '%0A谢谢']) {
-    assert.deepEqual(decodeLetter(link + extra), decodeLetter(link), extra)
+test('only marks and parameters that a chat adds to the end of a link leave the letter whole', () => {
+  const link = encodeLetter(free), letter = decodeLetter(link)
+  assert.ok(letter)
+  for (const extra of ['.', '。', '%E3%80%82', ')', '%EF%BC%89%E3%80%82', '%20', '%3E', '…', '!?',
+    '&from=singlemessage&isappinstalled=0', '?from=timeline', '&nsukey=a%2Bb%2F%3D%3D']) {
+    assert.deepEqual(decodeLetter(link + extra), letter, extra)
   }
+  for (const extra of ['=', '\n', '!corrupt', '%ZZ', '%E3', '谢谢', '&from', '&from=a b', link, '&a=1' + link,
+    '&from=' + 'a'.repeat(4096)]) {
+    assert.equal(decodeLetter(link + extra), null, extra)
+  }
+  assert.equal(decodeLetter([link]), null)
 })
 
 test('damaged, oversized and ambiguous fragments fail closed', () => {
   const good = hash(freeHeader)
   for (const invalid of [
-    null, '', '#cut-free', good + 'A', good + 'A'.repeat(4096), good.replace('=', '=%20'),
+    null, '', '#cut-free', good + '=', good + '\n', good + 'A'.repeat(4096), good.replace('=', '=%20'),
     hash([2, ...fixedHeader.slice(1)]), hash([1, 0, 2]), hash([1, 0, 0, 0, 0, 0, 0, 0, 0]),
     hash([1, 0, 1, 0, 0]), hash([1, 0, 1, 0, 1, 0, 0]), hash([1, 0, 1, 0, 1, 0, 160]),
     hash([1, 0, 1, 0, 1, 0, 1, 48, 0, 0, 10, 0]), hash([...fixedHeader, 255]),
