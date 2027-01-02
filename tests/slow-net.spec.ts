@@ -1,0 +1,144 @@
+import { expect, test, type Page, type Route } from '@playwright/test'
+import { encodeLetter } from '../gift/cut-letter.js'
+
+// Poor connections: every wait has an end, and the page says what goes on.
+// A built site puts the same files into assets/ and adds a hash to the name.
+const lettering = /\/(ink\/\d+|assets\/\d+-[\w-]+)\.woff2/
+const reader = /\/cut-receive[-\w]*\.js/
+const text = '外婆，今年不能回家过年了。\n等天暖一点我就回来看你。'
+const link = './' + encodeLetter({
+  kind: 'fixed', paper: 0, cuts: [1, 0, 2, 0, 3, 0], text, name: '小薇', verse: ['灯火照归路', '春风到我家'],
+})
+
+// Keep what was written on the sheet that becomes the picture.
+test.beforeEach(({ page }) => page.addInitScript(() => {
+  const sheets = new WeakMap<HTMLCanvasElement, string[][]>()
+  const write = CanvasRenderingContext2D.prototype.fillText
+  CanvasRenderingContext2D.prototype.fillText = function (words, ...place) {
+    sheets.set(this.canvas, [...sheets.get(this.canvas) ?? [], [words, this.font]])
+    write.call(this, words, ...place)
+  }
+  const encode = HTMLCanvasElement.prototype.toBlob
+  HTMLCanvasElement.prototype.toBlob = function (...args) {
+    if (this.width === 1200) Reflect.set(window, 'printed', sheets.get(this))
+    encode.apply(this, args)
+  }
+}))
+async function fontsOf(page: Page, words: string) {
+  const printed: string[][] = await page.evaluate(() => Reflect.get(window, 'printed'))
+  const lines = printed.filter(([line]) => words.includes(line) && line.length > 1)
+  expect(lines.map(([line]) => line).join('')).toBe(words.replaceAll('\n', ''))
+  return new Set(lines.map(([, font]) => font))
+}
+
+// Files that match wait for release().
+async function hold(page: Page, files: RegExp) {
+  let waiting: Route[] | null = []
+  await page.route(files, route => { waiting ? waiting.push(route) : route.continue() })
+  return async () => {
+    const held = waiting!
+    waiting = null
+    await Promise.all(held.map(route => route.continue()))
+  }
+}
+
+test('a torn letter says that it is on its way and arrives in its handwriting', async ({ page }) => {
+  const release = await hold(page, lettering)
+  await page.goto(link)
+  const hint = page.locator('.waiting-letter p')
+  await expect(hint).toHaveText('向右撕开，或轻点封条')
+  await page.locator('.paper-seal').click()
+  await expect(hint).toHaveText('信在路上，马上就到')
+  await expect(page.locator('.letter-gift')).toHaveCount(0)
+  await release()
+  await expect(page.locator('.letter-gift')).toBeVisible()
+  await expect(page.locator('.letter-gift')).toHaveAttribute('alt', /外婆/)
+  const fonts = await fontsOf(page, text)
+  expect(fonts.size).toBe(1)
+  expect([...fonts][0]).toMatch(/\bInk\b/)
+})
+
+test('the name on the seal changes to brush lettering as soon as that arrives', async ({ page }) => {
+  const release = await hold(page, lettering)
+  await page.goto(link)
+  const seal = () => page.locator('.seal-print').evaluate((c: HTMLCanvasElement) => c.toDataURL())
+  const plain = await seal()
+  await release()
+  await expect.poll(async () => await seal() === plain).toBe(false)
+  await expect(page.locator('.paper-seal')).toBeEnabled()
+})
+
+test('a letter opens without its handwriting on a stalled connection, in one typeface', async ({ page }) => {
+  const release = await hold(page, lettering)
+  await page.goto(link)
+  await page.locator('.paper-seal').click()
+  await expect(page.locator('.letter-gift')).toBeVisible({ timeout: 12000 })
+  // Many of these characters are in the small face of the site. They must
+  // not stand alone in brush lettering between others that are missing.
+  const fonts = await fontsOf(page, text)
+  expect(fonts.size).toBe(1)
+  expect([...fonts][0]).not.toMatch(/\b(Ink|Brush)\b/)
+  // The handwriting still arrives. The next opening shows it.
+  await release()
+  await expect.poll(async () => [...await fontsOf(page, text)][0]).toMatch(/\bInk\b/)
+  const plain = await page.locator('.letter-gift').getAttribute('src')
+  await page.getByRole('button', { name: '重新封好' }).click()
+  await page.locator('.paper-seal').click()
+  await expect(page.locator('.letter-gift')).toBeVisible()
+  await expect(page.locator('.letter-gift')).not.toHaveAttribute('src', plain!)
+})
+
+test('a slow page says so, and a lost one opens the same letter on another try', async ({ page }) => {
+  let lose = () => {}
+  await page.route(reader, route => { lose = () => route.abort('connectionreset') })
+  await page.goto(link, { waitUntil: 'commit' })
+  const note = page.locator('#root [role=status]')
+  await expect(note).toHaveText('正在打开，请稍等…')
+  await expect(note).toBeVisible()
+  await expect(page.getByRole('button', { name: '再试一次' })).toBeHidden()
+  lose()
+  await expect(note).toHaveText('网络不稳，页面没能打开。')
+  const again = page.getByRole('button', { name: '再试一次' })
+  await expect(again).toBeVisible()
+  const { width, height } = (await again.boundingBox())!
+  expect(Math.min(width, height)).toBeGreaterThanOrEqual(44)
+  await page.unroute(reader)
+  const address = page.url()
+  await again.click()
+  await expect(page.locator('.paper-seal')).toBeVisible()
+  await expect(note).toHaveCount(0)
+  expect(page.url()).toBe(address)
+})
+
+test('a letter can be sealed while the lettering is stalled', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await hold(page, lettering)
+  await page.goto('./')
+  await page.getByRole('button', { name: '就这一张' }).click()
+  await page.locator('.writing textarea').fill(text)
+  await page.locator('#fold-letter').click()
+  await page.locator('#sign').fill('小满')
+  await page.locator('#make').click()
+  await expect(page.locator('main')).toHaveAttribute('data-mode', 'preview', { timeout: 8000 })
+  const fonts = await fontsOf(page, text)
+  expect(fonts.size).toBe(1)
+  expect([...fonts][0]).not.toMatch(/\b(Ink|Brush)\b/)
+})
+
+test('a dropped connection does not use up the lettering that nobody needs yet', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.route(lettering, route => route.abort('connectionreset'))
+  await page.goto('./#cut-free')
+  const faces = (status: string) => page.evaluate(status =>
+    Array.from(document.fonts).filter(face => /Ink/.test(face.family) && face.status === status).length, status)
+  await expect.poll(() => faces('error')).toBeGreaterThan(0)
+  await page.waitForTimeout(500)
+  expect(await faces('error')).toBeLessThan(10)
+  await page.unroute(lettering)
+  // One character from a piece that has not been asked for.
+  expect(await page.evaluate(async () => {
+    const face = Array.from(document.fonts).filter(face => /Ink/.test(face.family)).at(-1)!
+    await face.load()
+    return face.status
+  })).toBe('loaded')
+})

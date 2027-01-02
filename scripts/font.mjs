@@ -11,10 +11,10 @@ const make = async (path, glyphs) => writeFile(path, await subset(source, glyphs
 const glyphs = '岁岁有你新春祝福历贺卡正月初一二三四五六七八九十元宵日纳吉祥安康如意迎接年快乐平团圆开大好运来拆见字面第天'
   + verses.flat().join('') + '就这一张点印写祝福轻点画面，随心剪一张继续上次我的祝福历拆信笺封开'
   + '贴上剪窗花给随心朵留句折新纸慢展开看看沿痕回去的了话下照样保存图片预览成品图继续修改另送给跳过动画再'
-  + '向右撕开，或轻点封条网有点慢，信马上就到重新封好我也剪一朵。！？、：；“”‘’…—《》'
+  + '向右撕开，或轻点封条信在路上，马上就到重新封好我也剪一朵。！？、：；“”‘’…—《》'
 await make('public/brush.woff2', glyphs)
 
-// A letter can hold any character, and the whole face is 2.6 MB. Small
+// A letter can hold any character, and the whole face is 2.7 MB. Small
 // pieces let a phone fetch only those it has to draw. The package numbers
 // its own slices from rare to common. Common characters get small pieces,
 // the rest is cut along the code points.
@@ -52,8 +52,7 @@ const rule = (url, range) =>
 
 await rm('gift/ink', { recursive: true, force: true })
 await mkdir('gift/ink')
-// The ranges never overlap. document.fonts.load() would fetch every piece
-// that lists a character, not just the one the browser draws with.
+// The ranges never overlap, so a character belongs to one piece only.
 const rules = [
   rule('@fontsource/ma-shan-zheng/files/ma-shan-zheng-latin-400-normal.woff2', 'U+0-ff'),
   rule('/brush.woff2', list([...seen].map(c => c.codePointAt(0)))),

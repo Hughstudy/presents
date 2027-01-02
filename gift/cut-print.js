@@ -1,13 +1,16 @@
 import { clusters, wrap } from '../mini/fold/layout.js'
 import { lettered, lettering } from './cut-ink.js'
+import { verses } from './cut-verses.js'
 
 // Editor and PNG use the same 500-unit page. Only the lower edge moves.
 const width = 420, margin = 40, w = width + margin * 2
 const flower = { size: width * .91, y: 255 }
 const stamp = { x: 113, y: 151, size: 84 }
 const inset = 28, messageTop = 632, leading = 48
-const ink = 'Ink, "Kaiti SC", STKaiti, KaiTi, "Songti SC", serif'
-const messageFont = '28px ' + ink
+const device = '"Kaiti SC", STKaiti, KaiTi, "Songti SC", serif'
+// Each text is drawn in one face. Brush lettering with gaps in it looks
+// worse than the device's own.
+const hand = words => (lettered(words) ? 'Ink, ' : '') + device
 
 function inscription(c, verse) {
   c.textAlign = 'center'
@@ -15,7 +18,10 @@ function inscription(c, verse) {
   c.fillStyle = '#30231c'
   const columns = verse.map(clusters)
   const step = Math.min(38, 190 / Math.max(...columns.map(line => line.length)))
-  c.font = Math.round(step * .92) + 'px Brush, ' + ink
+  // The prepared verses are complete in the small face of the whole site.
+  const words = verse.join('')
+  const brush = verses.some(pair => pair.join('') === words) || lettered(words)
+  c.font = Math.round(step * .92) + 'px ' + (brush ? 'Brush, Ink, ' : '') + device
   columns.forEach((line, column) => {
     const start = 131 + column * 30 - (line.length - 1) * step / 2
     line.forEach((char, row) =>
@@ -40,8 +46,9 @@ export function impression(c, name, cutOut = false) {
   c.textAlign = 'center'
   c.textBaseline = 'middle'
   c.fillStyle = '#fff9e9'
+  const family = hand(name)
   function write(text, x, y, size, maxWidth) {
-    c.font = size + 'px ' + ink
+    c.font = size + 'px ' + family
     c.fillText(text, x, y, maxWidth)
   }
   if (!chars.length) {
@@ -90,10 +97,10 @@ function grain(c) {
 }
 
 function measure(c, text) {
-  c.font = messageFont
+  const font = c.font = '28px ' + hand(text)
   const lines = wrap(text, width - 2 * inset, line => c.measureText(line).width)
   const height = messageTop + lines.length * leading + 35
-  return { lines, center: lines.length <= 3, height, h: height + margin + 68 }
+  return { font, lines, center: lines.length <= 3, height, h: height + margin + 68 }
 }
 
 function paper(page, { height, h }, shade, verse) {
@@ -133,10 +140,10 @@ function paper(page, { height, h }, shade, verse) {
   return c
 }
 
-function greeting(c, { lines, center }) {
+function greeting(c, { font, lines, center }) {
   c.fillStyle = '#39281d'
   c.textAlign = center ? 'center' : 'left'
-  c.font = messageFont
+  c.font = font
   lines.forEach((line, i) => c.fillText(line, center ? width / 2 : inset, messageTop + (i + .5) * leading))
 }
 

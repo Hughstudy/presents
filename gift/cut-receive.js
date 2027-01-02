@@ -26,5 +26,5 @@ else {
     return mine
   }
   lettering(words).then(draw).catch(() => {})
-  receive(root, letter.name, () => print || lettering(words, 4000).then(() => print || draw()))
+  receive(root, letter.name, () => print || lettering(words, 6000).then(() => print || draw()))
 }

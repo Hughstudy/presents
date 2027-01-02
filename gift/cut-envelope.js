@@ -136,7 +136,7 @@ export function receive(host, name, getImage, trial = false) {
       pull(1)
       const late = setTimeout(() => {
         const hint = wait.querySelector('p')
-        hint.textContent = '网有点慢，信马上就到'
+        hint.textContent = '信在路上，马上就到'
         hint.className = 'late'
       }, 700)
       try {

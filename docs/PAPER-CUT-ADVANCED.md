@@ -83,7 +83,7 @@ Both modes let the maker edit the upright ivory xuan paper directly. Every new s
 - Tap 「自己写」 to enter both lines in one field, with up to seven characters per column. Use a comma to mark the break or let the editor split the text automatically. 「取消」 keeps the original couplet.
 - The chosen couplet stays with the flower through edits and refolding and appears in the exported PNG.
 - Tap the message below the flower to write the greeting. Tap 「折起信纸」 to watch the sheet fold, then optionally sign with up to 20 characters. The stamp preview updates as the maker types. A blank name leaves a plum blossom.
-- The greeting and signature use the locally bundled Ma Shan Zheng calligraphic font. Missing glyphs use system fonts.
+- The greeting and signature use the bundled Ma Shan Zheng calligraphic font. Missing glyphs use system fonts. See [Slow connections](#slow-connections) for how it is loaded.
 - The PNG includes the complete greeting. The name appears only inside the seal. Leaving the name blank omits the seal entirely. Editing prompts and the wooden frame stay out of the image.
 
 ### Sharing a sealed letter
@@ -96,9 +96,21 @@ The reader can tap the strip or drag it to the right to peel it off, then reseal
 
 The fragment is limited to 4,096 characters including the `#`. Free-mode letters support up to 160 cuts across all steps. For larger designs or truncated chat links, send the PNG.
 
+### Slow connections
+
+The whole font is 2.7 MB, so [a script](../scripts/font.mjs) cuts it into small pieces, common characters first. A phone fetches only the pieces with the characters it has to draw, about 350 KB for a typical letter. The words never leave the phone. The host can see which pieces were fetched, so it learns that some of about 50 characters occur, but not which.
+
+- The reader's letter is drawn while its envelope still lies there. If it is not ready when the strip is torn, the hint says 「信在路上，马上就到」.
+- Nobody waits for the font without an end: 6 seconds after a tear, 3 seconds at 「盖印封信」. After that the whole text uses the system font, never a mix of both. If the pieces arrive later, the next opening shows them.
+- The desk fetches the rest of the font in the background once its opening animation is over. From then on writing works offline.
+- [The start page](../index.html) says 「正在打开，请稍等…」 after 1.5 seconds and offers 「再试一次」 after 8 seconds, or at once when a file is lost. Trying again keeps the letter in the address.
+
+Run `node scripts/font.mjs` after changing a couplet or a label in brush lettering.
+
 ### Checks
 
 - Unit tests for cuts on a fold, across both folds, on the edge, overlapping, splitting and almost cut through, for strips along each fold just under and over the 5 unit limit, for exact replay, also after keeping the other part and cutting again, for the piece count against a separate count on the opened sheet, and for hundreds of seeded random groups.
 - Browser tests with taps only, dragging and the keyboard, for the draft (including a reload after 「留另一块」), for 44 px targets at 320 px width, and on a slowed processor.
+- Browser tests for slow, stalled and lost files, and a unit test for what a letter may cost.
 - The basic mode's tests pass without edits.
 - A real phone, WeChat and the native share sheet need a person.
