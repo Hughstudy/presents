@@ -25,7 +25,7 @@ else {
     return mine
   }
   wholeFace().then(() => { if (!torn) return draw() }).catch(() => {})
-  receive(root, letter.name, () => {
+  receive(root, letter, () => {
     torn = true
     // On a stalled connection the device's own face has to do. If the brush
     // face arrives later, the next opening draws the letter again. Drawing it

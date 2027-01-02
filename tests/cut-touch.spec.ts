@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { randomBloom } from '../gift/cut-bloom.js'
 import { decodeLetter, encodeLetter } from '../gift/cut-letter.js'
-import { faceArrived } from './cut-tools.ts'
+import { faceArrived, flower } from './cut-tools.ts'
 
 // Fingers, small screens, enlarged text, and a clipboard that an app keeps to itself.
 const words = '外婆，今年不能回家过年了。窗花是我自己剪的，剪坏三张才剪好这一张。你腰不好，别再爬高擦窗户。\n等天暖一点，我就回来看你，给你带桂花糕，陪你包一顿饺子，好不好？'
@@ -165,7 +165,15 @@ test('the place for the first words and the suggested lines fit any screen, also
     await enlarge(page, percent)
     await page.getByRole('button', { name: '就这一张' }).click()
     await expect(field, state).toHaveAttribute('placeholder', percent > 100 ? '写下祝福' : '轻点这里，写下祝福')
-    expect(await invited(), state).toBe(true)
+    await expect.poll(invited, state).toBe(true)
+    // Where the line about the name has no room, its place says that it may stay empty.
+    const sign = page.locator('#sign')
+    await expect(sign, state).toHaveAttribute('placeholder', percent > 100 ? '名字选填' : '你的名字')
+    expect(await sign.evaluate((sign: HTMLInputElement) => {
+      const c = document.createElement('canvas').getContext('2d')!, style = getComputedStyle(sign)
+      c.font = getComputedStyle(sign, '::placeholder').font
+      return sign.getBoundingClientRect().width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - c.measureText(sign.placeholder).width
+    }), state).toBeGreaterThan(0)
     await field.tap()
     await page.setViewportSize({ width, height: height - 270 })
     await expect.poll(invited, state + ', keyboard').toBe(true)
@@ -347,6 +355,93 @@ test('the late answer to an earlier tap takes nothing from a copied link', async
   await expect(copy).toBeFocused()
 })
 
+test('a second tap never meets what the first one has brought', async ({ page, isMobile }) => {
+  test.slow()
+  const tap = (x: number, y: number) => isMobile ? page.touchscreen.tap(x, y) : page.mouse.click(x, y)
+  const main = page.locator('main'), asked: string[] = []
+  page.on('dialog', dialog => { asked.push(dialog.message()); void dialog.dismiss() })
+  // Every control that lies under the finger until 400 ms after its tap on a button.
+  async function under(selector: string) {
+    const button = page.locator(selector)
+    // The last tap is over.
+    await expect(page.locator('.pane')).toHaveCount(0)
+    await button.scrollIntoViewIfNeeded()
+    const { x, y, width, height } = (await button.boundingBox())!
+    const watch = await page.evaluateHandle(([x, y]) => {
+      const found = new Set<string>()
+      return { done: new Promise<string[]>(done => addEventListener('click', () => {
+        const start = performance.now()
+        const see = () => {
+          for (const right of [-32, -16, 0, 16, 32]) for (const down of [-32, -16, 0, 16, 32]) {
+            const hit = document.elementFromPoint(x + right, y + down)?.closest('button, a, input, textarea, summary, .waiting-letter')
+            if (hit && !hit.matches(':disabled, [aria-disabled]')) found.add(hit.id || hit.className || hit.textContent!)
+          }
+          if (performance.now() < start + 400) requestAnimationFrame(see)
+          else done([...found])
+        }
+        setTimeout(see)
+      }, { once: true })) }
+    }, [x + width / 2, y + height / 2])
+    await tap(x + width / 2, y + height / 2)
+    return watch.evaluate(({ done }) => done)
+  }
+  const size = isMobile ? { width: 320, height: 568 } : { width: 1280, height: 720 }
+  await page.setViewportSize(size)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await flower(page)
+  for (const [selector, mode] of [['#refold', 'cut'], ['#go', 'open'], ['#write', 'note'], ['#back', 'open'], ['#write', 'note'],
+    ['#pick', 'note'], ['#lines button:last-child', 'note'], ['#edit-verse', 'note'], ['#verse-options button:last-child', 'note'],
+    ['#make', 'preview'], ['#picture-view summary', 'preview'], ['#try-letter', 'preview'], ['#close-letter', 'preview'], ['#edit', 'note']]) {
+    // A new line takes the place of the old one only after a question.
+    if (selector.startsWith('#lines')) await page.evaluate(() => { document.querySelector('textarea')!.value = '' })
+    expect(await under(selector), selector).toEqual([])
+    await expect(main, selector).toHaveAttribute('data-mode', mode)
+  }
+  // Two real taps where 另剪一张 comes up under 盖印封信, also on a phone that
+  // needs longer for the picture. The keyboard has to wait for nothing.
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: async () => {} } })
+  })
+  for (const slow of [false, true]) {
+    if (slow) {
+      await page.locator('#edit').click()
+      await page.evaluate(() => {
+        const pack = HTMLCanvasElement.prototype.toBlob
+        HTMLCanvasElement.prototype.toBlob = function (done, ...how) { pack.call(this, blob => setTimeout(done, 4000, blob), ...how) }
+      })
+    }
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await page.waitForTimeout(2200)
+    const { x, y, width, height } = (await page.locator('#make').boundingBox())!
+    await tap(x + width / 2, y + height / 2)
+    if (slow) {
+      // The picture is still being packed, and the finger is long off.
+      await page.waitForTimeout(700)
+      await expect(main).toHaveAttribute('data-mode', 'note')
+      await page.waitForFunction(() => document.querySelector('main')!.dataset.mode === 'preview')
+    } else await page.waitForTimeout(150)
+    await tap(x + width / 2, y + height / 2)
+    await expect(main).toHaveAttribute('data-mode', 'preview')
+    await expect(page.locator('#picture-view')).not.toHaveAttribute('open')
+    expect(asked).toEqual([])
+  }
+  await page.locator('#copy-letter').press('Enter')
+  await expect(page.locator('#copy-status')).toHaveText('链接已复制，发给想念的人吧。')
+  await expect(page.locator('#picture-view')).not.toHaveAttribute('open')
+  await expect(main).toHaveAttribute('data-mode', 'preview')
+  expect(asked).toEqual([])
+
+  // With movement, after the sheet has unfolded at a tap on 跳过动画.
+  await page.locator('#edit').click()
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  for (const unfold of ['#note-refold', '#go']) {
+    await page.locator(unfold).click()
+    await expect(page.locator('#skip')).not.toHaveAttribute('aria-disabled')
+    expect(await under('#skip'), unfold).toEqual([])
+  }
+  await expect(main).toHaveAttribute('data-mode', 'open')
+})
+
 test('a slower second tap on 剪下去 does not open the sheet', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('./#cut-free')
@@ -411,6 +506,17 @@ test('the seal leaves its prints exactly where it touches the paper', async ({ p
   if (!isMobile) {
     await written(page)
     await check('wide')
+    // A slow phone that misses both moments shows them all the same.
+    await written(page)
+    await check('two long stops', () => page.evaluate(async () => {
+      const { dataset } = document.querySelector('main')!
+      for (const [phase, wait] of [['sign', 150], ['close', 190]] as const) {
+        while (dataset.sealing !== phase) await new Promise(requestAnimationFrame)
+        const start = performance.now()
+        while (performance.now() < start + wait) await new Promise(requestAnimationFrame)
+        while (performance.now() < start + wait + 420);
+      }
+    }))
     return
   }
   for (const { width, height } of phones) {
@@ -428,6 +534,24 @@ test('the seal leaves its prints exactly where it touches the paper', async ({ p
   await page.setViewportSize({ width: 844, height: 390 })
   await written(page)
   await check('on its side')
+})
+
+test('a phone that stops for more than a second still folds the letter before it closes it', async ({ page }) => {
+  await written(page)
+  const parts = await page.evaluateHandle(() => {
+    const seen: (string | null)[] = []
+    new MutationObserver(list => { for (const { oldValue } of list) seen.push(oldValue) })
+      .observe(document.querySelector('main')!, { attributeFilter: ['data-sealing'], attributeOldValue: true })
+    return seen
+  })
+  await page.locator('#make').click()
+  await page.evaluate(async () => {
+    while (!document.querySelector('main.signed')) await new Promise(requestAnimationFrame)
+    const start = performance.now()
+    while (performance.now() < start + 1700);
+  })
+  await expect(page.locator('#print img')).toHaveCount(1, { timeout: 15_000 })
+  expect(await parts.jsonValue()).toEqual([null, 'carve', 'ink', 'sign', 'fold', 'close'])
 })
 
 test('however the sealing ends, the same letter is ready and can still be changed', async ({ page, isMobile }) => {
@@ -468,7 +592,11 @@ test('however the sealing ends, the same letter is ready and can still be change
     for (const print of ['.seal-print', '.paper-band canvas']) await expect(page.locator('.dispatch ' + print), state).toHaveCSS('opacity', '1')
     await page.locator('#copy-letter').click()
     links.add(await page.evaluate(() => Reflect.get(window, 'copied')))
-    places.add(JSON.stringify(await page.locator('.dispatch .packet').boundingBox()))
+    // Copying may scroll the page, so this is the place in the document.
+    places.add(await page.locator('.dispatch .packet').evaluate(packet => {
+      const { left, top, width, height } = packet.getBoundingClientRect()
+      return [left + scrollX, top + scrollY, width, height].map(Math.round).join()
+    }))
     if (end === 'calm') await page.locator('#motion').click()
     await page.locator('#edit').click()
     await expect(page.locator('.paper-fold'), state).toHaveCount(0)

@@ -15,21 +15,24 @@ export function packet(reader = false) {
 
 // A single name seal supplies both sides of the paper seam and the copies
 // on the writer's desk. The letter uses the same drawing.
-const signed = new WeakMap()
-export function impress(packet, name, ...copies) {
-  signed.set(packet, name)
+//   brush   whether the letter itself has the name in the brush face. Every
+//           copy then stays like that. Without it, the seal is printed again
+//           when its characters arrive, unless it has changed or is in use.
+const prints = new WeakMap()
+export function impress(packet, { name, brush }, ...copies) {
+  const mine = {}
+  prints.set(packet, mine)
   copies.push(packet.querySelector('.paper-band canvas'))
-  stamp(packet, name, copies)
-  // Print it again when its characters arrive, unless it has changed.
-  if (!lettered(name)) lettering(name).then(() => { if (signed.get(packet) === name) stamp(packet, name, copies) })
+  stamp(packet, name, brush, copies)
+  if (brush === undefined && !lettered(name)) lettering(name).then(() => { if (prints.get(packet) === mine) stamp(packet, name, true, copies) })
 }
-function stamp(packet, name, copies) {
+function stamp(packet, name, brush, copies) {
   const canvas = packet.querySelector('.seal-print')
   const c = canvas.getContext('2d')
   const scale = canvas.width / 100
   c.setTransform(scale, 0, 0, scale, canvas.width / 2, canvas.height / 2)
   c.clearRect(-50, -50, 100, 100)
-  impression(c, name.trim())
+  impression(c, name.trim(), brush)
   for (const copy of copies) {
     const ctx = copy.getContext('2d')
     ctx.clearRect(0, 0, copy.width, copy.height)
@@ -74,34 +77,35 @@ export function folding(host, page) {
     const seen = translate(x, Math.max(8, Math.min(y, innerHeight - h - 8)))
     const end = translate(target.left, target.top) + ' scale(' + target.width / w + ',' + target.height / h + ')'
     const timing = { duration: 1190, direction: opening ? 'reverse' : 'normal', fill: 'both' }
-    try {
-      const run = stack.animate([
-        { transform: start, opacity: 1, easing: 'ease-in-out' },
-        { transform: seen, opacity: 1, offset: .44, easing: ease },
-        { transform: end, opacity: 1, offset: .87 }, { transform: end, opacity: 0 },
+    const run = stack.animate([
+      { transform: start, opacity: 1, easing: 'ease-in-out' },
+      { transform: seen, opacity: 1, offset: .44, easing: ease },
+      { transform: end, opacity: 1, offset: .87 }, { transform: end, opacity: 0 },
+    ], timing)
+    for (const [i, from, angle] of [[1, .02, 180], [2, .33, -180]]) {
+      const face = stack.children[i]
+      face.animate([
+        { transform: 'rotateX(0)', offset: from, easing: ease },
+        { transform: 'rotateX(' + angle + 'deg)', offset: from + .5 },
+        { transform: 'rotateX(' + angle + 'deg)' },
       ], timing)
-      for (const [i, from, angle] of [[1, .02, 180], [2, .33, -180]]) {
-        const face = stack.children[i]
-        face.animate([
-          { transform: 'rotateX(0)', offset: from, easing: ease },
-          { transform: 'rotateX(' + angle + 'deg)', offset: from + .5 },
-          { transform: 'rotateX(' + angle + 'deg)' },
-        ], timing)
-      }
-      await run.finished.catch(() => {})
-    } finally {
-      stack.remove()
     }
+    await run.finished.catch(() => {})
   }
+  // The creases are drawn on the faces alone. So these come and go softly,
+  // above the same sheet lying open.
+  const fade = (to, duration) => stack.animate([{ opacity: 1 - to }, { opacity: to }], { duration, fill: 'forwards' }).finished.catch(() => {})
+  const show = () => fade(1, 130)
+  const drop = soft => { soft ? fade(0, 230).then(() => stack.remove()) : stack.remove() }
   host.append(stack)
-  return { place, move, drop: () => stack.remove() }
+  return { place, show, move, drop }
 }
 
 export const broken = '<div class="mail-error"><h1>这封信没有装完整</h1><p>请让寄信人再发一次完整链接。</p><a href="#">看看窗花</a></div>'
 
 // A sender's trial opening borrows the existing PNG. The reader's is drawn
 // once, and may still be on its way when the strip is torn.
-export function receive(host, name, getImage, trial = false) {
+export function receive(host, letter, getImage, trial = false) {
   const motion = () => !host.closest('.reduced') && !!host.animate &&
     !matchMedia('(prefers-reduced-motion: reduce)').matches
   function close() {
@@ -111,7 +115,7 @@ export function receive(host, name, getImage, trial = false) {
     </div>`
     const wait = host.firstElementChild
     const envelope = wait.querySelector('.packet'), seal = wait.querySelector('button')
-    impress(envelope, name)
+    impress(envelope, letter)
     let drag, pulled = false, opening = false, touched
     const pull = amount => envelope.style.setProperty('--pull', amount)
     function letGo() {
@@ -160,6 +164,8 @@ export function receive(host, name, getImage, trial = false) {
     async function open() {
       if (opening) return
       opening = true
+      // Nobody sees a strip change that is being torn off.
+      prints.delete(envelope)
       seal.disabled = true
       envelope.classList.add('torn')
       pull(1)
@@ -199,9 +205,11 @@ export function receive(host, name, getImage, trial = false) {
         if (motion()) {
           result.style.visibility = 'hidden'
           wait.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 245, fill: 'forwards' })
-          await folding(host, img).move(img.getBoundingClientRect(), folded, true)
+          const faces = folding(host, img)
+          await faces.move(img.getBoundingClientRect(), folded, true)
           result.style.visibility = ''
-          result.animate([{ opacity: .7 }, { opacity: 1 }], { duration: 230 })
+          result.lastElementChild.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 230 })
+          faces.drop(true)
         }
         wait.remove()
         if (result.isConnected) result.focus({ preventScroll: true })

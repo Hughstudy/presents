@@ -26,6 +26,27 @@ export function guard(button, ms) {
   button.setAttribute('aria-disabled', 'true')
   guards.set(button, setTimeout(() => button.removeAttribute('aria-disabled'), ms))
 }
+// The same for whatever a tap has brought up under the finger. The second tap
+// meets a pane there, while every other place answers at once.
+const pane = document.createElement('div')
+pane.className = 'pane'
+let tapped, lifting
+addEventListener('click', ({ detail, clientX, clientY }) => {
+  tapped = detail ? { x: clientX, y: clientY } : null
+}, true)
+function shield() {
+  if (!tapped) return
+  pane.style.left = tapped.x + 'px'
+  pane.style.top = tapped.y + 'px'
+  const top = root.querySelector('dialog[open]') || root
+  top.append(pane)
+  clearTimeout(lifting)
+  // Its time starts with the first frame that shows the change.
+  requestAnimationFrame(() => {
+    clearTimeout(lifting)
+    lifting = setTimeout(() => pane.remove(), 500)
+  })
+}
 
 // A game gives its markup and these functions:
 //   draw(c, texture, progress, extra)  the paper from folded (0) to open (3)
@@ -107,7 +128,7 @@ export function stage(game) {
   const texture = grain && c?.createPattern(grain, 'repeat')
   const field = $('textarea')
   const sign = $('#sign'), packet = $('.dispatch .packet')
-  const delivery = setupDelivery($)
+  const delivery = setupDelivery($, shield)
   const shade = (ctx, w, h, scale) => game.printShadow?.(ctx, w, h, scale, game.shadow())
   let verse = randomVerse()
   const refresh = writingDesk($('.table'), shade, () => verse)
@@ -120,7 +141,7 @@ export function stage(game) {
     refresh(true)
     updateNote()
     game.changed?.()
-  })
+  }, shield)
   const status = $('#status')
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
   let reduced = motion.matches
@@ -144,6 +165,7 @@ export function stage(game) {
     $('#share').onclick = null
     $('[download]').removeAttribute('href')
     $('#share-status').textContent = status.textContent = ''
+    shield()
     mode = main.dataset.mode = next
     clearTimeout(pause)
     $('.bench').hidden = next === 'preview'
@@ -210,7 +232,11 @@ export function stage(game) {
       if (elapsed < 0) return
       const folded = elapsed / duration
       draw(3 * (open ? folded : 1 - folded), null, pixels)
-    }, () => show(destination))
+    }, () => {
+      // Who has watched this sheet turn means what it has brought.
+      tapped = null
+      show(destination)
+    })
   }
   function still() {
     cancelAnimationFrame(frame)
@@ -255,9 +281,11 @@ export function stage(game) {
     const desk = $('.bench')
     desk.inert = true
     desk.animate([{ opacity: 0 }, { opacity: 1 }], { delay: 1020, duration: 240, fill: 'backwards' })
+    const faces = folding(main, drawn(letter()))
     try {
-      await folding(main, drawn(letter())).move($('#stationery').getBoundingClientRect(), folded, true)
+      await faces.move($('#stationery').getBoundingClientRect(), folded, true)
     } finally {
+      faces.drop(true)
       desk.inert = false
     }
   }
@@ -288,6 +316,9 @@ export function stage(game) {
   // large text that row would hide the letter, so it waits below it.
   const row = $('.note'), sticks = () => getComputedStyle(row).position === 'sticky'
   function keepClear() {
+    // Nor has it room for the line about the name, so its place says it.
+    const hint = $('#name-hint')
+    sign.placeholder = hint.scrollHeight > hint.clientHeight + 2 ? '名字选填' : '你的名字'
     row.style.position = $('#lines').hidden && row.offsetHeight > innerHeight * .55 ? 'static' : ''
     document.documentElement.style.scrollPaddingBottom = mode === 'note' && sticks() ? row.offsetHeight + 12 + 'px' : ''
   }
@@ -308,7 +339,7 @@ export function stage(game) {
   function updateSeal() {
     $('#name-hint').hidden = !!sign.value.trim()
     $('#inside-mark').hidden = !sign.value.trim()
-    impress(packet, sign.value, $('#stamp'), $('#inside-mark'))
+    impress(packet, { name: sign.value }, $('#stamp'), $('#inside-mark'))
     updateNote()
   }
   sign.oninput = () => {
@@ -333,12 +364,16 @@ export function stage(game) {
     if (visible) uncover()
   }
   field.addEventListener('focus', () => suggest(false))
-  $('#pick').onclick = () => suggest($('#lines').hidden)
+  $('#pick').onclick = () => {
+    suggest($('#lines').hidden)
+    shield()
+  }
   for (const line of $$('#lines button')) {
     line.onclick = () => {
       if (field.value && !window.confirm('用这句话替换现在的留言吗？')) return
       field.value = line.textContent
       suggest(false)
+      shield()
       written()
       field.focus()
     }
@@ -349,8 +384,10 @@ export function stage(game) {
   let sheet, print
   // A copy. The writer can go on changing the letter while its picture waits.
   const letter = () => JSON.parse(JSON.stringify({ ...game.letter(), text: field.value, name: sign.value.trim(), verse }))
+  // Which of its texts can be written in the brush face by now.
+  const inked = ({ text, name, verse }) => [text, name, verse.join('')].map(words => lettered(words))
   function drawn(data) {
-    const key = JSON.stringify([data, lettered(wordsOf(data))])
+    const key = JSON.stringify([data, inked(data)])
     if (sheet?.key !== key) sheet = { key, page: reprint(data) }
     return sheet.page
   }
@@ -363,14 +400,18 @@ export function stage(game) {
     mine.task = (async () => {
       // A device without the face can still print in its native serif font.
       await lettering(wordsOf(data), 3000)
-      const page = drawn(data)
-      const blob = await encodePrint(page, () => print === mine)
-      const image = new Image()
-      image.alt = giftDescription(data)
-      image.src = URL.createObjectURL(blob)
-      if (image.decode) await image.decode()
-      else await new Promise((resolve, reject) => { image.onload = resolve; image.onerror = reject })
-      return { data, page, blob, image }
+      for (;;) {
+        const ink = inked(data), page = drawn(data)
+        const blob = await encodePrint(page, () => print === mine)
+        const image = new Image()
+        image.alt = giftDescription(data)
+        image.src = URL.createObjectURL(blob)
+        if (image.decode) await image.decode()
+        else await new Promise((resolve, reject) => { image.onload = resolve; image.onerror = reject })
+        if (String(ink) === String(inked(data))) return { data: { ...data, brush: ink[1] }, page, blob, image }
+        // More of the handwriting has arrived just now. It gets into the letter.
+        URL.revokeObjectURL(image.src)
+      }
     })()
     // A failure is not kept. The next tap makes a new picture.
     mine.task.catch(() => { if (print === mine) print = null })
@@ -422,7 +463,7 @@ export function stage(game) {
 
   // First the seal signs the open sheet. It waits beside it while that folds,
   // and closes the folded letter with the same print.
-  async function seal({ name }, page) {
+  async function seal({ name, brush }, page) {
     const desk = $('.bench'), paper = $('#stationery'), sent = $('.dispatch')
     const note = $('.sealing-note'), [caption, skip] = note.children
     const folded = on => {
@@ -461,7 +502,7 @@ export function stage(game) {
     try {
       await new Promise(finished => {
         finishSeal = sealLetter({
-          main, name, places, finished,
+          main, name, brush, places, finished,
           step(phase, words) {
             main.dataset.sealing = phase
             caption.textContent = words
@@ -472,6 +513,7 @@ export function stage(game) {
             sheet.move(open, packet.getBoundingClientRect())
             return place(packet)
           },
+          crease: () => { sheet.show() },
           print: place => main.classList.add(place),
         })
         if (moved) desk.animate([{ transform: 'translateY(' + -moved + 'px)' }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.3,.04,.2,1)' })
@@ -497,6 +539,10 @@ export function stage(game) {
     try {
       const { data, page, blob, image } = await picture()
       if (id !== request) return
+      // From here on the open sheet and every copy of the seal look as they do
+      // in the picture. Handwriting that arrives later is for the next time.
+      if (!lettered(wordsOf(data))) refresh(true)
+      impress(packet, data, $('#stamp'), $('#inside-mark'))
       // The letter is complete, whatever becomes of its animation.
       if (!reduced && !document.hidden && main.animate) await seal(data, page).catch(() => {})
       if (id !== request) return
@@ -513,7 +559,7 @@ export function stage(game) {
         const tools = $('.preview')
         tools.animate?.([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }],
           { duration: 360, easing: 'ease-out' })
-        // The second tap of a double tap on 跳过动画 is not meant for them.
+        // Nor is a tap on 跳过动画 that comes too late meant for them.
         tools.style.pointerEvents = 'none'
         setTimeout(() => { tools.style.pointerEvents = '' }, 450)
       }

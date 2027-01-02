@@ -29,6 +29,8 @@ button, a {
 }
 :focus-visible { outline: 3px solid #146c63; outline-offset: 2px; }
 button:disabled { cursor: default; color: #918b81; }
+/* Nobody sees it. It takes the second tap of a double tap (shield). */
+.pane { position: fixed; z-index: 99; width: 96px; height: 96px; margin: -48px; }
 nav, .strip, .blades, .papers, .history { display: flex; align-items: center; }
 nav { max-width: 1080px; min-height: 56px; margin: auto; gap: 0 14px; font-size: .9rem; flex-wrap: wrap; }
 nav a:first-child { padding: 0; font-size: 1.06rem; font-weight: 700; }

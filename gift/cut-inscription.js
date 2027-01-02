@@ -2,7 +2,7 @@ import { parseVerse, validVerse, verses } from './cut-verses.js'
 
 // A single optional field, out of the way until someone wants to write
 // their own. Browsing and cancelling never touch the active sheet.
-export function inscriptionPicker(button, apply) {
+export function inscriptionPicker(button, apply, shield) {
   const picker = document.createElement('dialog')
   picker.id = 'verse-picker'
   picker.setAttribute('aria-labelledby', 'verse-title')
@@ -64,7 +64,9 @@ export function inscriptionPicker(button, apply) {
     own(false)
     showOptions()
     picker.showModal()
+    shield()
   }
+  picker.onclose = () => shield()
   find('#more-verses').onclick = () => {
     offset = (offset + 4) % verses.length
     showOptions()

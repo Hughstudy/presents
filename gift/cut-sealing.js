@@ -48,10 +48,12 @@ const names = { carve: '刻一方印', ink: '轻蘸朱泥', sign: '落款', fold
 // while that folds. Then it closes the letter. All of it takes as long as
 // folding and sealing did one after the other. A letter without a name stays
 // blank inside, and its plum blossom only closes it.
+//   brush           whether the letter has the name in the brush face
 //   places()        where the open and the folded letter lie on the page
 //   step(phase, words)   as each part begins. Tells where the folded letter lies, once it does
+//   crease()        just before the sheet folds
 //   print(place)    when the seal touches the paper: 'signed', then 'sealed'
-export function sealLetter({ main, name, places, step, print, finished }) {
+export function sealLetter({ main, name, brush, places, step, crease, print, finished }) {
   // Two small layers, the ink at rest and the seal that moves. Only the
   // second one is drawn again, and it is no larger than it has to be.
   const scene = document.createElement('div')
@@ -59,8 +61,12 @@ export function sealLetter({ main, name, places, step, print, finished }) {
   scene.setAttribute('aria-hidden', 'true')
   scene.innerHTML = '<canvas></canvas><canvas></canvas>'
   const [dish, seal] = scene.children, c = seal.getContext('2d')
-  const face = carve(name)
+  const face = carve(name, brush)
   const later = name ? 0 : -700, folds = 3300 + later, end = 5040 + later
+  // When the foot comes down on the paper, and lies on it for a moment.
+  const inside = 2820, outside = 4710 + later, lies = 130
+  const due = [...name ? [['signed', inside]] : [], ['sealed', outside]]
+  const parts = [['carve', 0], ['ink', 1650], ...name ? [['sign', 2560]] : [], ['fold', folds], ['close', 4410 + later]]
   const ratio = Math.min(2, devicePixelRatio || 1)
   function fit(canvas, w, h) {
     canvas.width = Math.ceil(w * ratio)
@@ -92,18 +98,18 @@ export function sealLetter({ main, name, places, step, print, finished }) {
     const seam = { x: closed.left + closed.width / 2, y: closed.top + closed.height * .53, size: closed.width * .164 }
     block = Math.max(124 * k, seam.size * 1.25)
     const press = (ms, { x, y, size }) => [
-      [ms - 120, x, y - 20 * k, size * 1.2, .8], [ms, x, y, size, 0], [ms + 60, x, y, size * .97, 0], [ms + 130, x, y, size, 0],
+      [ms - 120, x, y - 20 * k, size * 1.2, .8], [ms, x, y, size, 0], [ms + 60, x, y, size * .97, 0], [ms + lies, x, y, size, 0],
     ]
     way = [
       [0, middle.x, middle.y, 198 * k, .6], [1640, middle.x, middle.y, 198 * k, .6],
       [2060, ink.x, ink.y - 26 * k, 124 * k, .7], [2190, ink.x, ink.y, 106 * k, 0],
       ...name ? [
         [2290, ink.x, ink.y, 106 * k, 0], [2440, ink.x + 4, ink.y - 34 * k, 122 * k, .7],
-        ...press(2820, corner),
+        ...press(inside, corner),
         [3060, corner.x - 4, corner.y - 30 * k, 112 * k, .8], [3260, ink.x, ink.y - 26 * k, 112 * k, .6], [3360, ink.x, ink.y, 106 * k, 0],
       ] : [],
       [4290 + later, ink.x, ink.y, 106 * k, 0], [4410 + later, ink.x + 8, ink.y - 34 * k, 116 * k, .8],
-      ...press(4710 + later, seam),
+      ...press(outside, seam),
       [end, seam.x + 46, seam.y - 40, seam.size * 1.25, 1],
     ]
   }
@@ -114,19 +120,15 @@ export function sealLetter({ main, name, places, step, print, finished }) {
     return a.slice(1).map((v, n) => v + (b[n + 1] - v) * t)
   }
 
-  let phase
-  const printed = {}
-  function touch(place) {
-    if (!printed[place]) print(place)
-    printed[place] = true
-  }
+  let creased
   function paint(ms) {
-    const now = ms < 1650 ? 'carve' : ms < (name ? 2560 : folds) ? 'ink' : ms < folds ? 'sign' : ms < 4410 + later ? 'fold' : 'close'
-    if (phase !== now) {
+    // Every part begins, even one of which a slow phone shows nothing.
+    while (parts.length && ms >= parts[0][1]) {
+      const [phase] = parts.shift(), closed = step(phase, names[phase])
       // The scroll bar of a wide screen may have gone with the open sheet.
-      const closed = step(phase = now, names[now])
       if (closed) aim(closed)
     }
+    if (!creased && ms > folds - 140 && ms < folds) creased = crease() ?? true
     const shown = progress(ms, 1570, 1950) - progress(ms, 4480 + later, 4800 + later)
     dish.style.opacity = shown
     dish.style.transform = 'translate3d(' + (ink.x - 110 * k) + 'px,' + (ink.y - 110 * k + 14 * k * (1 - shown)) + 'px,0)'
@@ -156,8 +158,7 @@ export function sealLetter({ main, name, places, step, print, finished }) {
     }
     c.restore()
     // A print only exists once the foot has touched the paper.
-    if (name && ms >= 2815) touch('signed')
-    if (ms >= 4705 + later) touch('sealed')
+    if (due.length && ms >= due[0][1] - 5) print(due.shift()[0])
   }
   let frame, start
   function stop() {
@@ -168,9 +169,12 @@ export function sealLetter({ main, name, places, step, print, finished }) {
   }
   function tick(time) {
     start ??= time
+    // A slow phone may miss the moment when the foot lies on the paper. Then
+    // its next picture shows that, and the one after it catches up.
+    const ms = Math.min(time - start, due.length ? due[0][1] + lies : end)
     try {
-      if (time - start >= end) return stop()
-      paint(time - start)
+      if (ms === end) return stop()
+      paint(ms)
       frame = requestAnimationFrame(tick)
     } catch {
       // No fault of the animation may keep the letter from being sent.

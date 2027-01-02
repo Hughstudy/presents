@@ -10,7 +10,7 @@ const inset = 28, messageTop = 632, leading = 48
 const device = '"Kaiti SC", STKaiti, KaiTi, "Songti SC", serif'
 // Each text is drawn in one face. Brush lettering with gaps in it looks
 // worse than the device's own.
-const hand = words => (lettered(words) ? 'Ink, ' : '') + device
+const hand = (words, brush = lettered(words)) => (brush ? 'Ink, ' : '') + device
 
 function inscription(c, verse) {
   c.textAlign = 'center'
@@ -31,7 +31,7 @@ function inscription(c, verse) {
 
 // Centre a name in the impression. Three-character names read down the
 // right column first. Longer signatures wrap without adding or losing text.
-export function impression(c, name, cutOut = false) {
+export function impression(c, name, brush, cutOut = false) {
   const chars = clusters(name)
   const rim = new Path2D('M-35 -41L35 -40Q41 -40 41 -35L40 35Q40 41 34 41L-36 40Q-41 40 -41 35L-40 -35Q-40 -41 -35 -41Z')
   c.save()
@@ -46,7 +46,7 @@ export function impression(c, name, cutOut = false) {
   c.textAlign = 'center'
   c.textBaseline = 'middle'
   c.fillStyle = '#fff9e9'
-  const family = hand(name)
+  const family = hand(name, brush)
   function write(text, x, y, size, maxWidth) {
     c.font = size + 'px ' + family
     c.fillText(text, x, y, maxWidth)
@@ -221,7 +221,8 @@ export function writingDesk(table, shade, getVerse) {
       const words = visible + getVerse().join('')
       if (words !== awaited && !lettered(words)) {
         awaited = words
-        lettering(words).then(() => refresh(true))
+        // Nothing changes on a sheet that is just being sealed.
+        lettering(words).then(() => { if (!table.closest('[data-sealing]')) refresh(true) })
       }
     }
     const scrolled = field.scrollTop

@@ -175,6 +175,87 @@ test('a letter can be sealed while the lettering is stalled', async ({ page }) =
   expect([...fonts][0]).not.toMatch(/\b(Ink|Brush)\b/)
 })
 
+test('handwriting that arrives during a sealing changes nothing until the letter is opened again', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  const release = await hold(page, lettering)
+  // Every text that is drawn, whether carved, stamped, printed or on the open sheet.
+  await page.addInitScript(() => {
+    const drawn: string[][] = [], write = CanvasRenderingContext2D.prototype.fillText
+    Reflect.set(window, 'drawn', drawn)
+    CanvasRenderingContext2D.prototype.fillText = function (words, ...place) {
+      drawn.push([words, this.font])
+      write.call(this, words, ...place)
+    }
+  })
+  // The verse is one of those that the small face of the site has.
+  const brushed = () => page.evaluate(() => (Reflect.get(window, 'drawn') as string[][])
+    .filter(([, font]) => /\bInk\b/.test(font) && !/Brush/.test(font)).map(([words]) => words).join(''))
+  const print = (selector: string) => page.locator(selector).evaluate((c: HTMLCanvasElement) => c.toDataURL())
+  const main = page.locator('main'), seal = '.dispatch .seal-print'
+  await page.goto('./')
+  await page.getByRole('button', { name: '就这一张' }).click()
+  await page.locator('.writing textarea').fill(text)
+  await page.locator('#sign').fill('陈颖')
+  const before = await print(seal)
+  await page.locator('#make').click()
+  await expect(main).toHaveAttribute('data-sealing', 'carve', { timeout: 8000 })
+  await release()
+  await faceArrived(page)
+  // The handwriting is there before the seal has touched anything.
+  await expect(main).not.toHaveClass(/signed/)
+  await expect(main).toHaveClass(/signed/)
+  const inside = await print('#inside-mark')
+  await expect(main).toHaveAttribute('data-mode', 'preview')
+  await expect(page.locator('#copy-letter')).toBeVisible({ timeout: 8000 })
+  expect(await brushed()).toBe('')
+  expect(await print(seal)).toBe(before)
+  expect(await print('#inside-mark')).toBe(inside)
+  // Nor does a trial show another seal than the letter in it.
+  await page.locator('#try-letter').click()
+  expect(await print('#letter-preview .seal-print')).toBe(before)
+  await page.keyboard.press('Escape')
+  await page.locator('#edit').click()
+  await expect(page.locator('.paper-fold')).toHaveCount(0)
+  expect(await print(seal)).not.toBe(before)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.locator('#make').click()
+  await expect(main).toHaveAttribute('data-mode', 'preview')
+  expect([...await fontsOf(page, text)][0]).toMatch(/\bInk\b/)
+})
+
+test('handwriting that arrives while the picture is packed gets into the letter', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const release = await hold(page, lettering)
+  // The first picture takes until the handwriting is there.
+  await page.addInitScript(() => {
+    const encode = HTMLCanvasElement.prototype.toBlob
+    let first = true
+    HTMLCanvasElement.prototype.toBlob = function (done, ...rest) {
+      const mine = first
+      first = false
+      if (mine) Reflect.set(window, 'packing', true)
+      encode.call(this, blob => {
+        const go = () => !mine || Reflect.get(window, 'go') ? done(blob) : setTimeout(go, 20)
+        go()
+      }, ...rest)
+    }
+  })
+  await page.goto('./')
+  await page.getByRole('button', { name: '就这一张' }).click()
+  await page.locator('.writing textarea').fill(text)
+  await page.locator('#sign').fill('陈颖')
+  await page.locator('#make').click()
+  await page.waitForFunction(() => Reflect.get(window, 'packing'), null, { timeout: 8000 })
+  expect([...await fontsOf(page, text)][0]).not.toMatch(/\bInk\b/)
+  await release()
+  await faceArrived(page)
+  await page.evaluate(() => Reflect.set(window, 'go', true))
+  await expect(page.locator('main')).toHaveAttribute('data-mode', 'preview', { timeout: 8000 })
+  expect([...await fontsOf(page, text)][0]).toMatch(/\bInk\b/)
+  await expect(page.locator('#print img')).toHaveCount(1)
+  expect(await page.locator('#print img').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1200)
+})
+
 // The picture itself, not only its description.
 const pixels = (image: Locator) => image.evaluate(async (img: HTMLImageElement) => {
   await img.decode()

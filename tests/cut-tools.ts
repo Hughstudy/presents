@@ -1,4 +1,5 @@
-import type { Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
+import { randomBloom } from '../gift/cut-bloom.js'
 import { place } from '../gift/cut-sheet.js'
 import order from '../gift/ink.js'
 
@@ -6,6 +7,20 @@ import order from '../gift/ink.js'
 // it needs nothing more, even for a character never used before.
 export const faceArrived = (page: Page) => page.waitForFunction(all =>
   Array.from(document.fonts).filter(face => /Ink/.test(face.family)).length === all, order.length)
+
+// A whole letter, and the opened flower in the window with this letter already
+// written for it.
+export const letter = {
+  kind: 'free', paper: 0, shadow: 0, steps: [{ cuts: randomBloom(undefined, () => .37), keep: 0 }],
+  text: '外婆，今年不能回家过年了。\n等天暖一点我就回来看你。', name: '小满', verse: ['灯火照归路', '春风到我家'],
+}
+export async function flower(page: Page, { shadow = 0, signature = letter.name } = {}) {
+  const { paper, steps, text, verse } = letter
+  await page.addInitScript(draft => localStorage.setItem('suisui:cut-free:v1', draft),
+    JSON.stringify({ v: 1, paper, shadow, open: true, verse, text, name: signature, steps }))
+  await page.goto('./#cut-free')
+  await expect(page.locator('#write')).toBeVisible()
+}
 
 // True distances between outlines, for checks that must not share the grid
 // of the code they check.

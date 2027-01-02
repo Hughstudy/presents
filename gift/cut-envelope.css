@@ -55,17 +55,16 @@
   position: fixed; z-index: 10; top: 0; left: 0; transform-origin: 0 0; pointer-events: none; perspective: 1250px;
   opacity: 0; will-change: transform, opacity;
 }
-.paper-fold > div {
-  position: absolute; width: 100%; height: 100%; transform-style: preserve-3d;
-  box-shadow: 0 5px 16px #6e492b33;
-}
+.paper-fold > div { position: absolute; width: 100%; height: 100%; transform-style: preserve-3d; }
 .paper-fold > div:nth-child(2) { top: 100%; transform-origin: 50% 0; }
 .paper-fold > div:last-child { bottom: 100%; transform-origin: 50% 100%; }
+/* Each side has its own shadow, so that it still falls down after the turn. */
 .paper-fold canvas, .paper-fold > div::after {
-  position: absolute; inset: 0; backface-visibility: hidden;
+  position: absolute; inset: 0; backface-visibility: hidden; box-shadow: 0 5px 16px #6e492b33;
 }
+/* The back reaches over the crease, where a line of the letter may be cut. */
 .paper-fold > div::after {
-  content: ''; transform: rotateX(180deg);
+  content: ''; inset: -1px 0; transform: rotateX(180deg);
   background: url('./art/fibers.svg'), linear-gradient(#ecdec5, #fff9ed 9%, #f6e9d2);
 }
 .paper-fold > div:last-child::after { background: url('./art/fibers.svg'), linear-gradient(#fffaf0, #f9f0df 94%, #eddfc7); }

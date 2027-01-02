@@ -10,8 +10,9 @@ main[data-mode=note] .bench .table {
 }
 [data-mode=note] .table::before, [data-mode=note] #window { display: none; }
 #stationery { height: auto; pointer-events: none; }
+/* The flower lies on the sheet, also while that comes up below it. */
 [data-mode=note] .table > canvas:not([id]) {
-  position: absolute; width: calc(var(--flower-size) * var(--u)); height: auto;
+  position: absolute; z-index: 1; width: calc(var(--flower-size) * var(--u)); height: auto;
   top: calc(var(--flower-y) * var(--u)); left: calc(50% - var(--flower-size) * var(--u) / 2);
   pointer-events: none;
 }

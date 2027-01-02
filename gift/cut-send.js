@@ -29,11 +29,15 @@ export const dispatch = `<section class="dispatch" hidden>
   <button id="close-letter">返回</button><div class="mail"></div>
 </dialog>`
 
-export function setupDelivery($) {
+export function setupDelivery($, shield) {
   const dialog = $('#letter-preview'), host = $('#letter-preview .mail')
   const copy = $('#copy-letter'), status = $('#copy-status'), manual = $('#letter-address')
   $('#close-letter').onclick = () => dialog.close()
-  dialog.onclose = () => host.replaceChildren()
+  $('#picture-view summary').onclick = () => shield()
+  dialog.onclose = () => {
+    host.replaceChildren()
+    shield()
+  }
   let link, attempt = 0
   const selected = text => document.activeElement === manual && manual.value === text &&
     manual.selectionStart === 0 && manual.selectionEnd === text.length
@@ -92,8 +96,9 @@ export function setupDelivery($) {
         $('#mail-actions').hidden = false
         $('#link-hint').textContent = '链接含完整留言，拿到链接的人都能拆开。'
         $('#try-letter').onclick = () => {
-          receive(host, data.name, () => image, true)
+          receive(host, data, () => image, true)
           dialog.showModal()
+          shield()
           host.querySelector('.paper-seal').focus({ preventScroll: true })
         }
       } catch (error) {

@@ -2,13 +2,13 @@ import { impression } from './cut-print.js'
 
 // Trace the actual incised portions of this name, including the plum blossom
 // used for an unsigned letter. A stamp is cut in reverse.
-export function carve(name) {
+export function carve(name, brush) {
   const mask = document.createElement('canvas')
   mask.width = mask.height = 360
   const m = mask.getContext('2d')
   m.translate(180, 180)
   m.scale(-4, 4)
-  impression(m, name, true)
+  impression(m, name, brush, true)
   m.globalCompositeOperation = 'source-out'
   m.fillStyle = '#815331'
   m.fillRect(-35, -35, 70, 70)
@@ -86,7 +86,8 @@ export function carve(name) {
         if (t < 1) break
       }
       c.clip()
-    }
+    // The chisel lifts off where it made the last cut.
+    } else if (route.length) tip = route[route.length - 1]
     c.shadowColor = '#ffe1a3'
     c.shadowOffsetY = 1.6
     c.shadowOffsetX = 1
