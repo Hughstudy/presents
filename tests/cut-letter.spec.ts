@@ -295,6 +295,8 @@ test('a broken letter link has no seal to tear or picture to download', async ({
   await expect(page.getByText('这封信没有装完整')).toBeVisible()
   await expect(page.locator('.paper-seal, img.letter-gift, a[download]')).toHaveCount(0)
   expect(await page.evaluate(() => localStorage.length)).toBe(0)
+  await page.getByRole('link', { name: '看看窗花' }).click()
+  await expect(page.locator('.home-scene')).toBeVisible()
 })
 
 test('the signing preview stays beside the name and the paper stays blank until stamping', async ({ page }) => {

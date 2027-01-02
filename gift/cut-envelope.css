@@ -116,6 +116,7 @@ body:has(#letter-preview[open]) { overflow: hidden; }
 .open-letter :is(button,a) { font: inherit; color: #733e27; }
 .open-letter a[download] { color: #9a2615; }
 .mail-error h1 { font: 29px Brush, KaiTi, serif; margin-bottom: 14px; }
+.mail-error a { margin-top: 16px; color: #9a2615; text-decoration: underline 1px; text-underline-offset: .4em; }
 @media (max-height: 540px) and (min-width: 550px) {
   .open-letter { display: flex; align-items: center; gap: 6vw; }
   .letter-gift { max-height: calc(100svh - 42px); }

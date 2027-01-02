@@ -1,5 +1,3 @@
-import './paper.css'
-
 // The former standalone gallery now opens the same calendar list.
 if (location.hash === '#little') {
   history.replaceState({ showLetters: true }, '', location.pathname)
@@ -23,27 +21,19 @@ window.addEventListener('hashchange', (event) => {
     location.reload()
   }
 })
-// A weak connection or a new release can lose a file on the way. Say so and
-// offer another try, instead of leaving the page blank.
-function lost(error) {
-  console.error(error)
-  const note = document.querySelector('.on-its-way')
-  if (!note) return
-  note.classList.add('lost')
-  note.querySelector('p').textContent = '网络不稳，页面没能打开。'
-}
+// onItsWay() is in index.html.
 if (location.hash.startsWith('#cut-letter=')) {
-  import('./cut-receive.js').catch(lost)
+  onItsWay(import('./cut-receive.js'))
 } else if (location.hash === '#cut-free') {
-  import('./cut-free.js').catch(lost)
+  onItsWay(import('./cut-free.js'))
 } else if (cut) {
-  import('./cut.js').catch(lost)
+  onItsWay(import('./cut.js'))
 } else if (fold) {
-  import('./fold.js').catch(lost)
+  onItsWay(import('./fold.js'))
 } else if (gift) {
   // The letter app sets the title itself: the sender's name on a received letter.
   document.getElementById('root').id = 'app'
-  import('./app.js').catch(lost)
+  onItsWay(import('./app.js'))
 } else {
-  import('../src/main.tsx').catch(lost)
+  onItsWay(import('../src/main.tsx'))
 }

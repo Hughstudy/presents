@@ -98,7 +98,7 @@ The fragment is limited to 4,096 characters including the `#`. Free-mode letters
 
 ### Slow connections
 
-[A script](../scripts/font.mjs) turns the brush font into 30 small files. It also draws the same outlines with fewer points, which halves the font from 2.7 to 1.3 MB. No outline moves by more than 0.4 % of the character's height, a quarter of a pixel in the finished picture.
+[A script](../scripts/font.mjs) turns the brush font into 30 small files. It also draws the same outlines with fewer points, which halves the font from 2.7 to 1.3 MB. No outline moves by more than 0.5 % of the character's size, a third of a pixel in the finished picture. Only 40 loose specks are gone, each smaller than one such pixel.
 
 **The requests say nothing about the words.** Every phone fetches the same files in the same order, whatever a letter says. [The loader](../gift/cut-ink.js) does this, never the style sheet, so neither typing nor opening a letter can start a request.
 
@@ -107,7 +107,8 @@ The order decides how long a letter waits. Characters for family, food, home and
 - The reader's letter is drawn while its envelope still lies there. If it is not ready when the strip is torn, the hint says 「信在路上，马上就到」.
 - Nobody waits for the font without an end: 4 seconds after a tear, 3 seconds at 「盖印封信」. After that the whole text uses the system font, never a mix of both. If the files arrive later, the next opening shows them.
 - A file that gets lost is asked for again when the connection returns. Once all have arrived, writing works offline.
-- [The start page](../index.html) says 「正在打开，请稍等…」 after 1.5 seconds and offers 「再试一次」 after 8 seconds, or at once when a file is lost. Trying again keeps the letter in the address.
+- [The start page](../index.html) says 「正在打开，请稍等…」 after 1.5 seconds and offers 「再试一次」 after 8 seconds, or at once when a file is lost. Trying again keeps the letter in the address, and the flower and couplet that were chosen on the first page.
+- If the phone cannot draw a letter, the envelope closes again with 「信没能展开，请再拆一次」. Only an incomplete link blames the link. What a chat adds to the end of a link does no harm.
 
 Run `node scripts/font.mjs` after changing a couplet, a suggested line or a label in brush lettering. It takes about half a minute.
 

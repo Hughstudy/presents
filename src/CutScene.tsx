@@ -11,7 +11,7 @@ type Enter = () => Promise<void>
 async function approach(sheet: HTMLCanvasElement, cuts: number[][], verse: string[], enter: Enter) {
   const keep = cuts.length > 0
   const instant = () => {
-    carryBloom(cuts, 0, verse)
+    carryBloom(cuts, verse)
     return enter()
   }
   if (matchMedia('(prefers-reduced-motion: reduce)').matches || !sheet.animate) return instant()
@@ -47,7 +47,7 @@ async function approach(sheet: HTMLCanvasElement, cuts: number[][], verse: strin
     ], rise).finished
     if (!sheet.isConnected) return
     const settle = { duration: 410, easing: 'cubic-bezier(.35,0,.17,1)', fill: 'forwards' } as const
-    carryBloom(cuts, settle.duration, verse)
+    carryBloom(cuts, verse, settle.duration)
     await enter()
     target = document.querySelector('.table > canvas:not([id])')
     if (!target || document.hidden || document.querySelector('#root.reduced')) return

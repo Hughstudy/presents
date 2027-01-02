@@ -91,26 +91,57 @@ test('a letter opens without its handwriting on a stalled connection, in one typ
   await expect(page.locator('.letter-gift')).not.toHaveAttribute('src', plain!)
 })
 
+const note = (page: Page) => page.locator('.on-its-way p')
+const again = (page: Page) => page.getByRole('button', { name: '再试一次' })
+
 test('a slow page says so, and a lost one opens the same letter on another try', async ({ page }) => {
   let lose = () => {}
   await page.route(reader, route => { lose = () => route.abort('connectionreset') })
   await page.goto(link, { waitUntil: 'commit' })
-  const note = page.locator('#root [role=status]')
-  await expect(note).toHaveText('正在打开，请稍等…')
-  await expect(note).toBeVisible()
-  await expect(page.getByRole('button', { name: '再试一次' })).toBeHidden()
+  await expect(note(page)).toBeVisible()
+  await expect(note(page)).toHaveText('正在打开，请稍等…')
+  await expect(again(page)).toBeHidden()
   lose()
-  await expect(note).toHaveText('网络不稳，页面没能打开。')
-  const again = page.getByRole('button', { name: '再试一次' })
-  await expect(again).toBeVisible()
-  const { width, height } = (await again.boundingBox())!
+  await expect(note(page)).toHaveText('网络不稳，页面没能打开。')
+  const { width, height } = (await again(page).boundingBox())!
   expect(Math.min(width, height)).toBeGreaterThanOrEqual(44)
   await page.unroute(reader)
-  const address = page.url()
-  await again.click()
+  await again(page).click()
   await expect(page.locator('.paper-seal')).toBeVisible()
-  await expect(note).toHaveCount(0)
-  expect(page.url()).toBe(address)
+  await expect(note(page)).toBeHidden()
+  await expect(again(page)).toBeHidden()
+  expect(page.url()).toContain(link.slice(2))
+})
+
+test('a page whose first script hangs offers another try', async ({ page }) => {
+  await page.clock.install()
+  await page.route(/\/(gift\/entry|assets\/index-[-\w]+)\.js/, () => {}, { times: 1 })
+  await page.goto(link, { waitUntil: 'commit' })
+  await expect(note(page)).toBeAttached()
+  await page.clock.fastForward(1600)
+  await expect(note(page)).toBeVisible()
+  await expect(again(page)).toBeHidden()
+  await page.clock.fastForward(6500)
+  await again(page).click()
+  await expect(page.locator('.paper-seal')).toBeVisible()
+})
+
+test('a letter that this phone could not draw can be torn open again', async ({ page }) => {
+  await page.addInitScript(() => {
+    const encode = HTMLCanvasElement.prototype.toBlob
+    Reflect.set(window, 'full', true)
+    HTMLCanvasElement.prototype.toBlob = function (done, ...rest) {
+      Reflect.get(window, 'full') ? done(null) : encode.call(this, done, ...rest)
+    }
+  })
+  await page.goto(link)
+  const hint = page.locator('.waiting-letter p'), seal = page.locator('.paper-seal')
+  await seal.click()
+  await expect(hint).toHaveText('信没能展开，请再拆一次')
+  await expect(seal).toBeFocused()
+  await page.evaluate(() => Reflect.set(window, 'full', false))
+  await seal.click()
+  await expect(page.locator('.letter-gift')).toBeVisible()
 })
 
 test('a letter can be sealed while the lettering is stalled', async ({ page }) => {

@@ -96,9 +96,10 @@ function unpack(bytes) {
 }
 
 export function decodeLetter(hash) {
-  if (typeof hash !== 'string' || hash.length > maxHash || !hash.startsWith(prefix)) return null
-  const value = hash.slice(prefix.length)
-  if (!/^[A-Za-z0-9_-]+$/.test(value)) return null
+  // A chat can add something to the end of a link, such as a full stop or '&from=...'.
+  const link = /^#cut-letter=[\w-]+/.exec(hash)?.[0]
+  if (!link || link.length > maxHash) return null
+  const value = link.slice(prefix.length)
   try {
     const bytes = Uint8Array.from(atob(value.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0))
     const { pattern, at } = unpack(bytes)
@@ -106,7 +107,7 @@ export function decodeLetter(hash) {
     check(Array.isArray(words) && words.length === 3)
     const letter = { ...pattern, text: words[0], name: words[1], verse: words[2] }
     // Reuse all the writer's bounds and reject ambiguous or padded encodings.
-    return encodeLetter(letter) === hash ? letter : null
+    return encodeLetter(letter) === link ? letter : null
   } catch {
     return null
   }

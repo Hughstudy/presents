@@ -118,6 +118,22 @@ test('choosing the displayed flower goes straight to a note and the maker can st
   expect(edited.replaceAll('0', '').length).toBeLessThan(chosen.replaceAll('0', '').length)
 })
 
+test('a desk that got lost on the way brings the same flower on another try', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.goto('./')
+  const chosen = await pattern(flower(page))
+  const verse = (await home(page).locator('.xuan-paper h1 span').allTextContents()).join('，')
+  const desk = /\/cut-free[-\w]*\.js/
+  await page.route(desk, route => route.abort('connectionreset'))
+  await choose(page).click()
+  await expect(page.getByText('网络不稳，页面没能打开。')).toBeVisible()
+  await expect(page.locator('.paper-flight canvas')).toBeVisible()
+  await page.unroute(desk)
+  await page.getByRole('button', { name: '再试一次' }).click()
+  await expect(page.locator('.writing #edit-verse')).toHaveAttribute('data-verse', verse)
+  expect(await pattern(sheet(page))).toBe(chosen)
+})
+
 test.describe('with reduced motion', () => {
   test.use({ reducedMotion: 'reduce' })
 

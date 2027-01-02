@@ -87,7 +87,7 @@ export async function foldSheet(host, page, bounds, target, opening = false) {
   }
 }
 
-export const broken = '<div class="mail-error"><h1>这封信没有装完整</h1><p>请让寄信人再发一次完整链接。</p></div>'
+export const broken = '<div class="mail-error"><h1>这封信没有装完整</h1><p>请让寄信人再发一次完整链接。</p><a href="#">看看窗花</a></div>'
 
 // A sender's trial opening borrows the existing PNG. The reader's is drawn
 // once, and may still be on its way when the strip is torn.
@@ -177,7 +177,11 @@ export function receive(host, name, getImage, trial = false) {
         wait.remove()
         if (result.isConnected) result.focus({ preventScroll: true })
       } catch {
-        if (wait.isConnected) host.innerHTML = broken
+        // The letter is complete, but this phone could not draw it just now.
+        if (!wait.isConnected) return
+        close()
+        host.querySelector('.paper-seal').focus()
+        host.querySelector('p').textContent = '信没能展开，请再拆一次'
       }
     }
   }
