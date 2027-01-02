@@ -1,4 +1,10 @@
+import type { Page } from '@playwright/test'
 import { place } from '../gift/cut-sheet.js'
+
+// The desk fetches the brush face in pieces while there is a connection.
+// From then on it needs nothing more, even for a character never used before.
+export const faceArrived = (page: Page) => page.waitForFunction(() =>
+  Array.from(document.fonts).filter(face => /Ink/.test(face.family)).every(face => face.status === 'loaded'))
 
 // True distances between outlines, for checks that must not share the grid
 // of the code they check.

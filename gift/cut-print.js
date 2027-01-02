@@ -1,4 +1,5 @@
 import { clusters, wrap } from '../mini/fold/layout.js'
+import { lettered, lettering } from './cut-ink.js'
 
 // Editor and PNG use the same 500-unit page. Only the lower edge moves.
 const width = 420, margin = 40, w = width + margin * 2
@@ -195,7 +196,7 @@ export function writingDesk(table, shade, getVerse) {
     else window.addEventListener('resize', resize)
     resize()
   }
-  let lastHeight, lastGreeting
+  let lastHeight, lastGreeting, awaited
   function refresh(force = false) {
     // Keep an invalid paste fully editable in the native, scrollable field.
     // Bound the sheet size even when the pasted message is many pages long.
@@ -209,6 +210,11 @@ export function writingDesk(table, shade, getVerse) {
       if (visible) greeting(c, layout)
       lastHeight = layout.height
       lastGreeting = visible
+      const words = visible + getVerse().join('')
+      if (words !== awaited && !lettered(words)) {
+        awaited = words
+        lettering(words).then(() => refresh(true))
+      }
     }
     set('message-lines', layout.lines.length)
     field.style.textAlign = layout.center ? 'center' : 'left'

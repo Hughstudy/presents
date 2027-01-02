@@ -1,4 +1,5 @@
 import './cut-envelope.css'
+import { lettered, lettering } from './cut-ink.js'
 import { impression } from './cut-print.js'
 
 // The writer and the reader see the same folded sheet. Only the reader can
@@ -14,7 +15,14 @@ export function packet(reader = false) {
 
 // A single name seal supplies both sides of the paper seam and the
 // preview beside the writer's name. The letter uses the same drawing.
+const signed = new WeakMap()
 export function impress(packet, name) {
+  signed.set(packet, name)
+  stamp(packet, name)
+  // Print it again when its characters arrive, unless it has changed.
+  if (!lettered(name)) lettering(name).then(() => { if (signed.get(packet) === name) stamp(packet, name) })
+}
+function stamp(packet, name) {
   const canvas = packet.querySelector('.seal-print')
   const c = canvas.getContext('2d')
   const scale = canvas.width / 100
@@ -81,21 +89,19 @@ export async function foldSheet(host, page, bounds, target, opening = false) {
 
 export const broken = '<div class="mail-error"><h1>这封信没有装完整</h1><p>请让寄信人再发一次完整链接。</p></div>'
 
-// A sender's trial opening borrows the existing PNG. The reader constructs
-// theirs only after opening, and releases it when the letter is closed.
+// A sender's trial opening borrows the existing PNG. The reader's is drawn
+// once, and may still be on its way when the strip is torn.
 export function receive(host, name, getImage, trial = false) {
   const motion = () => !host.closest('.reduced') && !!host.animate &&
     !matchMedia('(prefers-reduced-motion: reduce)').matches
   function close() {
     host.innerHTML = `<div class="waiting-letter">
       ${packet(true)}
-      <p>向右撕开，或轻点封条</p>
+      <p aria-live="polite">向右撕开，或轻点封条</p>
     </div>`
     const wait = host.firstElementChild
     const envelope = wait.querySelector('.packet'), seal = wait.querySelector('button')
-    const paint = () => { if (wait.isConnected) impress(envelope, name) }
-    paint()
-    document.fonts?.ready.then(paint)
+    impress(envelope, name)
     let drag, pulled = false, opening = false
     const pull = amount => envelope.style.setProperty('--pull', amount)
     seal.onpointerdown = event => {
@@ -128,8 +134,13 @@ export function receive(host, name, getImage, trial = false) {
       seal.disabled = true
       envelope.classList.add('torn')
       pull(1)
+      const late = setTimeout(() => {
+        const hint = wait.querySelector('p')
+        hint.textContent = '网有点慢，信马上就到'
+        hint.className = 'late'
+      }, 700)
       try {
-        const picture = await getImage()
+        const picture = await Promise.resolve(getImage()).finally(() => clearTimeout(late))
         const img = new Image()
         img.className = 'letter-gift'
         img.alt = picture.alt
@@ -149,7 +160,6 @@ export function receive(host, name, getImage, trial = false) {
         const save = result.querySelector('[download]')
         if (save) save.href = img.src
         result.querySelector('button').onclick = () => {
-          if (!trial) URL.revokeObjectURL(img.src)
           close()
           host.querySelector('.paper-seal').focus()
         }

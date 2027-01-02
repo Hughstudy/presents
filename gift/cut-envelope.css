@@ -100,6 +100,12 @@ body:has(#letter-preview[open]) { overflow: hidden; }
   content: ''; display: block; width: 48px; height: 6px; margin: 9px auto 0;
   background: #98402c; clip-path: polygon(0 70%, 88% 70%, 80% 0, 100% 100%, 0 100%);
 }
+/* Torn, but the sheet is still on its way. */
+.waiting-letter .late::after { clip-path: inset(70% 0 0); animation: on-its-way .9s ease-in-out infinite alternate; }
+@keyframes on-its-way { from { transform: scaleX(.3); opacity: .35; } }
+@media (prefers-reduced-motion: reduce) {
+  .waiting-letter .late::after { animation: none; }
+}
 .open-letter { outline: 0; }
 .letter-gift {
   display: block; margin: auto; width: auto; height: auto;

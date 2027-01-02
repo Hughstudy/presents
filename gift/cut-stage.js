@@ -2,6 +2,7 @@
 // picture. Both ways of cutting share it and bring their own paper and tools.
 import './cut.css'
 import './cut-note.css'
+import { lettered, lettering, wholeFace } from './cut-ink.js'
 import { encodePrint, printGift, writingDesk } from './cut-print.js'
 import { dispatch, setupDelivery } from './cut-send.js'
 import { sealLetter } from './cut-sealing.js'
@@ -149,6 +150,8 @@ export function stage(game) {
     } else if (next === 'sign') {
       updateSeal()
     }
+    // Fetch the rest of the lettering once the opening animation is over.
+    if (next !== 'turn') wholeFace()
     if (game.changed) game.changed()
     window.scrollTo(0, 0)
     main.focus({ preventScroll: true })
@@ -232,7 +235,7 @@ export function stage(game) {
     desk.inert = true
     desk.animate([{ opacity: 0 }, { opacity: 1 }], { delay: 1020, duration: 240, fill: 'backwards' })
     try {
-      await foldSheet(main, poster(''), $('#stationery').getBoundingClientRect(), folded, true)
+      await foldSheet(main, unsigned(), $('#stationery').getBoundingClientRect(), folded, true)
     } finally {
       desk.inert = false
     }
@@ -254,6 +257,7 @@ export function stage(game) {
     $('#validation').textContent = field.value && error
     field.setAttribute('aria-invalid', String(Boolean(field.value && error)))
     $('#fold-letter').disabled = !!error
+    prepare()
   }
   function written() {
     updateNote()
@@ -266,6 +270,7 @@ export function stage(game) {
     $('#press-seal').disabled = $('#make').disabled = false
     $('#make').textContent = '盖印封信'
     impress(packet, sign.value)
+    prepare()
   }
   sign.oninput = () => {
     updateSeal()
@@ -290,25 +295,60 @@ export function stage(game) {
     }
   }
 
-  // Start loading the local calligraphy while the editor is still online.
-  // A device without the face can still print in its native serif font.
-  const lettering = Promise.allSettled([
-    document.fonts?.load('35px Brush', verses[0].join('')),
-    document.fonts?.load('28px Ink', '祝福A'),
-  ]).then(() => {
-    if (mode === 'note') refresh(true)
-    if (mode === 'sign') impress(packet, sign.value)
-  })
   function poster(name) {
     return printGift(field.value, name, verse, shade,
       c => game.draw(c, grain && c.createPattern(grain, 'repeat'), 3))
+  }
+  // Both the sheet that folds and the finished picture take a moment to
+  // draw. They are made in a pause, so that a tap starts its animation at once.
+  let sheet, print, pause
+  const words = () => field.value + sign.value + verse.join('')
+  function unsigned() {
+    const key = JSON.stringify([field.value, verse, game.letter(), lettered(field.value + verse.join(''))])
+    if (sheet?.key !== key) sheet = { key, page: poster('') }
+    return sheet.page
+  }
+  function picture() {
+    const data = { ...game.letter(), text: field.value, name: sign.value.trim(), verse }
+    const key = JSON.stringify(data)
+    if (print?.key === key) return print.task
+    drop()
+    const mine = print = { key }
+    mine.task = (async () => {
+      // A device without the face can still print in its native serif font.
+      await lettering(words(), 3000)
+      const blob = await encodePrint(poster(data.name), () => print === mine)
+      const image = new Image()
+      image.alt = giftDescription(data)
+      image.src = URL.createObjectURL(blob)
+      if (image.decode) await image.decode()
+      else await new Promise((resolve, reject) => { image.onload = resolve; image.onerror = reject })
+      return { data, blob, image }
+    })()
+    // A failure is not kept. The next tap makes a new picture.
+    mine.task.catch(() => { if (print === mine) print = null })
+    return mine.task
+  }
+  function drop() {
+    print?.task.then(({ image }) => URL.revokeObjectURL(image.src), () => {})
+    print = null
+  }
+  function prepare() {
+    clearTimeout(pause)
+    pause = setTimeout(async () => {
+      await lettering(words())
+      if ($('.paper-fold')) return prepare()
+      if (!lettered(words())) return
+      if (mode === 'note' && !problem(field.value)) unsigned()
+      if (mode === 'sign') picture()
+    }, 900)
   }
 
   $('#fold-letter').onclick = async () => {
     field.blur()
     if (reduced || !main.animate) return show('sign')
     const bounds = $('#stationery').getBoundingClientRect()
-    const page = poster('')
+    const page = unsigned()
     show('sign')
     const signing = $('.signing')
     $('.dispatch').inert = true
@@ -351,22 +391,12 @@ export function stage(game) {
   $('#press-seal').onclick = $('#make').onclick = async () => {
     if (finishSeal) return finishSeal()
     const id = ++request
-    const image = new Image()
     sign.blur()
     $('#press-seal').disabled = $('#make').disabled = true
     $('#make').textContent = '正在封信…'
     try {
-      await lettering
+      const { data, blob, image } = await picture()
       if (id !== request) return
-      const data = { ...game.letter(), text: field.value, name: sign.value.trim(), verse }
-      const page = poster(data.name)
-      image.alt = giftDescription(data)
-      const blob = await encodePrint(page, () => request === id)
-      if (id !== request) return
-      image.src = URL.createObjectURL(blob)
-      if (image.decode) await image.decode()
-      else await new Promise((resolve, reject) => { image.onload = resolve; image.onerror = reject })
-      if (id !== request) return URL.revokeObjectURL(image.src)
       if (!reduced && !document.hidden) {
         sign.readOnly = $('#unfold-letter').disabled = true
         $('#make').textContent = '跳过动画'
@@ -379,8 +409,10 @@ export function stage(game) {
           finishSeal = null
           sign.readOnly = $('#unfold-letter').disabled = false
         }
-        if (id !== request) return URL.revokeObjectURL(image.src)
+        if (id !== request) return
       }
+      // From here on the preview owns the picture and releases it.
+      print = null
       const top = packet.getBoundingClientRect().top
       show('preview')
       delivery.prepare(data, image)
@@ -395,7 +427,7 @@ export function stage(game) {
           { duration: 360, easing: 'ease-out' })
       }
     } catch {
-      if (image.src) URL.revokeObjectURL(image.src)
+      drop()
       if (id === request) {
         updateSeal()
         $('#seal-status').textContent = '图片没能生成，剪口和留言都还在。请重试。'

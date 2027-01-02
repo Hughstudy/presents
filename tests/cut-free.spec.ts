@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
 import { middle, tilt } from '../gift/cut-paper.js'
+import { faceArrived } from './cut-tools.ts'
 
 test.use({ reducedMotion: 'reduce' })
 
@@ -580,17 +581,18 @@ test('a draft that stops being saved is no longer promised', async ({ page, isMo
 test('a picture on its way is dropped when the name seal changes', async ({ page, isMobile }) => {
   await page.addInitScript(() => {
     const real = HTMLCanvasElement.prototype.toBlob
+    // First come, first served. The desk may draw the next picture ahead.
+    const waiting: (() => Promise<void>)[] = []
+    Reflect.set(window, 'waiting', waiting)
     HTMLCanvasElement.prototype.toBlob = function (done, ...args) {
       if (this.width !== 1200) return real.call(this, done, ...args)
-      Reflect.set(window, 'finish', () => new Promise<void>(resolve => {
-        Reflect.deleteProperty(window, 'finish')
-        real.call(this, blob => { done(blob); resolve() }, ...args)
-      }))
+      waiting.push(() => new Promise<void>(resolve => real.call(this, blob => { done(blob); resolve() }, ...args)))
     }
   })
+  const started = () => page.waitForFunction(() => Reflect.get(window, 'waiting').length)
   const finish = async () => {
-    await page.waitForFunction(() => typeof Reflect.get(window, 'finish') === 'function')
-    await page.evaluate(() => Reflect.get(window, 'finish')())
+    await started()
+    await page.evaluate(() => Reflect.get(window, 'waiting').shift()())
   }
   const { press, tap, cut } = await enter(page, isMobile)
   await tap(120, 60)
@@ -601,7 +603,7 @@ test('a picture on its way is dropped when the name seal changes', async ({ page
   await press('#fold-letter')
   await press('#make')
   await expect(page.locator('#make')).toBeDisabled()
-  await page.waitForFunction(() => typeof Reflect.get(window, 'finish') === 'function')
+  await started()
   await page.locator('#sign').fill('小满')
   await expect(page.locator('#make')).toBeEnabled()
   await expect(page.locator('#make')).toHaveText('盖印封信')
@@ -630,6 +632,7 @@ test('the slow unfolding can be skipped and lands on the same sheet, and the pic
   await press('#skip')
   expect(await board()).toBe(still)
 
+  await faceArrived(page)
   const network: string[] = []
   page.on('request', r => { if (/^https?:/.test(r.url())) network.push(r.url()) })
   await press('#write')

@@ -23,18 +23,27 @@ window.addEventListener('hashchange', (event) => {
     location.reload()
   }
 })
+// A weak connection or a new release can lose a file on the way. Say so and
+// offer another try, instead of leaving the page blank.
+function lost(error) {
+  console.error(error)
+  const note = document.querySelector('.on-its-way')
+  if (!note) return
+  note.classList.add('lost')
+  note.querySelector('p').textContent = '网络不稳，页面没能打开。'
+}
 if (location.hash.startsWith('#cut-letter=')) {
-  import('./cut-receive.js')
+  import('./cut-receive.js').catch(lost)
 } else if (location.hash === '#cut-free') {
-  import('./cut-free.js')
+  import('./cut-free.js').catch(lost)
 } else if (cut) {
-  import('./cut.js')
+  import('./cut.js').catch(lost)
 } else if (fold) {
-  import('./fold.js')
+  import('./fold.js').catch(lost)
 } else if (gift) {
   // The letter app sets the title itself: the sender's name on a received letter.
   document.getElementById('root').id = 'app'
-  import('./app.js')
+  import('./app.js').catch(lost)
 } else {
-  import('../src/main.tsx')
+  import('../src/main.tsx').catch(lost)
 }

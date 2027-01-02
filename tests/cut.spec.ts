@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
+import { faceArrived } from './cut-tools.ts'
 
 test.use({ reducedMotion: 'reduce' })
 
@@ -79,6 +80,7 @@ test('recut, restore, undo and refold keep the actual holes through a full turn 
 
 test('two cuts with identical words give different offline PNGs, with all 80 characters in bounds', async ({ page, isMobile }) => {
   const play = await enter(page, isMobile)
+  await faceArrived(page)
   const before = await page.context().storageState()
   const network: string[] = []
   page.on('request', r => { if (/^https?:/.test(r.url())) network.push(r.url()) })
@@ -174,16 +176,16 @@ test('two cuts with identical words give different offline PNGs, with all 80 cha
 test('a failed or stale export and cancelled file share keep the draft available', async ({ page, isMobile }) => {
   const play = await enter(page, isMobile)
   const shares = await page.evaluateHandle(() => {
+    // The desk also draws a picture ahead, in a pause. So the steps of this
+    // test decide how an export ends, not the number of attempts.
     const encode = HTMLCanvasElement.prototype.toBlob
-    let attempt = 0
+    let exporting = 'fails'
+    window.addEventListener('exporting', event => { exporting = (event as CustomEvent<string>).detail })
     HTMLCanvasElement.prototype.toBlob = function (done, ...args) {
-      if (++attempt === 1) return done(null)
-      if (attempt === 2) {
-        Reflect.set(window, 'pendingExport', true)
-        window.addEventListener('release', () => done(new Blob(['stale'])), { once: true })
-        return
-      }
-      encode.call(this, done, ...args)
+      if (exporting === 'fails') return done(null)
+      if (exporting === 'works') return encode.call(this, done, ...args)
+      Reflect.set(window, 'pendingExport', true)
+      window.addEventListener('release', () => done(new Blob(['stale'])), { once: true })
     }
     const files: string[][] = []
     Object.defineProperties(navigator, {
@@ -195,6 +197,7 @@ test('a failed or stale export and cancelled file share keep the draft available
     })
     return files
   })
+  const exporting = (how: string) => page.evaluate(how => window.dispatchEvent(new CustomEvent('exporting', { detail: how })), how)
   await play('[data-paper="1"]')
   await play('[data-site="2"]')
   await play('#open')
@@ -221,11 +224,13 @@ test('a failed or stale export and cancelled file share keep the draft available
   await play('#make')
   await expect(page.locator('#seal-status')).toBeVisible()
   await expect(page.locator('#seal-status')).toContainText('请重试')
+  await exporting('waits')
   await play('#make')
   await page.waitForFunction(() => Reflect.get(window, 'pendingExport'))
   await play('#unfold-letter')
   const words = '沿窗外的光，想起你。'
   await page.locator('.table textarea').fill(words)
+  await exporting('works')
   await page.evaluate(() => window.dispatchEvent(new Event('release')))
   await expect(page.locator('[download]')).not.toHaveAttribute('href')
   await play('#fold-letter')

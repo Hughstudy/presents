@@ -1,6 +1,6 @@
 import './cut.css'
-import './cut-note.css'
 import { decodeLetter } from './cut-letter.js'
+import { lettering } from './cut-ink.js'
 import { encodePrint } from './cut-print.js'
 import { broken, receive } from './cut-envelope.js'
 import { giftDescription, reprint } from './cut-reprint.js'
@@ -13,14 +13,18 @@ root.className = 'mail'
 const letter = decodeLetter(location.hash)
 if (!letter) root.innerHTML = broken
 else {
-  const ready = Promise.allSettled([
-    document.fonts?.load('35px Brush', '春'),
-    document.fonts?.load('28px Ink', '祝福A'),
-  ])
-  receive(root, letter.name, async () => {
-    await ready
-    const page = reprint(letter)
-    const blob = await encodePrint(page)
-    return { src: URL.createObjectURL(blob), alt: giftDescription(letter) }
-  })
+  // Draw the letter while its envelope still lies there. Tearing the strip
+  // then has nothing to wait for. The words stay out of the page until then.
+  // On a stalled connection the device's own face has to do. If the brush
+  // face arrives later, the next opening shows it.
+  const words = letter.text + letter.name + letter.verse.join('')
+  let print
+  const draw = () => {
+    const mine = print = encodePrint(reprint(letter))
+      .then(blob => ({ src: URL.createObjectURL(blob), alt: giftDescription(letter) }))
+    mine.catch(() => { if (print === mine) print = null })
+    return mine
+  }
+  lettering(words).then(draw).catch(() => {})
+  receive(root, letter.name, () => print || lettering(words, 4000).then(() => print || draw()))
 }
