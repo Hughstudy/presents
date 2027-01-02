@@ -4,6 +4,7 @@ import { createServer, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { expect, test, type Locator, type Page, type Route } from '@playwright/test'
 import { encodeLetter } from '../gift/cut-letter.js'
+import { suggestions } from '../gift/cut-verses.js'
 import order from '../gift/ink.js'
 import { faceArrived } from './cut-tools.ts'
 
@@ -267,6 +268,27 @@ const pixels = (image: Locator) => image.evaluate(async (img: HTMLImageElement) 
   const { data } = c.getImageData(0, 0, canvas.width, canvas.height)
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', data))
   return [canvas.width, canvas.height, ...digest].join()
+})
+
+test('a letter looks the same, however much of the handwriting has arrived', async ({ page, context }) => {
+  // The first small file is enough for all of this.
+  const short = './' + encodeLetter({
+    kind: 'fixed', paper: 0, cuts: [1, 0, 2, 0, 3, 0], text: suggestions[0], name: '小满', verse: ['灯火照归路', '春风到我家'],
+  })
+  async function open(reader: Page, ready: () => Promise<unknown>) {
+    await reader.emulateMedia({ reducedMotion: 'reduce' })
+    await reader.goto(short)
+    await ready()
+    await reader.locator('.paper-seal').click()
+    await expect(reader.locator('.letter-gift')).toBeVisible()
+    return pixels(reader.locator('.letter-gift'))
+  }
+  await hold(page, lettering)
+  const early = await open(page, () => expect.poll(() => faces(page)).toBe(1))
+  expect([...await fontsOf(page, suggestions[0])][0]).toMatch(/\bInk\b/)
+  expect(await faces(page)).toBe(1)
+  const later = await context.newPage()
+  expect(await open(later, () => faceArrived(later))).toBe(early)
 })
 
 test('words written while a picture waits for its lettering never get into it', async ({ page, context }) => {

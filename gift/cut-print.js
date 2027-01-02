@@ -12,20 +12,25 @@ const device = '"Kaiti SC", STKaiti, KaiTi, "Songti SC", serif'
 // worse than the device's own.
 const hand = (words, brush = lettered(words)) => (brush ? 'Ink, ' : '') + device
 
+// How far the middle of a line lies above its baseline, as a part of its size.
+// While only the first characters are there, Chromium would take the measure
+// of another font, and the reader's letter would not look like the writer's.
+const middle = .38
+
 function inscription(c, verse) {
   c.textAlign = 'center'
-  c.textBaseline = 'middle'
   c.fillStyle = '#30231c'
   const columns = verse.map(clusters)
   const step = Math.min(38, 190 / Math.max(...columns.map(line => line.length)))
   // The prepared verses are complete in the small face of the whole site.
   const words = verse.join('')
   const brush = verses.some(pair => pair.join('') === words) || lettered(words)
-  c.font = Math.round(step * .92) + 'px ' + (brush ? 'Brush, Ink, ' : '') + device
+  const size = Math.round(step * .92)
+  c.font = size + 'px ' + (brush ? 'Brush, Ink, ' : '') + device
   columns.forEach((line, column) => {
     const start = 131 + column * 30 - (line.length - 1) * step / 2
     line.forEach((char, row) =>
-      c.fillText(char, 319 - column * 56, start + row * step, 46))
+      c.fillText(char, 319 - column * 56, start + row * step + size * middle, 46))
   })
 }
 
@@ -44,12 +49,11 @@ export function impression(c, name, brush, cutOut = false) {
   c.lineWidth = 1.4
   c.stroke(rim)
   c.textAlign = 'center'
-  c.textBaseline = 'middle'
   c.fillStyle = '#fff9e9'
   const family = hand(name, brush)
   function write(text, x, y, size, maxWidth) {
     c.font = size + 'px ' + family
-    c.fillText(text, x, y, maxWidth)
+    c.fillText(text, x, y + size * middle, maxWidth)
   }
   if (!chars.length) {
     const petal = new Path2D('M0 -7 C-16 -14 -12 -35 0 -30 C12 -35 16 -14 0 -7 M0 -11 C-8 -28 8 -28 0 -11')
@@ -146,7 +150,7 @@ function greeting(c, { font, lines, center }) {
   c.fillStyle = '#39281d'
   c.textAlign = center ? 'center' : 'left'
   c.font = font
-  lines.forEach((line, i) => c.fillText(line, center ? width / 2 : inset, messageTop + (i + .5) * leading))
+  lines.forEach((line, i) => c.fillText(line, center ? width / 2 : inset, messageTop + (i + .5) * leading + 28 * middle))
 }
 
 export function printGift(text, name, verse, shade, draw) {
